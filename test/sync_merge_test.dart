@@ -10,6 +10,7 @@ import 'package:routenote/src/data/local/settings_repository.dart';
 import 'package:routenote/src/data/models/backup_data.dart';
 import 'package:routenote/src/data/models/backup_validator.dart';
 import 'package:routenote/src/data/models/place.dart';
+import 'package:routenote/src/data/models/station_manager.dart';
 import 'package:routenote/src/data/remote/auth_service.dart';
 import 'package:routenote/src/data/remote/drive_service.dart';
 import 'package:routenote/src/data/repositories/place_repository.dart';
@@ -244,6 +245,44 @@ void main() {
       expect(envelope.places.single.syncVersion, 7);
       expect(envelope.places.single.updatedAt, _t);
       expect(envelope.places.single.deletedAt, _t.add(const Duration(seconds: 1)));
+    });
+
+    test('v2 preserves work-edition fields and the station contact role', () {
+      final Place place = Place(
+        id: 'stn_2',
+        name: 'Station',
+        notes: '',
+        latitude: 30.0444,
+        longitude: 31.2357,
+        timestamp: _t,
+        category: 'gas_station',
+        contactId: 'contact-7',
+        displayName: 'Pipe from picker',
+        phoneNumber: '+201234567890',
+        hasDriveThru: true,
+        speedLimitZone: 60,
+        isDefault: true,
+        isCustom: false,
+        managers: const <StationManager>[
+          StationManager(name: 'Supervisor', phone: '0100', role: 'supervisor'),
+        ],
+      );
+      final String raw = BackupData(
+        places: <Place>[place],
+        lastSynced: _t,
+      ).toRaw();
+
+      final BackupEnvelope envelope = parseBackupEnvelope(raw);
+      final Place back = envelope.places.single;
+      expect(back.category, 'gas_station');
+      expect(back.contactId, 'contact-7');
+      expect(back.displayName, 'Pipe from picker');
+      expect(back.phoneNumber, '+201234567890');
+      expect(back.hasDriveThru, isTrue);
+      expect(back.speedLimitZone, 60);
+      expect(back.isDefault, isTrue);
+      expect(back.isCustom, isFalse);
+      expect(back.managers.single.role, 'supervisor');
     });
 
     test('checksum excludes last_synced so it cannot become trust evidence', () {

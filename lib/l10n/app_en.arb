@@ -946,5 +946,73 @@
         "type": "int"
       }
     }
+  },
+  "stationContactDialogTitle": "Add / propose a contact",
+  "stationContactImportTab": "Import from team contacts",
+  "stationContactNewEntryTab": "New entry",
+  "stationContactNoTeamContacts": "No contacts saved in the work team yet",
+  "stationContactChooseFromPhone": "Choose from phone contacts",
+  "stationContactFullName": "Full name",
+  "stationContactPhone": "Phone number",
+  "stationContactRole": "Role / tag",
+  "stationContactNameAndPhoneRequired": "Please enter both the name and phone number",
+  "stationContactSaved": "Contact saved and updated successfully",
+  "stationContactProposalSent": "Proposal sent to the admin for approval",
+  "stationContactSaveError": "Error saving contact: {error}",
+  "@stationContactSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "stationContactPermissionSettings": "Please grant contacts access to import numbers automatically",
+  "stationContactRoleManager": "🏢 Station manager",
+  "stationContactRoleSupervisor": "👷 Station supervisor",
+  "stationContactRoleSupport": "🎧 Support / operations",
+  "stationContactRoleStaff": "💼 Company staff",
+  "stationContactsSectionTitle": "Contacts and officials",
+  "stationContactAdd": "+ Add / propose a contact",
+  "stationContactDeleted": "Contact deleted successfully",
+  "stationShareFormattedText": "⛽ *Fuel station details - Manex*\n📍 *Station:* {stationName} ({stationId})\n🗺️ *Location link (Google Maps):*\n{mapLink}",
+  "@stationShareFormattedText": {
+    "placeholders": {
+      "stationName": { "type": "String" },
+      "stationId": { "type": "String" },
+      "mapLink": { "type": "String" }
+    }
+  },
+  "stationShareWhatsappDriver": "Share via WhatsApp (driver)",
+  "stationCopyFormattedText": "Copy full formatted text",
+  "stationFormattedTextCopied": "Station details copied as formatted text",
+  "stationCopyGoogleMapsLink": "Copy Google Maps link only",
+  "stationGoogleMapsLinkCopied": "Google Maps link copied",
+  "pasteAndSearch": "Paste & search",
+  "stationNewProposalSubmitted": "New station proposal submitted for review",
+  "stationProposalSubmitFailed": "Failed to submit station proposal: {error}",
+  "@stationProposalSubmitFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "stationLatitudeHint": "30.044400",
+  "stationLongitudeHint": "31.235700",
+  "stationCustomPlacePrivate": "Custom places are private and cannot be submitted.",
+  "stationOnlyDefaultSubmittable": "Only default stations can be submitted for update.",
+  "stationSupportDispatchTitle": "Support Dispatch Assistant",
+  "stationSupportDispatchPrompt": "Select a station to find alternatives",
+  "adminApprovalReviewPending": "Review pending station updates",
+  "adminApprovalError": "Something went wrong: {error}",
+  "@adminApprovalError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "nearbyStationsTitle": "Nearby stations",
+  "nearbyStationDistance": " - {distance} km",
+  "@nearbyStationDistance": {
+    "placeholders": {
+      "distance": { "type": "String" }
+    }
   }
 }

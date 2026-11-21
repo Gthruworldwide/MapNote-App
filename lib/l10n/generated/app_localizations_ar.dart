@@ -1922,4 +1922,141 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get stationContactDialogTitle => 'إضافة / اقتراح جهة اتصال';
+
+  @override
+  String get stationContactImportTab => 'استيراد من أرقام الفريق';
+
+  @override
+  String get stationContactNewEntryTab => 'إدخال جديد';
+
+  @override
+  String get stationContactNoTeamContacts =>
+      'لا توجد جهات اتصال محفوظة في فريق العمل';
+
+  @override
+  String get stationContactChooseFromPhone => 'اختر من جهات اتصال الهاتف';
+
+  @override
+  String get stationContactFullName => 'الاسم الكامل';
+
+  @override
+  String get stationContactPhone => 'رقم الهاتف';
+
+  @override
+  String get stationContactRole => 'تحديد الصفة/الوسم';
+
+  @override
+  String get stationContactNameAndPhoneRequired =>
+      'الرجاء إدخال الاسم ورقم الهاتف';
+
+  @override
+  String get stationContactSaved => 'تم حفظ وتحديث جهة الاتصال بنجاح';
+
+  @override
+  String get stationContactProposalSent => 'تم إرسال الاقتراح للأدمن للموافقة';
+
+  @override
+  String stationContactSaveError(String error) {
+    return 'حدث خطأ أثناء حفظ جهة الاتصال: $error';
+  }
+
+  @override
+  String get stationContactPermissionSettings =>
+      'يرجى منح صلاحية الوصول لجهات الاتصال لاستيراد الأرقام تلقائياً';
+
+  @override
+  String get stationContactRoleManager => '🏢 مدير محطة';
+
+  @override
+  String get stationContactRoleSupervisor => '👷 مشرف محطة';
+
+  @override
+  String get stationContactRoleSupport => '🎧 مسؤول دعم / عمليات';
+
+  @override
+  String get stationContactRoleStaff => '💼 موظف شركة';
+
+  @override
+  String get stationContactsSectionTitle => 'جهات الاتصال والمسؤولين';
+
+  @override
+  String get stationContactAdd => '+ إضافة / اقتراح جهة اتصال';
+
+  @override
+  String get stationContactDeleted => 'تم حذف المسؤول بنجاح';
+
+  @override
+  String stationShareFormattedText(
+    String stationName,
+    String stationId,
+    String mapLink,
+  ) {
+    return '⛽ *بيانات محطة الوقود - Manex*\n📍 *المحطة:* $stationName ($stationId)\n🗺️ *رابط الموقع (Google Maps):*\n$mapLink';
+  }
+
+  @override
+  String get stationShareWhatsappDriver => 'مشاركة عبر WhatsApp (للسائق)';
+
+  @override
+  String get stationCopyFormattedText => 'نسخ النص المنسق الكامل';
+
+  @override
+  String get stationFormattedTextCopied => 'تم نسخ بيانات المحطة بالنص المنسق';
+
+  @override
+  String get stationCopyGoogleMapsLink => 'نسخ رابط Google Maps فقط';
+
+  @override
+  String get stationGoogleMapsLinkCopied => 'تم نسخ رابط Google Maps';
+
+  @override
+  String get pasteAndSearch => 'لصق وبحث';
+
+  @override
+  String get stationNewProposalSubmitted =>
+      'تم إرسال اقتراح المحطة الجديدة للمراجعة';
+
+  @override
+  String stationProposalSubmitFailed(String error) {
+    return 'فشل إرسال اقتراح المحطة: $error';
+  }
+
+  @override
+  String get stationLatitudeHint => '30.044400';
+
+  @override
+  String get stationLongitudeHint => '31.235700';
+
+  @override
+  String get stationCustomPlacePrivate =>
+      'الأماكن المخصصة خاصة ولا يمكن إرسالها.';
+
+  @override
+  String get stationOnlyDefaultSubmittable =>
+      'يمكن إرسال المحطات الافتراضية فقط للتحديث.';
+
+  @override
+  String get stationSupportDispatchTitle => 'مساعد إرسال الدعم';
+
+  @override
+  String get stationSupportDispatchPrompt => 'اختر محطة للبحث عن بدائل';
+
+  @override
+  String get adminApprovalReviewPending => 'مراجعة تحديثات المحطات المعلقة';
+
+  @override
+  String adminApprovalError(String error) {
+    return 'حدث خطأ: $error';
+  }
+
+  @override
+  String get nearbyStationsTitle => 'المحطات القريبة';
+
+  @override
+  String nearbyStationDistance(String distance) {
+    return ' - $distance كم';
+  }
 }

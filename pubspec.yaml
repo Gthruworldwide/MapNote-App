@@ -113,6 +113,7 @@ dependencies:
   pedometer: ^4.0.1
   motion_smooth:
     path: ./motion_smooth
+  flutter_contacts: ^2.6.0
 
 dev_dependencies:
   flutter_test:

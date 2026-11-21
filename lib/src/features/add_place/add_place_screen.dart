@@ -518,13 +518,13 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
 
         if (mounted) {
           messenger.showSnackBar(
-            const SnackBar(content: Text('تم إرسال اقتراح المحطة الجديدة للمراجعة')),
+            SnackBar(content: Text(l10n.stationNewProposalSubmitted)),
           );
         }
       } catch (e) {
         if (mounted) {
           messenger.showSnackBar(
-            SnackBar(content: Text('Failed to submit station proposal: $e')),
+            SnackBar(content: Text(l10n.stationProposalSubmitFailed(e.toString()))),
           );
         }
       }
@@ -837,7 +837,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
                       ),
                       decoration: InputDecoration(
                         labelText: l10n.latitude,
-                        hintText: '30.044400',
+                        hintText: l10n.stationLatitudeHint,
                         prefixIcon: const Icon(Icons.pin_drop_outlined),
                       ),
                       validator: _validateLatitude,
@@ -855,7 +855,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
                       ),
                       decoration: InputDecoration(
                         labelText: l10n.longitude,
-                        hintText: '31.235700',
+                        hintText: l10n.stationLongitudeHint,
                         prefixIcon: const Icon(Icons.pin_drop_outlined),
                       ),
                       validator: _validateLongitude,

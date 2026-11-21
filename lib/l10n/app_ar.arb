@@ -914,5 +914,73 @@
         "type": "int"
       }
     }
+  },
+  "stationContactDialogTitle": "إضافة / اقتراح جهة اتصال",
+  "stationContactImportTab": "استيراد من أرقام الفريق",
+  "stationContactNewEntryTab": "إدخال جديد",
+  "stationContactNoTeamContacts": "لا توجد جهات اتصال محفوظة في فريق العمل",
+  "stationContactChooseFromPhone": "اختر من جهات اتصال الهاتف",
+  "stationContactFullName": "الاسم الكامل",
+  "stationContactPhone": "رقم الهاتف",
+  "stationContactRole": "تحديد الصفة/الوسم",
+  "stationContactNameAndPhoneRequired": "الرجاء إدخال الاسم ورقم الهاتف",
+  "stationContactSaved": "تم حفظ وتحديث جهة الاتصال بنجاح",
+  "stationContactProposalSent": "تم إرسال الاقتراح للأدمن للموافقة",
+  "stationContactSaveError": "حدث خطأ أثناء حفظ جهة الاتصال: {error}",
+  "@stationContactSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "stationContactPermissionSettings": "يرجى منح صلاحية الوصول لجهات الاتصال لاستيراد الأرقام تلقائياً",
+  "stationContactRoleManager": "🏢 مدير محطة",
+  "stationContactRoleSupervisor": "👷 مشرف محطة",
+  "stationContactRoleSupport": "🎧 مسؤول دعم / عمليات",
+  "stationContactRoleStaff": "💼 موظف شركة",
+  "stationContactsSectionTitle": "جهات الاتصال والمسؤولين",
+  "stationContactAdd": "+ إضافة / اقتراح جهة اتصال",
+  "stationContactDeleted": "تم حذف المسؤول بنجاح",
+  "stationShareFormattedText": "⛽ *بيانات محطة الوقود - Manex*\n📍 *المحطة:* {stationName} ({stationId})\n🗺️ *رابط الموقع (Google Maps):*\n{mapLink}",
+  "@stationShareFormattedText": {
+    "placeholders": {
+      "stationName": { "type": "String" },
+      "stationId": { "type": "String" },
+      "mapLink": { "type": "String" }
+    }
+  },
+  "stationShareWhatsappDriver": "مشاركة عبر WhatsApp (للسائق)",
+  "stationCopyFormattedText": "نسخ النص المنسق الكامل",
+  "stationFormattedTextCopied": "تم نسخ بيانات المحطة بالنص المنسق",
+  "stationCopyGoogleMapsLink": "نسخ رابط Google Maps فقط",
+  "stationGoogleMapsLinkCopied": "تم نسخ رابط Google Maps",
+  "pasteAndSearch": "لصق وبحث",
+  "stationNewProposalSubmitted": "تم إرسال اقتراح المحطة الجديدة للمراجعة",
+  "stationProposalSubmitFailed": "فشل إرسال اقتراح المحطة: {error}",
+  "@stationProposalSubmitFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "stationLatitudeHint": "30.044400",
+  "stationLongitudeHint": "31.235700",
+  "stationCustomPlacePrivate": "الأماكن المخصصة خاصة ولا يمكن إرسالها.",
+  "stationOnlyDefaultSubmittable": "يمكن إرسال المحطات الافتراضية فقط للتحديث.",
+  "stationSupportDispatchTitle": "مساعد إرسال الدعم",
+  "stationSupportDispatchPrompt": "اختر محطة للبحث عن بدائل",
+  "adminApprovalReviewPending": "مراجعة تحديثات المحطات المعلقة",
+  "adminApprovalError": "حدث خطأ: {error}",
+  "@adminApprovalError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "nearbyStationsTitle": "المحطات القريبة",
+  "nearbyStationDistance": " - {distance} كم",
+  "@nearbyStationDistance": {
+    "placeholders": {
+      "distance": { "type": "String" }
+    }
   }
 }

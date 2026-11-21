@@ -27,12 +27,20 @@ class _ProposeUpdateDialogState extends State<ProposeUpdateDialog>
   String _selectedRole = 'manager';
 
   final List<String> _roles = ['manager', 'supervisor', 'support', 'staff'];
-  final List<String> _roleLabels = [
-    'مدير محطة',
-    'مشرف محطة',
-    'مسؤول دعم / عمليات',
-    'موظف شركة',
-  ];
+
+  String _roleLabel(AppLocalizations l10n, String role) {
+    switch (role) {
+      case 'supervisor':
+        return l10n.stationContactRoleSupervisor;
+      case 'support':
+        return l10n.stationContactRoleSupport;
+      case 'staff':
+        return l10n.stationContactRoleStaff;
+      case 'manager':
+      default:
+        return l10n.stationContactRoleManager;
+    }
+  }
 
   // Simulated team contacts (in real app, fetch from master_stations)
   final List<Map<String, String>> _teamContacts = [];
@@ -58,7 +66,7 @@ class _ProposeUpdateDialogState extends State<ProposeUpdateDialog>
     final l10n = AppLocalizations.of(context);
 
     return AlertDialog(
-      title: const Text('إضافة / اقتراح جهة اتصال للمحطة'),
+      title: Text(l10n.stationContactDialogTitle),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -66,9 +74,9 @@ class _ProposeUpdateDialogState extends State<ProposeUpdateDialog>
           children: [
             TabBar(
               controller: _tabController,
-              tabs: const [
-                Tab(text: 'استيراد من أرقام الفريق'),
-                Tab(text: 'إدخال جديد'),
+              tabs: [
+                Tab(text: l10n.stationContactImportTab),
+                Tab(text: l10n.stationContactNewEntryTab),
               ],
             ),
             const SizedBox(height: 16),
@@ -109,8 +117,8 @@ class _ProposeUpdateDialogState extends State<ProposeUpdateDialog>
 
   Widget _buildImportTab(BuildContext context) {
     if (_teamContacts.isEmpty) {
-      return const Center(
-        child: Text('لا توجد جهات اتصال محفوظة في فريق العمل'),
+      return Center(
+        child: Text(AppLocalizations.of(context).stationContactNoTeamContacts),
       );
     }
 
@@ -136,36 +144,35 @@ class _ProposeUpdateDialogState extends State<ProposeUpdateDialog>
   }
 
   Widget _buildNewEntryTab(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _nameController,
-            decoration: const InputDecoration(
-              labelText: 'الاسم الكامل',
-              hintText: 'الاسم الكامل',
+            decoration: InputDecoration(
+              labelText: l10n.stationContactFullName,
+              hintText: l10n.stationContactFullName,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _phoneController,
-            decoration: const InputDecoration(
-              labelText: 'رقم الهاتف / الواتساب',
-              hintText: 'رقم الهاتف / الواتساب',
+            decoration: InputDecoration(
+              labelText: l10n.stationContactPhone,
+              hintText: l10n.stationContactPhone,
             ),
             keyboardType: TextInputType.phone,
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _selectedRole,
-            decoration: const InputDecoration(
-              labelText: 'تحديد الصفة/الوسم',
-            ),
+            decoration: InputDecoration(labelText: l10n.stationContactRole),
             items: List.generate(_roles.length, (index) {
               return DropdownMenuItem<String>(
                 value: _roles[index],
-                child: Text(_roleLabels[index]),
+                child: Text(_roleLabel(l10n, _roles[index])),
               );
             }),
             onChanged: (value) {

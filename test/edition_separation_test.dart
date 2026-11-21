@@ -164,6 +164,9 @@ void main() {
           hiveDatabaseProvider.overrideWithValue(database),
           authServiceProvider.overrideWithValue(_FakeAuthService()),
           appHealthLoggerProvider.overrideWithValue(AppHealthLogger(null)),
+          // This group deliberately exercises the work flavour; the provider's
+          // default exists for the long-standing AutoMotion test harnesses.
+          appEditionProvider.overrideWithValue(AppEdition.work),
         ];
 
     Future<void> pumpScreen(WidgetTester tester, Widget child) async {

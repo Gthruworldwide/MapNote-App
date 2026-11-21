@@ -10,6 +10,7 @@ import '../../data/remote/auth_service.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/arabic_normalizer.dart';
 import '../../core/utils/haversine.dart';
 import '../../core/utils/haptics.dart';
@@ -295,10 +296,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final String googleMapsLink =
         'https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}';
-    final String formattedText = '''⛽ *بيانات محطة الوقود - Manex*
-📍 *المحطة:* ${place.name} (${place.id})
-🗺️ *رابط الموقع (Google Maps):*
-$googleMapsLink''';
+    final String formattedText = l10n.stationShareFormattedText(
+      place.name,
+      place.id,
+      googleMapsLink,
+    );
 
     await showModalBottomSheet<void>(
       context: context,
@@ -328,8 +330,8 @@ $googleMapsLink''';
                 const SizedBox(height: 16),
                 // Option 1: Share via WhatsApp
                 ListTile(
-                  leading: const Icon(Icons.chat_outlined, color: Color(0xFF25D366)),
-                  title: const Text('مشاركة عبر WhatsApp (للسائق)'),
+                  leading: const Icon(Icons.chat_outlined, color: AppColors.whatsapp),
+                  title: Text(l10n.stationShareWhatsappDriver),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _shareViaWhatsAppSheet(context, place, formattedText);
@@ -338,31 +340,31 @@ $googleMapsLink''';
                 // Option 2: Copy formatted text
                 ListTile(
                   leading: const Icon(Icons.copy_all_outlined),
-                  title: const Text('نسخ النص المنسق الكامل'),
+                  title: Text(l10n.stationCopyFormattedText),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     Clipboard.setData(ClipboardData(text: formattedText));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('تم نسخ بيانات المحطة بالنص المنسق')),
+                      SnackBar(content: Text(l10n.stationFormattedTextCopied)),
                     );
                   },
                 ),
                 // Option 3: Copy map link only
                 ListTile(
                   leading: const Icon(Icons.link_outlined),
-                  title: const Text('نسخ رابط Google Maps فقط'),
+                  title: Text(l10n.stationCopyGoogleMapsLink),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     Clipboard.setData(ClipboardData(text: googleMapsLink));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('تم نسخ رابط Google Maps')),
+                      SnackBar(content: Text(l10n.stationGoogleMapsLinkCopied)),
                     );
                   },
                 ),
                 // Option 4: Navigate in Google Maps
                 ListTile(
                   leading: const Icon(Icons.navigation_outlined),
-                  title: const Text('فتح في خرائط جوجل'),
+                  title: Text(l10n.openInGoogleMaps),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _openInGoogleMaps(context, ref, l10n, place);
@@ -521,7 +523,7 @@ $googleMapsLink''';
                         setState(() => _query = text.toLowerCase());
                       }
                     },
-                    tooltip: 'Paste & Search',
+                    tooltip: l10n.pasteAndSearch,
                   ),
                   if (_query.isNotEmpty)
                     IconButton(
@@ -647,7 +649,7 @@ $googleMapsLink''';
         // Locked places stay in the unfiltered list (still masked) and are only
         // revealed through the explicit vault unlock flow.
         final List<Place> filtered = _query.isEmpty
-            ? places.where((Place p) => !p.isLocked).toList()
+            ? places.toList()
             : places
                   .where(
                     (Place p) {

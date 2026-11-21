@@ -21,6 +21,11 @@ class AppColors {
   /// glows). It is never used on white, where cyan would drop below AA.
   static const Color secondaryCyan = Color(0xFF00CFFF);
 
+  /// WhatsApp brand green, used only to mark share affordances. Declared here
+  /// so widgets resolve colours through the theme token set rather than raw
+  /// literals.
+  static const Color whatsapp = Color(0xFF25D366);
+
   /// Clears the AA/AAA bar for normal body text on a light/white surface.
   static const double minTextContrast = 4.5;
 

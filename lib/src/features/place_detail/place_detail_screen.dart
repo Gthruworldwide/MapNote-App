@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formats.dart';
 import '../../core/utils/haptics.dart';
 import '../../data/models/place.dart';
@@ -121,7 +122,7 @@ class PlaceDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primary.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(16),
@@ -193,9 +194,9 @@ class PlaceDetailScreen extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () => _shareViaWhatsApp(context, ref, l10n, place),
           icon: const Icon(Icons.chat_outlined),
-          label: const Text('مشاركة بيانات المحطة مع سائق عبر WhatsApp'),
+          label: Text(l10n.stationShareWhatsappDriver),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF25D366),
+            foregroundColor: AppColors.whatsapp,
           ),
         ),
         const SizedBox(height: 32),
@@ -219,6 +220,21 @@ class PlaceDetailScreen extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// Localized label for a stored contact role tag.
+  String _contactRoleLabel(AppLocalizations l10n, String role) {
+    switch (role) {
+      case 'supervisor':
+        return l10n.roleSupervisor;
+      case 'support':
+        return l10n.roleSupport;
+      case 'staff':
+        return l10n.roleStaff;
+      case 'manager':
+      default:
+        return l10n.roleManager;
+    }
   }
 
   /// Displays the station's internal contacts (manager/supervisor/support).
@@ -246,9 +262,9 @@ class PlaceDetailScreen extends ConsumerWidget {
                   children: [
                     Icon(Icons.contacts_rounded, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
-                    const Text(
-                      'جهات الاتصال والمسؤولين',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    Text(
+                      l10n.stationContactsSectionTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                   ],
                 ),
@@ -274,7 +290,7 @@ class PlaceDetailScreen extends ConsumerWidget {
                       );
                     },
                     icon: const Icon(Icons.add),
-                    label: const Text('+ إضافة / اقتراح جهة اتصال'),
+                    label: Text(l10n.stationContactAdd),
                   ),
                 ),
               )
@@ -289,7 +305,13 @@ class PlaceDetailScreen extends ConsumerWidget {
                     child: Icon(Icons.person, color: theme.colorScheme.onPrimaryContainer),
                   ),
                   title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(m.phone ?? '', style: const TextStyle(fontSize: 13)),
+                  subtitle: Text(
+                    <String?>[
+                      m.role == null ? null : _contactRoleLabel(l10n, m.role!),
+                      m.phone,
+                    ].where((String? s) => s != null && s.isNotEmpty).join(' · '),
+                    style: const TextStyle(fontSize: 13),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -342,6 +364,7 @@ class PlaceDetailScreen extends ConsumerWidget {
     if (place.managers.length <= index) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context);
     final StationManager removedManager = place.managers[index];
     final List<StationManager> remaining = List<StationManager>.from(place.managers)..removeAt(index);
 
@@ -371,7 +394,7 @@ class PlaceDetailScreen extends ConsumerWidget {
       ref.invalidate(placesProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حذف المسؤول بنجاح')),
+          SnackBar(content: Text(l10n.stationContactDeleted)),
         );
       }
     } else {
@@ -394,7 +417,7 @@ class PlaceDetailScreen extends ConsumerWidget {
       });
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم إرسال الاقتراح للأدمن للموافقة')),
+          SnackBar(content: Text(l10n.stationContactProposalSent)),
         );
       }
     }
@@ -544,10 +567,11 @@ class PlaceDetailScreen extends ConsumerWidget {
     final String googleMapsLink =
         'https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}';
 
-    final String message = '''⛽ *بيانات محطة الوقود - Manex*
-📍 *المحطة:* ${place.name} (${place.id})
-🗺️ *رابط الموقع (Google Maps):*
-$googleMapsLink''';
+    final String message = l10n.stationShareFormattedText(
+      place.name,
+      place.id,
+      googleMapsLink,
+    );
 
     final Uri whatsappUri = Uri.parse(
       'whatsapp://send?text=${Uri.encodeComponent(message)}',
@@ -613,14 +637,14 @@ $googleMapsLink''';
     if (place.isCustom == true) {
       // Should not reach here, but guard anyway.
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Custom places are private and cannot be submitted.')),
+        SnackBar(content: Text(l10n.stationCustomPlacePrivate)),
       );
       return;
     }
 
     if (place.isDefault != true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Only default stations can be submitted for update.')),
+        SnackBar(content: Text(l10n.stationOnlyDefaultSubmittable)),
       );
       return;
     }
@@ -663,7 +687,7 @@ class _MissingPlace extends StatelessWidget {
   final AppLocalizations l10n;
 
   @override
-  Widget build(BuildContext context) => const Center(child: Text('Error'));
+  Widget build(BuildContext context) => Center(child: Text(l10n.errorGeneric));
 }
 
 /// A pill-button label that shrinks to fit rather than clipping or overflowing

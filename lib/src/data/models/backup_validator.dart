@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../core/config/app_config.dart';
 import 'backup_data.dart';
 import 'place.dart';
+import 'station_manager.dart';
 
 /// Opaque validation failure for a downloaded backup.
 ///
@@ -27,6 +28,9 @@ class BackupValidationException implements Exception {
   static const String badTimestamp = 'backup_bad_timestamp';
   static const String badFlag = 'backup_bad_flag';
   static const String badPlusCode = 'backup_bad_plus_code';
+  static const String badContact = 'backup_bad_contact';
+  static const String badCategory = 'backup_bad_category';
+  static const String badManager = 'backup_bad_manager';
   static const String unsupportedSchema = 'backup_unsupported_schema';
   static const String badChecksum = 'backup_bad_checksum';
   static const String badRevision = 'backup_bad_revision';
@@ -59,6 +63,15 @@ const Set<String> _placeKeys = <String>{
   'updatedAt',
   'syncVersion',
   'deletedAt',
+  'hasDriveThru',
+  'speedLimitZone',
+  'category',
+  'contactId',
+  'displayName',
+  'phoneNumber',
+  'isDefault',
+  'isCustom',
+  'managers',
 };
 
 /// A strictly parsed backup envelope. [schemaVersion] is 1 for a legacy file
@@ -228,6 +241,27 @@ BackupEnvelope parseBackupEnvelope(
         updatedAt: _readOptionalTimestamp(record['updatedAt'], maxTimestamp),
         syncVersion: _readRevision(record['syncVersion']),
         deletedAt: _readOptionalTimestamp(record['deletedAt'], maxTimestamp),
+        hasDriveThru: _readOptionalFlag(record['hasDriveThru']),
+        speedLimitZone: _readOptionalSpeedLimit(record['speedLimitZone']),
+        category: _readOptionalString(
+          record['category'],
+          BackupValidationException.badCategory,
+        ),
+        contactId: _readOptionalString(
+          record['contactId'],
+          BackupValidationException.badContact,
+        ),
+        displayName: _readOptionalString(
+          record['displayName'],
+          BackupValidationException.badContact,
+        ),
+        phoneNumber: _readOptionalString(
+          record['phoneNumber'],
+          BackupValidationException.badContact,
+        ),
+        isDefault: _readOptionalFlag(record['isDefault']),
+        isCustom: _readOptionalFlag(record['isCustom']),
+        managers: _readManagers(record['managers']),
       ),
     );
   }
@@ -355,6 +389,75 @@ bool _readFlag(Map<String, dynamic> record, String key) {
     throw const BackupValidationException(BackupValidationException.badFlag);
   }
   return value == true;
+}
+
+bool? _readOptionalFlag(Object? value) {
+  if (value == null) return null;
+  if (value is! bool) {
+    throw const BackupValidationException(BackupValidationException.badFlag);
+  }
+  return value;
+}
+
+String? _readOptionalString(Object? value, String code) {
+  if (value == null) return null;
+  if (value is! String ||
+      value.isEmpty ||
+      value.length > AppConfig.maxPlaceNameLength) {
+    throw BackupValidationException(code);
+  }
+  return value;
+}
+
+int? _readOptionalSpeedLimit(Object? value) {
+  if (value == null) return null;
+  final int? limit = value is int
+      ? value
+      : (value is num && value.isFinite && value == value.toInt()
+          ? value.toInt()
+          : null);
+  if (limit == null || limit < 0 || limit > 300) {
+    throw const BackupValidationException(BackupValidationException.badFlag);
+  }
+  return limit;
+}
+
+const Set<String> _managerKeys = <String>{'name', 'phone', 'role'};
+const int _maxManagersPerPlace = 16;
+
+List<StationManager> _readManagers(Object? value) {
+  if (value == null) return const <StationManager>[];
+  if (value is! List || value.length > _maxManagersPerPlace) {
+    throw const BackupValidationException(BackupValidationException.badManager);
+  }
+  final List<StationManager> managers = <StationManager>[];
+  for (final Object? entry in value) {
+    if (entry is! Map) {
+      throw const BackupValidationException(BackupValidationException.badManager);
+    }
+    final Map<String, dynamic> map = Map<String, dynamic>.from(entry);
+    if (map.keys.any((String key) => !_managerKeys.contains(key))) {
+      throw const BackupValidationException(BackupValidationException.badManager);
+    }
+    final Object? name = map['name'];
+    if (name is! String ||
+        name.trim().isEmpty ||
+        name.length > AppConfig.maxPlaceNameLength) {
+      throw const BackupValidationException(BackupValidationException.badManager);
+    }
+    if (map['phone'] != null &&
+        (map['phone'] is! String ||
+            (map['phone']! as String).length > AppConfig.maxPlaceNameLength)) {
+      throw const BackupValidationException(BackupValidationException.badManager);
+    }
+    if (map['role'] != null &&
+        (map['role'] is! String ||
+            (map['role']! as String).length > AppConfig.maxPlaceNameLength)) {
+      throw const BackupValidationException(BackupValidationException.badManager);
+    }
+    managers.add(StationManager.fromMap(map));
+  }
+  return List<StationManager>.unmodifiable(managers);
 }
 
 /// Pre-scans bracket depth while ignoring strings and escapes. This rejects a

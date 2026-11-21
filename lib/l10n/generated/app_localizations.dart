@@ -3418,6 +3418,244 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{No stations missing manager details} =1{1 station missing manager contact details} other{{count} stations missing manager contact details}}'**
   String workInsightsStationsMissingContactsLabel(int count);
+
+  /// No description provided for @stationContactDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add / propose a contact'**
+  String get stationContactDialogTitle;
+
+  /// No description provided for @stationContactImportTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from team contacts'**
+  String get stationContactImportTab;
+
+  /// No description provided for @stationContactNewEntryTab.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get stationContactNewEntryTab;
+
+  /// No description provided for @stationContactNoTeamContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts saved in the work team yet'**
+  String get stationContactNoTeamContacts;
+
+  /// No description provided for @stationContactChooseFromPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from phone contacts'**
+  String get stationContactChooseFromPhone;
+
+  /// No description provided for @stationContactFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get stationContactFullName;
+
+  /// No description provided for @stationContactPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get stationContactPhone;
+
+  /// No description provided for @stationContactRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Role / tag'**
+  String get stationContactRole;
+
+  /// No description provided for @stationContactNameAndPhoneRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter both the name and phone number'**
+  String get stationContactNameAndPhoneRequired;
+
+  /// No description provided for @stationContactSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact saved and updated successfully'**
+  String get stationContactSaved;
+
+  /// No description provided for @stationContactProposalSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal sent to the admin for approval'**
+  String get stationContactProposalSent;
+
+  /// No description provided for @stationContactSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error saving contact: {error}'**
+  String stationContactSaveError(String error);
+
+  /// No description provided for @stationContactPermissionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Please grant contacts access to import numbers automatically'**
+  String get stationContactPermissionSettings;
+
+  /// No description provided for @stationContactRoleManager.
+  ///
+  /// In en, this message translates to:
+  /// **'🏢 Station manager'**
+  String get stationContactRoleManager;
+
+  /// No description provided for @stationContactRoleSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'👷 Station supervisor'**
+  String get stationContactRoleSupervisor;
+
+  /// No description provided for @stationContactRoleSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'🎧 Support / operations'**
+  String get stationContactRoleSupport;
+
+  /// No description provided for @stationContactRoleStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'💼 Company staff'**
+  String get stationContactRoleStaff;
+
+  /// No description provided for @stationContactsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts and officials'**
+  String get stationContactsSectionTitle;
+
+  /// No description provided for @stationContactAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Add / propose a contact'**
+  String get stationContactAdd;
+
+  /// No description provided for @stationContactDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact deleted successfully'**
+  String get stationContactDeleted;
+
+  /// No description provided for @stationShareFormattedText.
+  ///
+  /// In en, this message translates to:
+  /// **'⛽ *Fuel station details - Manex*\n📍 *Station:* {stationName} ({stationId})\n🗺️ *Location link (Google Maps):*\n{mapLink}'**
+  String stationShareFormattedText(
+    String stationName,
+    String stationId,
+    String mapLink,
+  );
+
+  /// No description provided for @stationShareWhatsappDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Share via WhatsApp (driver)'**
+  String get stationShareWhatsappDriver;
+
+  /// No description provided for @stationCopyFormattedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy full formatted text'**
+  String get stationCopyFormattedText;
+
+  /// No description provided for @stationFormattedTextCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Station details copied as formatted text'**
+  String get stationFormattedTextCopied;
+
+  /// No description provided for @stationCopyGoogleMapsLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Google Maps link only'**
+  String get stationCopyGoogleMapsLink;
+
+  /// No description provided for @stationGoogleMapsLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Maps link copied'**
+  String get stationGoogleMapsLinkCopied;
+
+  /// No description provided for @pasteAndSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste & search'**
+  String get pasteAndSearch;
+
+  /// No description provided for @stationNewProposalSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'New station proposal submitted for review'**
+  String get stationNewProposalSubmitted;
+
+  /// No description provided for @stationProposalSubmitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to submit station proposal: {error}'**
+  String stationProposalSubmitFailed(String error);
+
+  /// No description provided for @stationLatitudeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'30.044400'**
+  String get stationLatitudeHint;
+
+  /// No description provided for @stationLongitudeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'31.235700'**
+  String get stationLongitudeHint;
+
+  /// No description provided for @stationCustomPlacePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom places are private and cannot be submitted.'**
+  String get stationCustomPlacePrivate;
+
+  /// No description provided for @stationOnlyDefaultSubmittable.
+  ///
+  /// In en, this message translates to:
+  /// **'Only default stations can be submitted for update.'**
+  String get stationOnlyDefaultSubmittable;
+
+  /// No description provided for @stationSupportDispatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Dispatch Assistant'**
+  String get stationSupportDispatchTitle;
+
+  /// No description provided for @stationSupportDispatchPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a station to find alternatives'**
+  String get stationSupportDispatchPrompt;
+
+  /// No description provided for @adminApprovalReviewPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Review pending station updates'**
+  String get adminApprovalReviewPending;
+
+  /// No description provided for @adminApprovalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong: {error}'**
+  String adminApprovalError(String error);
+
+  /// No description provided for @nearbyStationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby stations'**
+  String get nearbyStationsTitle;
+
+  /// No description provided for @nearbyStationDistance.
+  ///
+  /// In en, this message translates to:
+  /// **' - {distance} km'**
+  String nearbyStationDistance(String distance);
 }
 
 class _AppLocalizationsDelegate

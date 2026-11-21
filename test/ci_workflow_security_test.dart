@@ -2,8 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-String _workflow(String name) =>
-    File('.github/workflows/$name').readAsStringSync();
+// Checkouts on Windows may materialise YAML with CRLF endings; the assertions
+// below describe the workflow's logical lines, independent of that local
+// checkout detail.
+String _workflow(String name) => File('.github/workflows/$name')
+    .readAsStringSync()
+    .replaceAll('\r\n', '\n');
 
 void _assertPinnedActions(String workflow, String name) {
   expect(

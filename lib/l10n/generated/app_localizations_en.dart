@@ -1917,4 +1917,144 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get stationContactDialogTitle => 'Add / propose a contact';
+
+  @override
+  String get stationContactImportTab => 'Import from team contacts';
+
+  @override
+  String get stationContactNewEntryTab => 'New entry';
+
+  @override
+  String get stationContactNoTeamContacts =>
+      'No contacts saved in the work team yet';
+
+  @override
+  String get stationContactChooseFromPhone => 'Choose from phone contacts';
+
+  @override
+  String get stationContactFullName => 'Full name';
+
+  @override
+  String get stationContactPhone => 'Phone number';
+
+  @override
+  String get stationContactRole => 'Role / tag';
+
+  @override
+  String get stationContactNameAndPhoneRequired =>
+      'Please enter both the name and phone number';
+
+  @override
+  String get stationContactSaved => 'Contact saved and updated successfully';
+
+  @override
+  String get stationContactProposalSent =>
+      'Proposal sent to the admin for approval';
+
+  @override
+  String stationContactSaveError(String error) {
+    return 'Error saving contact: $error';
+  }
+
+  @override
+  String get stationContactPermissionSettings =>
+      'Please grant contacts access to import numbers automatically';
+
+  @override
+  String get stationContactRoleManager => '🏢 Station manager';
+
+  @override
+  String get stationContactRoleSupervisor => '👷 Station supervisor';
+
+  @override
+  String get stationContactRoleSupport => '🎧 Support / operations';
+
+  @override
+  String get stationContactRoleStaff => '💼 Company staff';
+
+  @override
+  String get stationContactsSectionTitle => 'Contacts and officials';
+
+  @override
+  String get stationContactAdd => '+ Add / propose a contact';
+
+  @override
+  String get stationContactDeleted => 'Contact deleted successfully';
+
+  @override
+  String stationShareFormattedText(
+    String stationName,
+    String stationId,
+    String mapLink,
+  ) {
+    return '⛽ *Fuel station details - Manex*\n📍 *Station:* $stationName ($stationId)\n🗺️ *Location link (Google Maps):*\n$mapLink';
+  }
+
+  @override
+  String get stationShareWhatsappDriver => 'Share via WhatsApp (driver)';
+
+  @override
+  String get stationCopyFormattedText => 'Copy full formatted text';
+
+  @override
+  String get stationFormattedTextCopied =>
+      'Station details copied as formatted text';
+
+  @override
+  String get stationCopyGoogleMapsLink => 'Copy Google Maps link only';
+
+  @override
+  String get stationGoogleMapsLinkCopied => 'Google Maps link copied';
+
+  @override
+  String get pasteAndSearch => 'Paste & search';
+
+  @override
+  String get stationNewProposalSubmitted =>
+      'New station proposal submitted for review';
+
+  @override
+  String stationProposalSubmitFailed(String error) {
+    return 'Failed to submit station proposal: $error';
+  }
+
+  @override
+  String get stationLatitudeHint => '30.044400';
+
+  @override
+  String get stationLongitudeHint => '31.235700';
+
+  @override
+  String get stationCustomPlacePrivate =>
+      'Custom places are private and cannot be submitted.';
+
+  @override
+  String get stationOnlyDefaultSubmittable =>
+      'Only default stations can be submitted for update.';
+
+  @override
+  String get stationSupportDispatchTitle => 'Support Dispatch Assistant';
+
+  @override
+  String get stationSupportDispatchPrompt =>
+      'Select a station to find alternatives';
+
+  @override
+  String get adminApprovalReviewPending => 'Review pending station updates';
+
+  @override
+  String adminApprovalError(String error) {
+    return 'Something went wrong: $error';
+  }
+
+  @override
+  String get nearbyStationsTitle => 'Nearby stations';
+
+  @override
+  String nearbyStationDistance(String distance) {
+    return ' - $distance km';
+  }
 }

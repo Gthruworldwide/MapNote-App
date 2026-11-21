@@ -231,7 +231,7 @@ class AdminApprovalScreen extends ConsumerWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('${localizations.errorGeneric}: $error'),
+              Text(localizations.adminApprovalError(error.toString())),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => ref.invalidate(pendingUpdatesStreamProvider),
@@ -586,7 +586,11 @@ class AdminApprovalScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.security_outlined, size: 80, color: Colors.grey),
+              Icon(
+                Icons.security_outlined,
+                size: 80,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(height: 24),
               Text(
                 localizations.adminPinRequired,

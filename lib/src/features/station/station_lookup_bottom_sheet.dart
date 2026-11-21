@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
 import '../../data/models/station_model.dart';
 
 /// A bottom sheet that allows support staff to find the nearest active
@@ -30,6 +31,8 @@ class StationLookupBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     // Placeholder implementation - in a full app, this would show
     // a proper bottom sheet with search, filters, and result cards.
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
     return Scaffold(
       body: Center(
         child: Padding(
@@ -37,16 +40,20 @@ class StationLookupBottomSheet extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.map, size: 64, color: Colors.grey),
+              Icon(
+                Icons.map,
+                size: 64,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(height: 16),
               Text(
-                'Support Dispatch Assistant',
-                style: Theme.of(context).textTheme.headlineMedium,
+                l10n.stationSupportDispatchTitle,
+                style: theme.textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
               Text(
-                'Select a station to find alternatives',
-                style: Theme.of(context).textTheme.bodyLarge,
+                l10n.stationSupportDispatchPrompt,
+                style: theme.textTheme.bodyLarge,
               ),
               const SizedBox(height: 24),
               ElevatedButton(
@@ -54,7 +61,7 @@ class StationLookupBottomSheet extends StatelessWidget {
                   // Dismiss the bottom sheet.
                   Navigator.of(context).pop();
                 },
-                child: const Text('Close'),
+                child: Text(l10n.close),
               ),
             ],
           ),

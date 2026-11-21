@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:routenote/l10n/generated/app_localizations.dart';
 import 'package:routenote/src/features/admin/admin_approval_screen.dart';
 
 /// Provider that counts pending approval items in Firestore.
@@ -21,6 +22,7 @@ class AdminApprovalCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
     final pendingCount = ref.watch(pendingApprovalsCountProvider).value ?? 0;
 
     return Card(
@@ -40,7 +42,7 @@ class AdminApprovalCard extends ConsumerWidget {
               Badge(
                 isLabelVisible: pendingCount > 0,
                 label: Text('$pendingCount'),
-                backgroundColor: Colors.redAccent,
+                backgroundColor: theme.colorScheme.error,
                 child: Icon(
                   Icons.admin_panel_settings,
                   size: 32,
@@ -53,7 +55,7 @@ class AdminApprovalCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Admin Approval',
+                      l10n.adminApprovalTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -61,8 +63,8 @@ class AdminApprovalCard extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text(
                       pendingCount > 0
-                          ? '$pendingCount pending updates'
-                          : 'Review pending station updates',
+                          ? l10n.workInsightsPendingApprovals(pendingCount)
+                          : l10n.adminApprovalReviewPending,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

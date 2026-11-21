@@ -1732,7 +1732,9 @@ class PreferredNavAppController extends Notifier<PreferredNavApp> {
 ///
 /// The enum itself is defined in `app_config.dart` (the single source of truth
 /// for build-time edition capabilities); this provider only exposes it at
-/// runtime so widgets that need edition-specific UI can read it.
+/// runtime so widgets that need edition-specific UI can read it. Tests that
+/// exercise the work edition must override it explicitly (see
+/// `test/edition_separation_test.dart`).
 final Provider<AppEdition> appEditionProvider =
     Provider<AppEdition>((Ref ref) => AppEdition.automotion);
 

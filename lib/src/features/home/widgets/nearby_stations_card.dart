@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/utils/haversine.dart';
 import '../../../data/models/place.dart';
 import '../../../providers/app_providers.dart';
@@ -16,6 +17,7 @@ class NearbyStationsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
     final placesAsync = ref.watch(placesProvider);
 
     return placesAsync.when(
@@ -40,7 +42,7 @@ class NearbyStationsCard extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Nearby Stations',
+                        l10n.nearbyStationsTitle,
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -75,7 +77,9 @@ class NearbyStationsCard extends ConsumerWidget {
                                     style: theme.textTheme.bodySmall,
                                   ),
                                   TextSpan(
-                                    text: ' - ${distance.toStringAsFixed(1)} km',
+                                    text: l10n.nearbyStationDistance(
+                                      distance.toStringAsFixed(1),
+                                    ),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),

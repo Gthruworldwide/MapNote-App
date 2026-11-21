@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../admin/admin_approval_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -30,14 +33,16 @@ class _ModernContactDialogState extends State<ModernContactDialog>
   final TextEditingController _phoneController = TextEditingController();
   final FocusNode _nameFocusNode = FocusNode();
   final FocusNode _phoneFocusNode = FocusNode();
+
+  /// Selected role tag ("supervisor code"). Stored with the contact so it
+  /// survives a restart and appears on the Place Details screen.
   String _selectedRole = 'manager';
 
-  final List<String> _roles = ['manager', 'supervisor', 'support', 'staff'];
-  final List<String> _roleLabels = [
-    '🏢 مدير محطة',
-    '👷 مشرف محطة',
-    '🎧 مسؤول دعم / عمليات',
-    '💼 موظف شركة',
+  static const List<String> _roles = <String>[
+    'manager',
+    'supervisor',
+    'support',
+    'staff',
   ];
 
   @override
@@ -46,45 +51,137 @@ class _ModernContactDialogState extends State<ModernContactDialog>
     _tabController = TabController(length: 2, vsync: this);
     // Places display contacts from the real model fields
     // (displayName/phoneNumber and managers), not managerName/managerPhone.
-    final String initialName = widget.place.displayName ?? widget.place.managerName ?? '';
+    final String initialName =
+        widget.place.displayName ?? widget.place.managerName ?? '';
     final String initialPhone = widget.place.phoneNumber ?? '';
     _nameController.text = initialName;
     _phoneController.text = initialPhone;
     if (widget.place.managers.isNotEmpty && initialPhone.isEmpty) {
       _phoneController.text = widget.place.managers.first.phone ?? '';
     }
+    if (widget.place.managers.isNotEmpty &&
+        widget.place.managers.first.role != null) {
+      final String? existingRole = widget.place.managers.first.role;
+      if (existingRole != null && _roles.contains(existingRole)) {
+        _selectedRole = existingRole;
+      }
+    }
+  }
+
+  String _roleLabel(AppLocalizations l10n, String role) {
+    switch (role) {
+      case 'supervisor':
+        return l10n.stationContactRoleSupervisor;
+      case 'support':
+        return l10n.stationContactRoleSupport;
+      case 'staff':
+        return l10n.stationContactRoleStaff;
+      case 'manager':
+      default:
+        return l10n.stationContactRoleManager;
+    }
+  }
+
+  /// Opens the native device contact picker. On Android the picker itself is
+  /// permissionless when no properties are requested; asking for the phone
+  /// property requires READ_CONTACTS, which is declared in the manifest. The
+  /// extracted display name and first phone number are written straight into
+  /// the live controllers so they are editable before confirming, and the
+  /// stale "enter manually" hint is never shown when a name is present.
+  Future<void> _pickPhoneContact() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    try {
+      // Requesting additional properties on Android requires READ_CONTACTS.
+      // When it is denied we still open the permissionless picker (name only)
+      // so the user can at least fill the name and type the number manually.
+      final PermissionStatus status =
+          await FlutterContacts.permissions.request(PermissionType.read);
+      final bool canReadPhone = status == PermissionStatus.granted ||
+          status == PermissionStatus.limited;
+
+      final Contact? contact = await FlutterContacts.native.showPicker(
+        properties:
+            canReadPhone ? <ContactProperty>{ContactProperty.phone} : null,
+      );
+      if (!mounted || contact == null) return;
+
+      final String pickedName = (contact.displayName ?? '').trim();
+      final String pickedPhone = contact.phones.isNotEmpty
+          ? contact.phones.first.number.trim()
+          : '';
+
+      setState(() {
+        if (pickedName.isNotEmpty) {
+          _nameController.text = pickedName;
+        }
+        if (pickedPhone.isNotEmpty) {
+          _phoneController.text = pickedPhone;
+        }
+      });
+
+      // Move to the manual-entry tab so the user can review/edit the picked
+      // values. Do NOT show "please enter name manually": we already have the
+      // real name from the picker (or the field was pre-filled).
+      _tabController.animateTo(1);
+      if (pickedName.isNotEmpty) {
+        _phoneFocusNode.requestFocus();
+      } else {
+        _nameFocusNode.requestFocus();
+      }
+    } on PlatformException catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.stationContactPermissionSettings)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.stationContactPermissionSettings)),
+      );
+    }
   }
 
   Future<void> _submitContact() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    // Always validate the ACTUAL live controller values. There is no cached
+    // manual-name variable: a name typed manually or filled from the contact
+    // picker is treated identically.
     final String name = _nameController.text.trim();
     final String phone = _phoneController.text.trim();
 
     if (name.isEmpty || phone.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('الرجاء إدخال الاسم ورقم الهاتف')),
+          SnackBar(content: Text(l10n.stationContactNameAndPhoneRequired)),
         );
       }
       return;
     }
 
+    final ProviderContainer container = ProviderScope.containerOf(context);
+    final bool isAdmin = container.read(adminSession);
+
     try {
-      // Get Hive database from provider
-      final ProviderContainer container = ProviderScope.containerOf(context);
-      final hiveDb = container.read(hiveDatabaseProvider);
+      final placeRepository = container.read(placeRepositoryProvider);
 
       // Append the new contact while preserving all existing managers,
-      // skipping duplicates by (name, phone).
-      final newManager = StationManager(name: name, phone: phone);
-      final List<StationManager> updatedManagers = List<StationManager>.from(widget.place.managers);
+      // skipping duplicates by (name, phone). The role is the "supervisor
+      // code" and is persisted with the contact.
+      final StationManager newManager = StationManager(
+        name: name,
+        phone: phone,
+        role: _selectedRole,
+      );
+      final List<StationManager> updatedManagers =
+          List<StationManager>.from(widget.place.managers);
       final bool alreadyManaged = updatedManagers.any(
-        (m) => StationManager.isDuplicate(newManager, m),
+        (StationManager m) => StationManager.isDuplicate(newManager, m),
       );
       if (!alreadyManaged) {
         updatedManagers.add(newManager);
       }
 
-      final updatedPlace = widget.place.copyWith(
+      final Place updatedPlace = widget.place.copyWith(
         displayName: (widget.place.displayName?.isNotEmpty ?? false)
             ? widget.place.displayName
             : name,
@@ -94,78 +191,98 @@ class _ModernContactDialogState extends State<ModernContactDialog>
         managers: updatedManagers,
       );
 
-      // Admins apply immediately; non-admins keep the change pending until an
-      // admin approves it in Firestore.
-      final isAdmin = container.read(adminSession);
+      // Persist locally FIRST. This is the source of truth and must survive a
+      // restart even when there is no network. saveLocalEdit also stamps a
+      // fresh revision for the offline sync merger.
+      await placeRepository.saveLocalEdit(updatedPlace);
 
+      // Refresh placesProvider immediately so the new row appears in Place
+      // Details without needing to navigate away and back.
+      container.invalidate(placesProvider);
+
+      // Best-effort remote mirror. The app is offline-first: a slow or failed
+      // Firestore call must never delay the local save, dialog dismissal or UI
+      // refresh. All values are captured before the async gap so no BuildContext
+      // is read after it.
+      unawaited(_syncContactToFirestore(
+        stationId: widget.place.id,
+        stationName: widget.place.name,
+        name: name,
+        phone: phone,
+        role: _selectedRole,
+        isAdmin: isAdmin,
+      ));
+
+      if (mounted) {
+        Navigator.of(context).pop(true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAdmin
+                  ? l10n.stationContactSaved
+                  : l10n.stationContactProposalSent,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.stationContactSaveError(e.toString()))),
+        );
+      }
+    }
+  }
+
+  /// Fire-and-forget mirror of the locally saved contact to Firestore. Errors
+  /// are swallowed because the Hive copy is authoritative; the admin approval
+  /// workflow is eventually consistent when the device is back online.
+  Future<void> _syncContactToFirestore({
+    required String stationId,
+    required String stationName,
+    required String name,
+    required String phone,
+    required String role,
+    required bool isAdmin,
+  }) async {
+    try {
+      final FirebaseFirestore firestore = FirebaseFirestore.instance;
       if (isAdmin) {
-        // Admin: apply directly to local Hive and Firestore master stations.
-        final placeData = updatedPlace.toMap();
-        await hiveDb.placesBox.put(widget.place.id, placeData);
-        await hiveDb.stationBox.put(widget.place.id, placeData);
-
-        await FirebaseFirestore.instance
-            .collection('master_stations')
-            .doc(widget.place.id)
-            .set({
-          'stationId': widget.place.id,
-          'managerName': name,
-          'managerPhone': phone,
-          'managerRole': _selectedRole,
-          'status': 'approved',
-          'timestamp': FieldValue.serverTimestamp(),
-        });
-
-        // Refresh placesProvider for instant UI
-        container.invalidate(placesProvider);
+        await firestore.collection('master_stations').doc(stationId).set(
+          <String, dynamic>{
+            'stationId': stationId,
+            'managerName': name,
+            'managerPhone': phone,
+            'managerRole': role,
+            'status': 'approved',
+            'timestamp': FieldValue.serverTimestamp(),
+          },
+        );
       }
 
-      // ALWAYS send the proposal to pending_updates for sync/audit trail.
-      // Admin submissions land directly approved; non-admin submissions stay
-      // pending. Non-admin submissions MUST NEVER touch local Hive (only the
-      // admin branch above may). Standardized payload (top-level + proposedData
-      // parity) so AdminApprovalScreen renders details without "Incomplete proposal".
-      final String stationId = widget.place.id;
-      final String stationName = widget.place.name;
-      final String status = isAdmin ? 'approved' : 'pending';
-      await FirebaseFirestore.instance.collection('pending_updates').add({
+      // Standardized payload (top-level + proposedData parity) so
+      // AdminApprovalScreen renders details without "Incomplete proposal".
+      await firestore.collection('pending_updates').add(<String, dynamic>{
         'stationId': stationId,
         'stationName': stationName,
         'type': 'contact_update',
         'managerName': name,
         'managerPhone': phone,
-        'managerRole': _selectedRole,
-        'proposedData': {
+        'managerRole': role,
+        'proposedData': <String, dynamic>{
           'stationId': stationId,
           'stationName': stationName,
           'managerName': name,
           'managerPhone': phone,
-          'managerRole': _selectedRole,
+          'managerRole': role,
           'displayName': name,
           'phoneNumber': phone,
         },
-        'status': status,
+        'status': isAdmin ? 'approved' : 'pending',
         'timestamp': FieldValue.serverTimestamp(),
       });
-
-      if (mounted) {
-        Navigator.of(context).pop(true);
-        if (isAdmin) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم حفظ وتحديث جهة الاتصال بنجاح')),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم إرسال الاقتراح للأدمن للموافقة')),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء حفظ جهة الاتصال: $e')),
-        );
-      }
+    } catch (_) {
+      // Offline-first: local Hive copy is authoritative; ignore remote errors.
     }
   }
 
@@ -179,46 +296,6 @@ class _ModernContactDialogState extends State<ModernContactDialog>
     super.dispose();
   }
 
-  Future<void> _pickPhoneContact() async {
-    // No native contact-picker plugin is bundled (pubspec). Request permission
-    // and guide the user; the icon provides a discoverable entry point.
-    final status = await Permission.contacts.request();
-    if (!mounted) return;
-    if (status.isGranted) {
-      _tabController.animateTo(1);
-      _phoneFocusNode.requestFocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى إدخال جهة الاتصال يدوياً'),
-        ),
-      );
-    } else if (status.isPermanentlyDenied) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'يرجى منح صلاحية الوصول لجهات الاتصال لاستيراد الأرقام تلقائياً',
-          ),
-          action: SnackBarAction(
-            label: 'فتح الإعدادات',
-            onPressed: () => openAppSettings(),
-          ),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'يرجى منح صلاحية الوصول لجهات الاتصال لاستيراد الأرقام تلقائياً',
-          ),
-          action: SnackBarAction(
-            label: 'فتح الإعدادات',
-            onPressed: () => openAppSettings(),
-          ),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -229,56 +306,51 @@ class _ModernContactDialogState extends State<ModernContactDialog>
         availableHeight.clamp(220.0, MediaQuery.sizeOf(context).height * 0.72);
 
     return AlertDialog(
-      title: const Text('إضافة / اقتراح جهة اتصال'),
+      title: Text(l10n.stationContactDialogTitle),
       scrollable: false,
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      content: AnimatedPadding(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(bottom: viewInsets.bottom > 0 ? 0 : 0),
-        child: SizedBox(
-          width: double.maxFinite,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxBodyHeight),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TabBar(
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxBodyHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TabBar(
+                controller: _tabController,
+                tabs: <Widget>[
+                  Tab(text: l10n.stationContactImportTab),
+                  Tab(text: l10n.stationContactNewEntryTab),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: TabBarView(
                   controller: _tabController,
-                  tabs: const [
-                    Tab(text: 'استيراد من أرقام الفريق'),
-                    Tab(text: 'إدخال جديد'),
+                  children: <Widget>[
+                    _buildImportTab(l10n),
+                    _buildNewEntryTab(l10n),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildImportTab(context),
-                      _buildNewEntryTab(context),
-                    ],
+              ),
+              const SizedBox(height: 12),
+              // Actions pinned at the bottom of the dialog layout.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: <Widget>[
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: Text(l10n.cancel),
                   ),
-                ),
-                const SizedBox(height: 12),
-                // Actions pinned at the bottom of the dialog layout.
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: Text(l10n.cancel),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: _submitContact,
-                      child: Text(l10n.confirm),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _submitContact,
+                    child: Text(l10n.confirm),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -286,23 +358,21 @@ class _ModernContactDialogState extends State<ModernContactDialog>
     );
   }
 
-  Widget _buildImportTab(BuildContext context) {
-    return const Center(
-      child: Text('لا توجد جهات اتصال محفوظة في فريق العمل'),
-    );
+  Widget _buildImportTab(AppLocalizations l10n) {
+    return Center(child: Text(l10n.stationContactNoTeamContacts));
   }
 
-  Widget _buildNewEntryTab(BuildContext context) {
+  Widget _buildNewEntryTab(AppLocalizations l10n) {
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
+        children: <Widget>[
           // Device contacts import button
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               icon: const Icon(Icons.contacts),
-              label: const Text('اختر من جهات اتصال الهاتف'),
+              label: Text(l10n.stationContactChooseFromPhone),
               onPressed: _pickPhoneContact,
             ),
           ),
@@ -312,9 +382,9 @@ class _ModernContactDialogState extends State<ModernContactDialog>
             focusNode: _nameFocusNode,
             textInputAction: TextInputAction.next,
             onSubmitted: (_) => _phoneFocusNode.requestFocus(),
-            decoration: const InputDecoration(
-              labelText: 'الاسم الكامل',
-              hintText: 'الاسم الكامل',
+            decoration: InputDecoration(
+              labelText: l10n.stationContactFullName,
+              hintText: l10n.stationContactFullName,
             ),
           ),
           const SizedBox(height: 12),
@@ -324,11 +394,11 @@ class _ModernContactDialogState extends State<ModernContactDialog>
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
-              labelText: 'رقم الهاتف',
-              hintText: 'رقم الهاتف',
+              labelText: l10n.stationContactPhone,
+              hintText: l10n.stationContactPhone,
               suffixIcon: IconButton(
                 icon: const Icon(Icons.contacts_outlined),
-                tooltip: 'اختر من جهات الاتصال',
+                tooltip: l10n.stationContactChooseFromPhone,
                 onPressed: _pickPhoneContact,
               ),
             ),
@@ -336,16 +406,16 @@ class _ModernContactDialogState extends State<ModernContactDialog>
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _selectedRole,
-            decoration: const InputDecoration(
-              labelText: 'تحديد الصفة/الوسم',
-            ),
-            items: List.generate(_roles.length, (index) {
-              return DropdownMenuItem<String>(
-                value: _roles[index],
-                child: Text(_roleLabels[index]),
-              );
-            }),
-            onChanged: (value) {
+            decoration: InputDecoration(labelText: l10n.stationContactRole),
+            items: _roles
+                .map(
+                  (String role) => DropdownMenuItem<String>(
+                    value: role,
+                    child: Text(_roleLabel(l10n, role)),
+                  ),
+                )
+                .toList(),
+            onChanged: (String? value) {
               if (value != null) {
                 setState(() => _selectedRole = value);
               }
