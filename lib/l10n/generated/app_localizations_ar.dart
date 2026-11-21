@@ -1538,4 +1538,388 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get telemetryGForce => 'قوة الجاذبية G';
+
+  @override
+  String get contactsPermissionTitle => 'إذنcontacts مطلوب';
+
+  @override
+  String get contactsPermissionNeeded =>
+      'يحتاج MapNote إلى الوصول إلىcontacts لربطها بالمواقع المحفوظة.';
+
+  @override
+  String get contactsPermissionDeniedPermanently =>
+      'تم رفضذنcontacts بشكل دائم. يمكنك تغيير هذا في إعدادات الجهاز.';
+
+  @override
+  String get contactPickerFeatureNotReady =>
+      'ميزة تحديد جهة الاتصال غير جاهزة بعد.';
+
+  @override
+  String get unlinkContactFeatureNotReady => 'ميزة فك الربط غير جاهزة بعد.';
+
+  @override
+  String get allow => 'سماح';
+
+  @override
+  String get settings => 'الإعدادات';
+
+  @override
+  String linkedContact(String name) {
+    return 'جهة اتصال مرتبطة: $name';
+  }
+
+  @override
+  String get unlinkContact => 'فك الربط';
+
+  @override
+  String get linkContact => 'ربط جهة اتصال';
+
+  @override
+  String get offlineMapRegionSelection => 'منطقة الخريطة التحميلية';
+
+  @override
+  String get minLatitude => 'الحد الأدنى للخط العرض';
+
+  @override
+  String get maxLatitude => 'الحد الأقصى للخط العرض';
+
+  @override
+  String get latitudeHint => 'الحد الأدنى للخط العرض (مثال: 30.05)';
+
+  @override
+  String get minLongitude => 'الحد الأدنى للخط الطول';
+
+  @override
+  String get maxLongitude => 'الحد الأقصى للخط الطول';
+
+  @override
+  String get longitudeHint => 'الحد الأدنى للخط الطول (مثال: 31.22)';
+
+  @override
+  String get minZoom => 'أدنى مستوى تكبير';
+
+  @override
+  String get maxZoom => 'أقصى مستوى تكبير';
+
+  @override
+  String get zoomHint => 'مستوى التكبير (0-20)';
+
+  @override
+  String get startDownload => 'بدء التحميل';
+
+  @override
+  String get shareViaWhatsApp => 'إرسال عبر الواتساب';
+
+  @override
+  String get searchContact => 'بحث';
+
+  @override
+  String get proposeManagerUpdateTitle => 'اقترح تحديث المسؤول';
+
+  @override
+  String get proposeManagerUpdate => 'اقترح تحديث المسؤول';
+
+  @override
+  String get updateProposalSubmitted => 'تم إرسال proposal';
+
+  @override
+  String get managerName => 'اسم المدير';
+
+  @override
+  String get managerPhone => 'رقم المدير';
+
+  @override
+  String get confirm => 'تأكيد';
+
+  @override
+  String get currentUserName => 'اسم المستخدم الحالي';
+
+  @override
+  String get shareViaSystem => 'مشاركة عبر النظام';
+
+  @override
+  String get sendToDriver => 'إرسال للسائق';
+
+  @override
+  String get submitStationUpdate => 'إرسال تعديل للمحطة';
+
+  @override
+  String get submittingUpdate => 'جاري الإرسال...';
+
+  @override
+  String get updateSuccess => 'تم إرسال proposal بنجاح';
+
+  @override
+  String get updateFailed => 'فشل إرسال proposal';
+
+  @override
+  String get stationManagersTitle => 'مسؤول المحطة';
+
+  @override
+  String get callManager => 'اتصال بالمسؤول';
+
+  @override
+  String get messageManagerOnWhatsApp => 'مراسلة على واتساب';
+
+  @override
+  String get managerPhoneMissing => 'لم يُضف رقم هاتف بعد';
+
+  @override
+  String get managerContactUnavailable =>
+      'لا يوجد تطبيق على هذا الجهاز يمكنه تنفيذ ذلك';
+
+  @override
+  String managerWhatsAppMessage(String name, String station) {
+    return 'مرحبًا $name، بخصوص $station.';
+  }
+
+  @override
+  String get adminApprovalTitle => 'وصول المسؤول';
+
+  @override
+  String get noPendingUpdates => 'لا توجد ترقيعاتpending';
+
+  @override
+  String proposalForStation(Object stationId) {
+    return 'اقتراح للمحطة $stationId';
+  }
+
+  @override
+  String currentManager(Object name) {
+    return 'مسؤول حالي: $name';
+  }
+
+  @override
+  String currentManagerPhone(Object phone) {
+    return 'هاتف: $phone';
+  }
+
+  @override
+  String proposedManager(Object name) {
+    return 'مسؤول مقترح: $name';
+  }
+
+  @override
+  String proposedManagerPhone(Object phone) {
+    return 'هاتف: $phone';
+  }
+
+  @override
+  String submittedBy(Object name) {
+    return 'تم الإرسال بواسطة: $name';
+  }
+
+  @override
+  String submittedAt(Object date) {
+    return 'تم الإرسال في: $date';
+  }
+
+  @override
+  String get adminPinRequired => 'يُطلب رمز المسؤول';
+
+  @override
+  String get pin => 'رمز PIN';
+
+  @override
+  String get incorrectPin => 'رمز غير صحيح';
+
+  @override
+  String get incorrectPinAttempt => 'الرمز المدخل خاطئ، يرجىようとする';
+
+  @override
+  String get logout => 'تسجيل الخروج';
+
+  @override
+  String get wrongPin => 'رمز خاطئ';
+
+  @override
+  String get unlock => 'فتح';
+
+  @override
+  String get unknownManager => 'لا مسئول';
+
+  @override
+  String get unknownPhone => 'لا يوجد هاتف';
+
+  @override
+  String get approve => 'قبول';
+
+  @override
+  String get reject => 'رفض';
+
+  @override
+  String get resetPin => 'إعادة تعيين الرمز';
+
+  @override
+  String get incompleteProposal => 'طلب غير مكتمل';
+
+  @override
+  String get dismissProposal => 'تجاهل';
+
+  @override
+  String get proposalDismissed => 'تم تجاوز الاقتراح';
+
+  @override
+  String get dismissFailed => 'فشل تجاوز الاقتراح';
+
+  @override
+  String get incompleteNewStation => 'اقتراح محطة غير مكتمل';
+
+  @override
+  String get missingStation => 'المرجع للمحطة غير محدد';
+
+  @override
+  String get proposalApproved => 'تم قبول الاقتراح بنجاح';
+
+  @override
+  String get proposalRejected => 'تم رفض الاقتراح';
+
+  @override
+  String get approveFailed => 'فشل قبول الاقتراح';
+
+  @override
+  String get rejectFailed => 'فشل رفض الاقتراح';
+
+  @override
+  String get newStationApproved => 'تم قبول محطة جديدة بنجاح';
+
+  @override
+  String get adminPinHint => '1991';
+
+  @override
+  String newStationTitle(String name) {
+    return 'محطة جديدة: $name';
+  }
+
+  @override
+  String proposalIdLabel(String id) {
+    return 'معرّف الاقتراح: $id';
+  }
+
+  @override
+  String proposalRole(String role) {
+    return 'الدور: $role';
+  }
+
+  @override
+  String proposalLocation(String lat, String lng) {
+    return 'الموقع: $lat، $lng';
+  }
+
+  @override
+  String proposalCity(String city) {
+    return 'المدينة: $city';
+  }
+
+  @override
+  String get unknownStation => 'محطة غير معروفة';
+
+  @override
+  String get roleManager => 'مدير';
+
+  @override
+  String get roleSupervisor => 'مشرف';
+
+  @override
+  String get roleSupport => 'دعم';
+
+  @override
+  String get roleStaff => 'موظف';
+
+  @override
+  String workInsightsStations(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count محطة',
+      many: '$count محطة',
+      few: '$count محطات',
+      two: 'محطتان',
+      one: 'محطة واحدة',
+      zero: 'لا توجد محطات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workInsightsManagers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count جهة اتصال لمسؤول',
+      many: '$count جهة اتصال لمسؤول',
+      few: '$count جهات اتصال لمسؤولين',
+      two: 'جهتا اتصال لمسؤولين',
+      one: 'جهة اتصال لمسؤول واحدة',
+      zero: 'لا توجد جهات اتصال لمسؤولين',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workInsightsMissingContacts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count محطة بدون رقم هاتف',
+      many: '$count محطة بدون رقم هاتف',
+      few: '$count محطات بدون رقم هاتف',
+      two: 'محطتان بدون رقم هاتف',
+      one: 'محطة واحدة بدون رقم هاتف',
+      zero: 'كل المحطات لديها رقم هاتف',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workInsightsWorkTagged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مكان موسوم بـ #work',
+      many: '$count مكانًا موسومًا بـ #work',
+      few: '$count أماكن موسومة بـ #work',
+      two: 'مكانان موسومان بـ #work',
+      one: 'مكان واحد موسوم بـ #work',
+      zero: 'لا توجد أماكن موسومة بـ #work',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get workInsightsTip =>
+      'أضف الوسم #work إلى اسم المكان أو ملاحظاته لتتبع العمليات. قدّم تحديثات جهات الاتصال من شاشة المحطة لاعتمادها من المسؤول.';
+
+  @override
+  String get workInsightsNothingMissing => 'كل المحطات لديها جهة اتصال مسجلة.';
+
+  @override
+  String workInsightsPendingApprovals(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count موافقة إدارية معلقة',
+      many: '$count موافقة إدارية معلقة',
+      few: '$count موافقات إدارية معلقة',
+      two: 'موافقتان إداريتان معلقتان',
+      one: 'موافقة إدارية معلقة واحدة',
+      zero: 'لا توجد موافقات إدارية معلقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workInsightsStationsMissingContactsLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count محطة ينقصها بيانات مسؤول الاتصال',
+      many: '$count محطة ينقصها بيانات مسؤول الاتصال',
+      few: '$count محطات ينقصها بيانات مسؤول الاتصال',
+      two: 'محطتان ينقصهما بيانات مسؤول الاتصال',
+      one: 'محطة واحدة ينقصها بيانات مسؤول الاتصال',
+      zero: 'لا توجد محطات ينقصها بيانات المسؤول',
+    );
+    return '$_temp0';
+  }
 }

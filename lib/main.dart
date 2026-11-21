@@ -14,6 +14,7 @@ import 'src/providers/app_providers.dart';
 import 'src/services/app_logger.dart';
 import 'src/services/background_sync_scheduler.dart';
 import 'src/services/crash_reporter.dart';
+import 'src/services/database_seeder.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,12 +76,22 @@ Future<void> main() async {
   final HiveDatabase database = HiveDatabase(
     placesBox: await Hive.openBox<dynamic>(AppConfig.placesBoxName),
     settingsBox: await Hive.openBox<dynamic>(AppConfig.settingsBoxName),
+    stationBox: await Hive.openBox<dynamic>('station_data'),
     gpsDailyBox: automotionEnabled
         ? await Hive.openBox<dynamic>(AppConfig.gpsDailyBoxName)
         : null,
     autoMotionBox: automotionEnabled
         ? await Hive.openBox<dynamic>(AppConfig.autoMotionBoxName)
         : null,
+  );
+
+  // --- First‑launch seed engine ------------------------------------------------
+  // Merges the bundled station catalogue (names, coordinates, managers) into the
+  // places box. Idempotent and version-gated: existing places are never
+  // overwritten and stations the user deleted are not resurrected.
+  await DatabaseSeeder.maybeSeed(
+    placesBox: database.placesBox,
+    settingsBox: database.settingsBox,
   );
 
   runApp(

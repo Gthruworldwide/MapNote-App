@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../core/config/app_config.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../services/daily_track_engine.dart';
@@ -20,6 +21,7 @@ class LocationSettingsScreen extends ConsumerWidget {
     final AsyncValue<LocationStatus> location = ref.watch(
       locationStatusProvider,
     );
+    final bool isWork = ref.watch(appEditionProvider) == AppEdition.work;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.sectionLocationTracking)),
@@ -30,7 +32,9 @@ class LocationSettingsScreen extends ConsumerWidget {
             title: l10n.sectionLocationServices,
             child: _buildLocationCard(context, ref, l10n, location),
           ),
-          if (ref.watch(automotionAvailableProvider))
+          // AutoMotion / GPS tracking is personal-app automation; Work Edition is
+          // no-automation, so this section stays intact only in the personal app.
+          if (!isWork)
             SettingsSection(
               title: l10n.autoMotionSection,
               child: _buildTrackingCard(context, ref, l10n),
