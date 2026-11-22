@@ -3,6 +3,7 @@ import 'package:routenote/src/features/motion_analytics/domain/entities/motion_e
 import 'package:routenote/src/services/driving_event_locator.dart';
 import 'package:routenote/src/services/motion_profiler.dart';
 import 'package:routenote/src/services/motion_score.dart';
+import 'package:routenote/src/services/motion_tuning.dart';
 import 'package:routenote/src/services/polyline_smoother.dart';
 
 /// Builds a maneuver at [at] with a peak of [peakMps2].
@@ -93,11 +94,26 @@ void main() {
     test('every maneuver kind is tallied, and never falls through', () {
       final List<DrivingEvent> events = <DrivingEvent>[
         _event(DrivingEventType.harshBraking, at: t0),
-        _event(DrivingEventType.harshBraking, at: t0.add(const Duration(minutes: 1))),
-        _event(DrivingEventType.sharpTurn, at: t0.add(const Duration(minutes: 2))),
-        _event(DrivingEventType.speedBump, at: t0.add(const Duration(minutes: 3))),
-        _event(DrivingEventType.pothole, at: t0.add(const Duration(minutes: 4))),
-        _event(DrivingEventType.harshAcceleration, at: t0.add(const Duration(minutes: 5))),
+        _event(
+          DrivingEventType.harshBraking,
+          at: t0.add(const Duration(minutes: 1)),
+        ),
+        _event(
+          DrivingEventType.sharpTurn,
+          at: t0.add(const Duration(minutes: 2)),
+        ),
+        _event(
+          DrivingEventType.speedBump,
+          at: t0.add(const Duration(minutes: 3)),
+        ),
+        _event(
+          DrivingEventType.pothole,
+          at: t0.add(const Duration(minutes: 4)),
+        ),
+        _event(
+          DrivingEventType.harshAcceleration,
+          at: t0.add(const Duration(minutes: 5)),
+        ),
       ];
 
       final MotionScore score = MotionScore.from(events, distanceKm: 5);
@@ -108,58 +124,91 @@ void main() {
       expect(score.tallies[DrivingEventType.pothole], 1);
       expect(score.tallies[DrivingEventType.harshAcceleration], 1);
       // A stable row per kind, so the sheet renders a complete checklist.
-      expect(
-        score.tallies.keys,
-        containsAll(DrivingEventType.values),
-      );
+      expect(score.tallies.keys, containsAll(DrivingEventType.values));
       expect(score.total, 6);
     });
 
-    test('a non-finite or negative distance is treated as the strictest case', () {
-      final List<DrivingEvent> events = <DrivingEvent>[
-        for (int i = 0; i < 5; i++)
-          _event(DrivingEventType.harshBraking, at: t0.add(Duration(seconds: i * 30))),
-      ];
+    test(
+      'a non-finite or negative distance is treated as the strictest case',
+      () {
+        final List<DrivingEvent> events = <DrivingEvent>[
+          for (int i = 0; i < 5; i++)
+            _event(
+              DrivingEventType.harshBraking,
+              at: t0.add(Duration(seconds: i * 30)),
+            ),
+        ];
 
-      final MotionScore nan = MotionScore.from(events, distanceKm: double.nan);
-      final MotionScore negative = MotionScore.from(events, distanceKm: -3);
-      final MotionScore zero = MotionScore.from(events, distanceKm: 0);
+        final MotionScore nan = MotionScore.from(
+          events,
+          distanceKm: double.nan,
+        );
+        final MotionScore negative = MotionScore.from(events, distanceKm: -3);
+        final MotionScore zero = MotionScore.from(events, distanceKm: 0);
 
-      expect(nan.score, zero.score);
-      expect(negative.score, zero.score);
-    });
+        expect(nan.score, zero.score);
+        expect(negative.score, zero.score);
+      },
+    );
 
     test('band boundaries are monotonic', () {
-      expect(MotionScore.from(_nBrakes(0), distanceKm: 1).band, MotionScoreBand.excellent);
-      final double small = MotionScore.from(_nBrakes(1), distanceKm: 3).score.toDouble();
-      final double heavy = MotionScore.from(_nBrakes(12), distanceKm: 1).score.toDouble();
+      expect(
+        MotionScore.from(_nBrakes(0), distanceKm: 1).band,
+        MotionScoreBand.excellent,
+      );
+      final double small = MotionScore.from(
+        _nBrakes(1),
+        distanceKm: 3,
+      ).score.toDouble();
+      final double heavy = MotionScore.from(
+        _nBrakes(12),
+        distanceKm: 1,
+      ).score.toDouble();
       expect(small, greaterThan(heavy));
     });
 
     test('the motion-event taxonomy maps onto the same score', () {
       // `fromMotionEvents` is the bridge for callers holding the classifier's
       // own MotionEvent type; smoothDrive is a state and never tallied.
-      final MotionScore score = MotionScore.fromMotionEvents(
-        <MotionEvent>[
-          MotionEvent(
-            kind: MotionEventKind.hardBrake,
-            confidence: 0.9,
-            peakMps2: -5,
-            startedAt: t0,
-          ),
-          MotionEvent(
-            kind: MotionEventKind.smoothDrive,
-            confidence: 0.5,
-            peakMps2: 0,
-            startedAt: t0,
-          ),
-        ],
-        distanceKm: 1,
-      );
+      final MotionScore score = MotionScore.fromMotionEvents(<MotionEvent>[
+        MotionEvent(
+          kind: MotionEventKind.hardBrake,
+          confidence: 0.9,
+          peakMps2: -5,
+          startedAt: t0,
+        ),
+        MotionEvent(
+          kind: MotionEventKind.smoothDrive,
+          confidence: 0.5,
+          peakMps2: 0,
+          startedAt: t0,
+        ),
+      ], distanceKm: 1);
 
       // Only the brake is tallied; the smooth window is a state, not a event.
       expect(score.total, 1);
       expect(score.tallies[DrivingEventType.harshBraking], 1);
+    });
+
+    test('calm driving restores credit gradually without leaving [0,100]', () {
+      final MotionScore base = MotionScore.from(_nBrakes(6), distanceKm: 1);
+      expect(base.recoveryCredit, 0);
+
+      final MotionScore recovered = base.withRecovery(
+        calm: MotionTuning.calmRecoveryFull,
+        calmDistanceKm: MotionTuning.calmRecoveryFullKm,
+      );
+      expect(recovered.score, greaterThan(base.score));
+      expect(recovered.score, lessThanOrEqualTo(100));
+      expect(recovered.recoveryCredit, MotionTuning.calmRecoveryMaxCredit);
+      expect(recovered.band, MotionScoreBand.excellent);
+
+      final MotionScore perfect = MotionScore.empty.withRecovery(
+        calm: MotionTuning.calmRecoveryFull,
+        calmDistanceKm: MotionTuning.calmRecoveryFullKm,
+      );
+      expect(perfect.score, 100);
+      expect(perfect.recoveryCredit, 0);
     });
   });
 
@@ -199,10 +248,7 @@ void main() {
       );
 
       expect(
-        DrivingEventLocator.locate(
-          events: <DrivingEvent>[event],
-          route: route,
-        ),
+        DrivingEventLocator.locate(events: <DrivingEvent>[event], route: route),
         isEmpty,
       );
     });
@@ -215,10 +261,7 @@ void main() {
       final DrivingEvent event = _event(DrivingEventType.sharpTurn, at: t0);
 
       expect(
-        DrivingEventLocator.locate(
-          events: <DrivingEvent>[event],
-          route: route,
-        ),
+        DrivingEventLocator.locate(events: <DrivingEvent>[event], route: route),
         isEmpty,
       );
     });
@@ -246,8 +289,14 @@ void main() {
           _point(30.0 + i * 0.001, 31.0, t0.add(Duration(seconds: i * 5))),
       ];
       final List<DrivingEvent> events = <DrivingEvent>[
-        _event(DrivingEventType.pothole, at: t0.add(const Duration(seconds: 22))),
-        _event(DrivingEventType.harshBraking, at: t0.add(const Duration(seconds: 2))),
+        _event(
+          DrivingEventType.pothole,
+          at: t0.add(const Duration(seconds: 22)),
+        ),
+        _event(
+          DrivingEventType.harshBraking,
+          at: t0.add(const Duration(seconds: 2)),
+        ),
       ];
 
       final List<LocatedDrivingEvent> located = DrivingEventLocator.locate(

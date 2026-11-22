@@ -342,6 +342,7 @@ Files inspected (union of ledger starting paths, reviewed paths, verifier eviden
   - lib/src/services/navigation_service.dart
   - lib/src/services/pedometer_steps.dart
   - lib/src/services/polyline_smoother.dart
+  - lib/src/services/step_counter_service.dart
   - lib/src/services/route_milestones.dart
   - lib/src/services/sampling_target.dart
   - lib/src/services/share_intent_service.dart
@@ -378,6 +379,7 @@ Files inspected (union of ledger starting paths, reviewed paths, verifier eviden
   - test/motion_score_test.dart
   - test/motion_sensor_hub_test.dart
   - test/pedometer_steps_test.dart
+  - test/step_counter_service_test.dart
   - test/place_card_test.dart
   - test/resource_leak_audit_test.dart
   - test/route_history_screen_test.dart

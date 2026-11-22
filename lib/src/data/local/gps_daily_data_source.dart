@@ -18,11 +18,9 @@ class GpsDailyDataSource implements DailyTrackStore {
   /// The stored summary for [day], or null when nothing was tracked that day.
   @override
   DailyGpsSummary? summaryFor(DateTime day) {
-    final Object? raw = _box.get(_prefix + DailyGpsSummary.dayKey(day));
-    if (raw is Map) {
-      return DailyGpsSummary.fromMap(Map<String, dynamic>.from(raw));
-    }
-    return null;
+    final DateTime keyDay = DailyGpsSummary.dayOf(day);
+    final String key = _prefix + DailyGpsSummary.dayKey(keyDay);
+    return _readKeyed(key, keyDay);
   }
 
   @override
@@ -39,13 +37,26 @@ class GpsDailyDataSource implements DailyTrackStore {
     final List<DailyGpsSummary> summaries = <DailyGpsSummary>[];
     for (final Object? key in _box.keys) {
       if (key is! String || !key.startsWith(_prefix)) continue;
-      final Object? raw = _box.get(key);
-      if (raw is Map) {
-        summaries.add(DailyGpsSummary.fromMap(Map<String, dynamic>.from(raw)));
-      }
+      final DateTime? keyDay = DailyGpsSummary.parseDayKey(
+        key.substring(_prefix.length),
+      );
+      if (keyDay == null) continue;
+      final DailyGpsSummary? summary = _readKeyed(key, keyDay);
+      if (summary != null) summaries.add(summary);
     }
-    summaries.sort((DailyGpsSummary a, DailyGpsSummary b) =>
-        b.date.compareTo(a.date));
+    summaries.sort(
+      (DailyGpsSummary a, DailyGpsSummary b) => b.date.compareTo(a.date),
+    );
     return summaries;
+  }
+
+  DailyGpsSummary? _readKeyed(String key, DateTime keyDay) {
+    final Object? raw = _box.get(key);
+    if (raw is! Map) return null;
+    final DailyGpsSummary summary = DailyGpsSummary.fromMap(
+      Map<String, dynamic>.from(raw),
+      fallbackDate: keyDay,
+    );
+    return summary.date == keyDay ? summary : null;
   }
 }

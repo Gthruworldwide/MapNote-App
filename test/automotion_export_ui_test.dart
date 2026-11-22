@@ -31,8 +31,7 @@ class _ScriptedMotion extends AutoMotionService {
   Future<bool> start({
     LocationService? locations,
     Stream<Position>? positions,
-  }) async =>
-      true;
+  }) async => true;
 }
 
 void main() {
@@ -62,7 +61,9 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  testWidgets('export sheet renders CSV/JSON buttons and range picker', (tester) async {
+  testWidgets('export sheet renders CSV/JSON buttons and range picker', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -128,16 +129,18 @@ void main() {
 
   testWidgets('exported JSON contains no coordinate keys', (tester) async {
     // Seed a day.
-    await tester.runAsync(() => motionBox.put(
-          DailyGpsSummary.dayKey(DateTime(2026, 5, 5)),
-          DailyGpsSummary(
-            date: DateTime(2026, 5, 5),
-            totalKm: 3,
-            maxSpeedKmh: 20,
-            walkKm: 1,
-            vehicleKm: 2,
-          ).toMap(),
-        ));
+    await tester.runAsync(
+      () => motionBox.put(
+        DailyGpsSummary.dayKey(DateTime(2026, 5, 5)),
+        DailyGpsSummary(
+          date: DateTime(2026, 5, 5),
+          totalKm: 3,
+          maxSpeedKmh: 20,
+          walkKm: 1,
+          vehicleKm: 2,
+        ).toMap(),
+      ),
+    );
 
     final store = AutoMotionDataSource(motionBox);
     final service = AutoMotionExportService(store);
@@ -146,5 +149,65 @@ void main() {
     expect(json.contains('longitude'), isFalse);
     expect(json.contains('lat'), isFalse);
     expect(json.contains('lng'), isFalse);
+  });
+
+  test(
+    'CSV keeps unattributed GPS distance and anchors windows to the selected end date',
+    () async {
+      final DateTime end = DateTime(2026, 5, 5);
+      await motionBox.put(
+        DailyGpsSummary.dayKey(end),
+        DailyGpsSummary(
+          date: end,
+          totalKm: 7,
+          maxSpeedKmh: 25,
+          walkKm: 2,
+          vehicleKm: 1,
+          walkDurationSeconds: 600,
+          vehicleDurationSeconds: 120,
+        ).toMap(),
+      );
+
+      final service = AutoMotionExportService(AutoMotionDataSource(motionBox));
+      final String csv = service.exportCsv(from: DateTime(2026, 5, 1), to: end);
+
+      expect(
+        csv,
+        contains(
+          'date,total_km,max_speed_kmh,walk_km,run_km,vehicle_km,gps_only_km,',
+        ),
+      );
+      expect(
+        csv,
+        contains('2026-05-05,7.000,25.00,2.000,0.000,1.000,4.000,600,0,120'),
+      );
+      // The historical window is the anchor: a 7-day block keyed to `to` must
+      // include this day even when "today" is months later.
+      expect(
+        csv,
+        contains('period,7,1,3.000,4.000,25.00,2.000,0.000,1.000,600,0,120'),
+      );
+      expect(
+        csv,
+        contains('period,30,1,3.000,4.000,25.00,2.000,0.000,1.000,600,0,120'),
+      );
+    },
+  );
+
+  test('JSON export records unattributed GPS distance per day', () async {
+    final DateTime end = DateTime(2026, 5, 6);
+    await motionBox.put(
+      DailyGpsSummary.dayKey(end),
+      DailyGpsSummary(
+        date: end,
+        totalKm: 5,
+        vehicleKm: 3,
+        vehicleDurationSeconds: 300,
+      ).toMap(),
+    );
+
+    final service = AutoMotionExportService(AutoMotionDataSource(motionBox));
+    final String json = service.exportJson(to: end);
+    expect(json, contains('"gps_only_km": 2.0'));
   });
 }

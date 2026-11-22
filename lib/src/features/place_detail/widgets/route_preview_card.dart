@@ -88,8 +88,9 @@ class _RoutePreviewCardState extends ConsumerState<RoutePreviewCard>
   /// platform channel simply means the preview shows the saved place alone.
   Future<void> _locate() async {
     try {
-      final LocationResult result =
-          await ref.read(locationServiceProvider).determinePosition();
+      final LocationResult result = await ref
+          .read(locationServiceProvider)
+          .determinePosition();
       if (!mounted) return;
       setState(() {
         if (result is LocationSuccess) {
@@ -466,10 +467,7 @@ class _RoutePreviewMapState extends ConsumerState<_RoutePreviewMap> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    final bool isDark = scheme.brightness == Brightness.dark;
-    final String tileUrl = isDark
-        ? 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    final String tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
     final String attribution = l10n.routeMapAttribution;
 
     return FlutterMap(

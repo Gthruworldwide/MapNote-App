@@ -127,24 +127,26 @@ DailyMotionSummary _classify(
 
 void main() {
   group('MotionClassifierService — happy path', () {
-    test('a steady drive is one vehicle segment with its distance and speed',
-        () {
-      // 10 minutes at 20 m/s = 72 km/h ≈ 12 km, no steps counted.
-      final DailyMotionSummary summary = _classify(
-        _track(start: _morning, seconds: 600, speedMps: 20),
-      );
+    test(
+      'a steady drive is one vehicle segment with its distance and speed',
+      () {
+        // 10 minutes at 20 m/s = 72 km/h ≈ 12 km, no steps counted.
+        final DailyMotionSummary summary = _classify(
+          _track(start: _morning, seconds: 600, speedMps: 20),
+        );
 
-      expect(summary.segments, hasLength(1));
-      final TripSegment drive = summary.segments.single;
-      expect(drive.type, MotionType.vehicle);
-      expect(drive.duration, const Duration(minutes: 10));
-      expect(drive.distanceKm, closeTo(12.0, 0.2));
-      expect(drive.averageSpeedKmH, closeTo(72, 2));
-      expect(summary.vehicleDistanceKm, closeTo(12.0, 0.2));
-      expect(summary.vehicleDuration, const Duration(minutes: 10));
-      expect(summary.stopoverDuration, Duration.zero);
-      expect(summary.isEmpty, isFalse);
-    });
+        expect(summary.segments, hasLength(1));
+        final TripSegment drive = summary.segments.single;
+        expect(drive.type, MotionType.vehicle);
+        expect(drive.duration, const Duration(minutes: 10));
+        expect(drive.distanceKm, closeTo(12.0, 0.2));
+        expect(drive.averageSpeedKmH, closeTo(72, 2));
+        expect(summary.vehicleDistanceKm, closeTo(12.0, 0.2));
+        expect(summary.vehicleDuration, const Duration(minutes: 10));
+        expect(summary.stopoverDuration, Duration.zero);
+        expect(summary.isEmpty, isFalse);
+      },
+    );
 
     test('movement with no measured steps is a stopover, never a walk', () {
       // 4 minutes at 1.4 m/s (5 km/h) with no step samples. A GPS receiver
@@ -170,12 +172,7 @@ void main() {
       // 4 minutes at 1.4 m/s ≈ 336 m of GPS, but 48 × 8 = 384 steps are the
       // physical truth: 384 × 0.75 m = 288 m.
       final DailyMotionSummary summary = _classify(
-        _gait(
-          start: _morning,
-          seconds: 240,
-          speedMps: 1.4,
-          stepsPerFix: 8,
-        ),
+        _gait(start: _morning, seconds: 240, speedMps: 1.4, stepsPerFix: 8),
       );
 
       expect(summary.segments, hasLength(1));
@@ -192,42 +189,34 @@ void main() {
       expect(summary.stepCount, 384);
     });
 
-    test('a cadence above the run threshold is a run at the running stride',
-        () {
-      // 14 steps per 5 s = 168 steps/min, comfortably a jog. 48 × 14 = 672
-      // steps × 0.95 m = 638 m.
-      final DailyMotionSummary summary = _classify(
-        _gait(
-          start: _morning,
-          seconds: 240,
-          speedMps: 3,
-          stepsPerFix: 14,
-        ),
-      );
+    test(
+      'a cadence above the run threshold is a run at the running stride',
+      () {
+        // 14 steps per 5 s = 168 steps/min, comfortably a jog. 48 × 14 = 672
+        // steps × 0.95 m = 638 m.
+        final DailyMotionSummary summary = _classify(
+          _gait(start: _morning, seconds: 240, speedMps: 3, stepsPerFix: 14),
+        );
 
-      expect(summary.segments, hasLength(1));
-      final TripSegment run = summary.segments.single;
-      expect(run.type, MotionType.running);
-      expect(run.steps, 672);
-      expect(run.distanceInMeters, closeTo(638.4, 1));
-      expect(
-        run.distanceInMeters,
-        closeTo(672 * TripSegment.runningStrideMeters, 1e-6),
-      );
-      expect(summary.runningDistanceKm, closeTo(0.638, 0.01));
-      expect(summary.walkingDistanceKm, 0);
-      expect(summary.stepCount, 672);
-    });
+        expect(summary.segments, hasLength(1));
+        final TripSegment run = summary.segments.single;
+        expect(run.type, MotionType.running);
+        expect(run.steps, 672);
+        expect(run.distanceInMeters, closeTo(638.4, 1));
+        expect(
+          run.distanceInMeters,
+          closeTo(672 * TripSegment.runningStrideMeters, 1e-6),
+        );
+        expect(summary.runningDistanceKm, closeTo(0.638, 0.01));
+        expect(summary.walkingDistanceKm, 0);
+        expect(summary.stepCount, 672);
+      },
+    );
 
     test('a brisk walk stays a walk just below the run threshold', () {
       // 9 steps per 5 s = 108 steps/min: a fast walk, never a run.
       final DailyMotionSummary summary = _classify(
-        _gait(
-          start: _morning,
-          seconds: 240,
-          speedMps: 1.6,
-          stepsPerFix: 9,
-        ),
+        _gait(start: _morning, seconds: 240, speedMps: 1.6, stepsPerFix: 9),
       );
 
       expect(summary.segments.single.type, MotionType.walking);
@@ -237,12 +226,7 @@ void main() {
       // 72 km/h with no step counted: nothing travelled on foot, so the GPS
       // polyline is a drive — the one case speed still classifies.
       final DailyMotionSummary summary = _classify(
-        _gait(
-          start: _morning,
-          seconds: 300,
-          speedMps: 20,
-          stepsPerFix: 0,
-        ),
+        _gait(start: _morning, seconds: 300, speedMps: 20, stepsPerFix: 0),
       );
 
       expect(summary.segments, hasLength(1));
@@ -256,19 +240,13 @@ void main() {
       expect(summary.stepCount, 0);
     });
 
-    test('a sparse step count is still a walk, because it is a measurement',
-        () {
+    test('a sparse step count is still a walk, because it is a measurement', () {
       // 1 step per 5 s = 12 steps/min. That is a slow shuffle or a phone
       // rattling in a pocket, but the pedometer did count it. The old cadence
       // floor that discarded it also discarded real slow walks; short *groups*
       // are filtered by duration instead (`minMovingSegment`).
       final DailyMotionSummary summary = _classify(
-        _gait(
-          start: _morning,
-          seconds: 300,
-          speedMps: 1,
-          stepsPerFix: 1,
-        ),
+        _gait(start: _morning, seconds: 300, speedMps: 1, stepsPerFix: 1),
       );
 
       expect(summary.segments.single.type, MotionType.walking);
@@ -280,12 +258,7 @@ void main() {
 
     test('a parked track with zero steps is a stopover with no step count', () {
       final DailyMotionSummary summary = _classify(
-        _gait(
-          start: _morning,
-          seconds: 360,
-          speedMps: 0,
-          stepsPerFix: 0,
-        ),
+        _gait(start: _morning, seconds: 360, speedMps: 0, stepsPerFix: 0),
       );
 
       expect(summary.segments, hasLength(1));
@@ -315,9 +288,10 @@ void main() {
         latitude: endLatitude,
       );
 
-      final DailyMotionSummary summary = _classify(
-        <TrackPoint>[...walk, ...drive],
-      );
+      final DailyMotionSummary summary = _classify(<TrackPoint>[
+        ...walk,
+        ...drive,
+      ]);
 
       expect(summary.segments, hasLength(2));
       expect(summary.segments.first.type, MotionType.walking);
@@ -343,7 +317,8 @@ void main() {
           seconds: 300,
           speedMps: 20,
           latitude:
-              30.0444 + (20 * 300) / _metresPerDegreeLat +
+              30.0444 +
+              (20 * 300) / _metresPerDegreeLat +
               // The receiver drifted a metre while parked; the drive resumes
               // from where the car actually is.
               1 / _metresPerDegreeLat,
@@ -394,6 +369,12 @@ void main() {
       expect(
         summary.segments.single.duration,
         const Duration(minutes: 8, seconds: 10),
+      );
+      // Active travel time excludes the 2-minute stop, so the average reflects
+      // motion, not waiting at the light.
+      expect(
+        summary.segments.single.activeDuration,
+        const Duration(minutes: 6),
       );
       expect(summary.stopoverDuration, Duration.zero);
     });
@@ -496,7 +477,11 @@ void main() {
 
       expect(
         summary.segments.map((TripSegment s) => s.type).toList(),
-        <MotionType>[MotionType.vehicle, MotionType.walking, MotionType.vehicle],
+        <MotionType>[
+          MotionType.vehicle,
+          MotionType.walking,
+          MotionType.vehicle,
+        ],
       );
       expect(
         summary.segmentsOf(MotionType.walking).single.duration,
@@ -656,27 +641,31 @@ void main() {
 
       expect(summary.segments, hasLength(1));
       expect(summary.segments.single.startTime, _morning);
-      expect(summary.segments.single.endTime,
-          _morning.add(const Duration(seconds: 300)));
+      expect(
+        summary.segments.single.endTime,
+        _morning.add(const Duration(seconds: 300)),
+      );
     });
   });
 
   group('MotionClassifierService — thresholds are injectable', () {
-    test('a raised vehicle threshold reclassifies a slow drive as a stopover',
-        () {
-      const MotionClassifierService service = MotionClassifierService(
-        vehicleSpeedKmh: 60,
-      );
-      // 36 km/h: a drive by default, below this stricter instance's threshold.
-      // With no measured steps the fix cannot be a walk, so it is a stopover.
-      final DailyMotionSummary summary = _classify(
-        _track(start: _morning, seconds: 300, speedMps: 10),
-        service: service,
-      );
+    test(
+      'a raised vehicle threshold reclassifies a slow drive as a stopover',
+      () {
+        const MotionClassifierService service = MotionClassifierService(
+          vehicleSpeedKmh: 60,
+        );
+        // 36 km/h: a drive by default, below this stricter instance's threshold.
+        // With no measured steps the fix cannot be a walk, so it is a stopover.
+        final DailyMotionSummary summary = _classify(
+          _track(start: _morning, seconds: 300, speedMps: 10),
+          service: service,
+        );
 
-      expect(summary.segments.single.type, MotionType.stationary);
-      expect(summary.vehicleDistanceKm, 0);
-    });
+        expect(summary.segments.single.type, MotionType.stationary);
+        expect(summary.vehicleDistanceKm, 0);
+      },
+    );
 
     test('a longer stopover threshold absorbs a five-minute stop', () {
       const MotionClassifierService service = MotionClassifierService(

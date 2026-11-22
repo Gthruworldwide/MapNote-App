@@ -12,6 +12,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appTitle => 'MapNote';
 
   @override
+  String get betaBadge => 'BETA';
+
+  @override
   String get placesTitle => 'أماكني';
 
   @override
@@ -567,6 +570,21 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String autoMotionTotalGpsDistance(String distance) {
+    return 'إجمالي مسافة GPS: $distance';
+  }
+
+  @override
+  String autoMotionAttributedDistance(String distance) {
+    return 'المسافة المصنّفة: $distance';
+  }
+
+  @override
+  String autoMotionUnattributedGps(String distance) {
+    return 'GPS غير مصنّف: $distance';
+  }
+
+  @override
   String get autoMotionCustomRange => 'نطاق مخصص';
 
   @override
@@ -574,6 +592,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get exportMotionData => 'تصدير بيانات الحركة';
+
+  @override
+  String get releaseChannel => 'v1.0.7-beta';
 
   @override
   String get exportFormatCsv => 'CSV';
@@ -741,6 +762,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get scorePoor => 'ضعيف';
 
   @override
+  String ecoScoreSemantics(
+    String title,
+    int score,
+    String feedback,
+    String quality,
+  ) {
+    return '$title، درجة: $score من 100، $feedback، $quality';
+  }
+
+  @override
+  String ecoScoreOutOf100(int score) {
+    return 'درجة القيادة الاقتصادية: $score من 100';
+  }
+
+  @override
+  String effectiveGForceReading(String value) {
+    return 'قوة الجاذبية الفعلية: $value G';
+  }
+
+  @override
+  String maxLateralGForceReading(String value) {
+    return 'أقوى قوة جانبية: $value G';
+  }
+
+  @override
+  String get routeQualityGood => 'GPS: جيد';
+
+  @override
+  String get routeQualityFair => 'GPS: مقبول';
+
+  @override
+  String get routeQualityNeedsImprovement => 'GPS: يحتاج تحسين';
+
+  @override
   String get locationChipServiceOff => 'الموقع متوقف — اضغط للتفعيل';
 
   @override
@@ -756,11 +811,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get about => 'حول';
 
   @override
-  String get version => 'الإصدار';
+  String get version => 'v1.0.7-beta';
 
   @override
   String get aboutDescription =>
-      'يحفظ MapNote أماكنك المفضلة دون اتصال ويزامنها إلى جوجل درايف الخاص بك. يتم فتح التنقل في تطبيق الخرائط الذي تستخدمه بالفعل.';
+      'يحفظ MapNote أماكنك المفضلة دون اتصال ويزامنها إلى جوجل درايف الخاص بك. يتم فتح التنقل في تطبيق الخرائط الذي تستخدمه. قناة: beta.';
 
   @override
   String get addLocation => 'إضافة موقع';
@@ -1983,7 +2038,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stationContactsSectionTitle => 'جهات الاتصال والمسؤولين';
 
   @override
-  String get stationContactAdd => '+ إضافة / اقتراح جهة اتصال';
+  String get stationContactAdd => 'إضافة / اقتراح جهة اتصال';
 
   @override
   String get stationContactDeleted => 'تم حذف المسؤول بنجاح';

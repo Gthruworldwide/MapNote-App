@@ -8,11 +8,7 @@ import 'dart:math' as math;
 /// vertex type makes the filter trivially unit-testable and reusable for
 /// anything that records a lat/lon trace.
 class RoutePoint {
-  const RoutePoint({
-    required this.latitude,
-    required this.longitude,
-    this.at,
-  });
+  const RoutePoint({required this.latitude, required this.longitude, this.at});
 
   /// WGS-84 latitude in degrees.
   final double latitude;
@@ -30,10 +26,11 @@ class RoutePoint {
       other is RoutePoint &&
       other.latitude == latitude &&
       other.longitude == longitude &&
-      other.at == at;
+      other.at?.millisecondsSinceEpoch == at?.millisecondsSinceEpoch;
 
   @override
-  int get hashCode => Object.hash(latitude, longitude, at);
+  int get hashCode =>
+      Object.hash(latitude, longitude, at?.millisecondsSinceEpoch);
 }
 
 /// GPS-jitter smoother for recorded routes: runs the fix sequence through a
@@ -137,25 +134,31 @@ class PolylineSmoother {
     // Guard the unprojection at the poles, where a degree of longitude
     // collapses to nothing; 1e-6 keeps the maths finite without measurably
     // affecting any inhabited latitude.
-    final double cosLatitude =
-        math.max(math.cos(origin.latitude * _degreesToRadians), 1e-6);
+    final double cosLatitude = math.max(
+      math.cos(origin.latitude * _degreesToRadians),
+      1e-6,
+    );
 
     final _PlanarKalman filter = _PlanarKalman(
       processNoiseMps2: processNoiseMps2,
       measurementNoiseM: measurementNoiseM,
     );
 
-    final List<RoutePoint> smoothed =
-        List<RoutePoint>.filled(valid.length, origin);
+    final List<RoutePoint> smoothed = List<RoutePoint>.filled(
+      valid.length,
+      origin,
+    );
     DateTime? previousAt;
     for (int i = 0; i < valid.length; i++) {
       final RoutePoint point = valid[i];
-      final double eastM = (point.longitude - origin.longitude) *
+      final double eastM =
+          (point.longitude - origin.longitude) *
           _degreesToRadians *
           earthRadiusKm *
           1000 *
           cosLatitude;
-      final double northM = (point.latitude - origin.latitude) *
+      final double northM =
+          (point.latitude - origin.latitude) *
           _degreesToRadians *
           earthRadiusKm *
           1000;
@@ -194,11 +197,12 @@ class PolylineSmoother {
         northOut = northM + dn / distanceM * maxCorrectionM;
       }
       smoothed[i] = RoutePoint(
-        latitude: origin.latitude +
+        latitude:
+            origin.latitude +
             northOut / (earthRadiusKm * 1000) * _radiansToDegrees,
-        longitude: origin.longitude +
-            eastOut / (earthRadiusKm * 1000 * cosLatitude) *
-                _radiansToDegrees,
+        longitude:
+            origin.longitude +
+            eastOut / (earthRadiusKm * 1000 * cosLatitude) * _radiansToDegrees,
         at: point.at,
       );
     }

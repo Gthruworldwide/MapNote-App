@@ -1,4 +1,5 @@
 import '../core/utils/geo_distance.dart';
+import 'motion_tuning.dart';
 
 /// Why a single GPS fix was refused, for coarse diagnostics only.
 ///
@@ -26,15 +27,16 @@ enum GpsSampleRejection {
 /// from Hive restores the validation baseline too.
 class GpsSampleValidator {
   const GpsSampleValidator({
-    this.maxPlausibleKmh = 160.0,
+    this.maxPlausibleKmh = MotionTuning.maxPlausibleSpeedKmh,
     this.minJumpMeters = 100.0,
-    this.minElapsedForJumpCheck = const Duration(seconds: 1),
+    this.minElapsedForJumpCheck = MotionTuning.minSpeedSampleWindow,
   });
 
   /// Highest speed considered physically possible for a road vehicle.
   ///
-  /// 160 km/h is above any legal speed limit and leaves room for a fast train;
-  /// a larger implied speed is a provider glitch, not travel.
+  /// The shared ceiling lives in [MotionTuning] so a fix cannot be plausible
+  /// in the tracker and implausible in the classifier. It is above any legal
+  /// speed limit; a larger implied speed is a provider glitch, not travel.
   final double maxPlausibleKmh;
 
   /// Ignore sub-100 m apparent jumps: at short ranges ordinary GPS noise can
@@ -59,7 +61,10 @@ class GpsSampleValidator {
     if (!latitude.isFinite || !longitude.isFinite) {
       return GpsSampleRejection.nonFiniteCoordinate;
     }
-    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    if (latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
       return GpsSampleRejection.outOfRangeCoordinate;
     }
     if (accuracyMeters != null &&
@@ -88,8 +93,9 @@ class GpsSampleValidator {
         longitude,
       );
       if (stepKm * 1000 >= minJumpMeters) {
-        final Duration elapsed =
-            Duration(microseconds: micros - previousMicros);
+        final Duration elapsed = Duration(
+          microseconds: micros - previousMicros,
+        );
         if (elapsed >= minElapsedForJumpCheck) {
           final double elapsedHours = elapsed.inMicroseconds / 3600000000.0;
           if (stepKm / elapsedHours > maxPlausibleKmh) {

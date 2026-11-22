@@ -104,6 +104,12 @@ abstract class AppLocalizations {
   /// **'MapNote'**
   String get appTitle;
 
+  /// No description provided for @betaBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'BETA'**
+  String get betaBadge;
+
   /// No description provided for @placesTitle.
   ///
   /// In en, this message translates to:
@@ -1142,6 +1148,24 @@ abstract class AppLocalizations {
   /// **'{count} days recorded'**
   String autoMotionDaysRecorded(int count);
 
+  /// Headline total for a period: raw recorded GPS distance, including any distance no travel mode could claim.
+  ///
+  /// In en, this message translates to:
+  /// **'Total GPS distance: {distance}'**
+  String autoMotionTotalGpsDistance(String distance);
+
+  /// Distance in a period assigned to a measured walk, run or vehicle mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Attributed to modes: {distance}'**
+  String autoMotionAttributedDistance(String distance);
+
+  /// Raw GPS distance left after the measured mode breakdown; never silently dropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Unattributed GPS: {distance}'**
+  String autoMotionUnattributedGps(String distance);
+
   /// No description provided for @autoMotionCustomRange.
   ///
   /// In en, this message translates to:
@@ -1159,6 +1183,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export motion data'**
   String get exportMotionData;
+
+  /// No description provided for @releaseChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'v1.0.7-beta'**
+  String get releaseChannel;
 
   /// No description provided for @exportFormatCsv.
   ///
@@ -1466,6 +1496,53 @@ abstract class AppLocalizations {
   /// **'Poor'**
   String get scorePoor;
 
+  /// Accessibility label for the eco-driving card, built from localized fragments rather than concatenated English.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, score: {score} out of 100, {feedback}, {quality}'**
+  String ecoScoreSemantics(
+    String title,
+    int score,
+    String feedback,
+    String quality,
+  );
+
+  /// No description provided for @ecoScoreOutOf100.
+  ///
+  /// In en, this message translates to:
+  /// **'Eco-driving score: {score} out of 100'**
+  String ecoScoreOutOf100(int score);
+
+  /// No description provided for @effectiveGForceReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Effective G-Force: {value} G'**
+  String effectiveGForceReading(String value);
+
+  /// No description provided for @maxLateralGForceReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Max lateral G: {value} G'**
+  String maxLateralGForceReading(String value);
+
+  /// No description provided for @routeQualityGood.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS: Good'**
+  String get routeQualityGood;
+
+  /// No description provided for @routeQualityFair.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS: Fair'**
+  String get routeQualityFair;
+
+  /// No description provided for @routeQualityNeedsImprovement.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS: Needs improvement'**
+  String get routeQualityNeedsImprovement;
+
   /// No description provided for @locationChipServiceOff.
   ///
   /// In en, this message translates to:
@@ -1499,13 +1576,13 @@ abstract class AppLocalizations {
   /// No description provided for @version.
   ///
   /// In en, this message translates to:
-  /// **'Version'**
+  /// **'v1.0.7-beta'**
   String get version;
 
   /// No description provided for @aboutDescription.
   ///
   /// In en, this message translates to:
-  /// **'MapNote saves your favourite places offline and syncs them to your private Google Drive. Navigation opens in the maps app you already use.'**
+  /// **'MapNote saves your favourite places offline and syncs them to your private Google Drive. Navigation opens in the maps app you already use. Channel: beta.'**
   String get aboutDescription;
 
   /// No description provided for @addLocation.
@@ -3530,7 +3607,7 @@ abstract class AppLocalizations {
   /// No description provided for @stationContactAdd.
   ///
   /// In en, this message translates to:
-  /// **'+ Add / propose a contact'**
+  /// **'Add / propose a contact'**
   String get stationContactAdd;
 
   /// No description provided for @stationContactDeleted.

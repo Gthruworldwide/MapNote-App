@@ -12,6 +12,12 @@ import 'package:routenote/src/data/models/daily_gps_summary.dart';
 import 'package:routenote/src/services/auto_motion_service.dart';
 import 'package:routenote/src/services/location_service.dart';
 import 'package:routenote/src/services/motion_signal.dart';
+import 'package:routenote/src/services/step_counter_service.dart';
+
+/// Monotonic fallback clock for fixes without an explicit timestamp. Equal (or
+/// backwards) stamps are correctly rejected as non-travel by the engine, so a
+/// test clock must never hand two consecutive fixes the same instant.
+DateTime _fixClock = DateTime.now();
 
 /// Builds a [Position] with the required fields for geolocator 14.
 Position _fix(
@@ -23,10 +29,12 @@ Position _fix(
   double accuracy = 5,
   bool hasAccuracy = true,
 }) {
+  final DateTime stamp = at ?? _fixClock;
+  if (at == null) _fixClock = stamp.add(const Duration(minutes: 2));
   return Position(
     latitude: lat,
     longitude: lon,
-    timestamp: at ?? DateTime.now(),
+    timestamp: stamp,
     accuracy: accuracy,
     altitude: 0,
     altitudeAccuracy: 0,
@@ -58,6 +66,38 @@ class _FakeMotion implements MotionSignal {
 
   @override
   void observeSpeed(double metersPerSecond) {}
+}
+
+/// Counts the pedometer lifecycle calls so a start path cannot silently open
+/// the sensor twice (two registrations would double every reading).
+class _CountingStepCounter extends StepCounterService {
+  _CountingStepCounter()
+    : super(
+        stepCounts: () => const Stream<int>.empty(),
+        requestPermission: () async => true,
+      );
+
+  int startCalls = 0;
+  int refreshCalls = 0;
+  int stopCalls = 0;
+
+  @override
+  Future<void> start() async {
+    startCalls++;
+    await super.start();
+  }
+
+  @override
+  Future<void> refresh() async {
+    refreshCalls++;
+    await super.refresh();
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls++;
+    await super.stop();
+  }
 }
 
 /// Store that records every write instead of touching Hive, so the periodic
@@ -143,8 +183,9 @@ void main() {
   /// Opens the production box name (`auto_motion_box`) so the binary/storage
   /// wiring is pinned exactly as the app opens it in main().
   Future<Box<dynamic>> openBox(String suffix) async {
-    final Box<dynamic> box =
-        await Hive.openBox<dynamic>('${AppConfig.autoMotionBoxName}$suffix');
+    final Box<dynamic> box = await Hive.openBox<dynamic>(
+      '${AppConfig.autoMotionBoxName}$suffix',
+    );
     openBoxes.add(box);
     return box;
   }
@@ -164,8 +205,9 @@ void main() {
       final Box<dynamic> box =
           openBoxes.last; // the box just wrapped by openStore
       expect(box.keys, contains('2026-10-11'));
-      final Map<String, dynamic> raw =
-          Map<String, dynamic>.from(box.get('2026-10-11') as Map);
+      final Map<String, dynamic> raw = Map<String, dynamic>.from(
+        box.get('2026-10-11') as Map,
+      );
       expect(raw['date'], '2026-10-11');
       expect(raw['total_km'], 3.5);
       expect(raw['max_speed'], 42);
@@ -177,8 +219,9 @@ void main() {
 
   group('AutoMotionService accumulation', () {
     test('accumulates distance and tracks current/max speed in km/h', () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_accum'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_accum'),
+      );
 
       service.recordPosition(_fix(0, 0)); // first fix: seed only
       expect(service.totalDistanceKm, 0);
@@ -196,55 +239,63 @@ void main() {
       expect(service.maxSpeedKmh, closeTo(90.0, 0.001));
     });
 
-    test('drops noisy / non-accuracy fixes without poisoning the state',
-        () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_noise'));
+    test(
+      'drops noisy / non-accuracy fixes without poisoning the state',
+      () async {
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_noise'),
+        );
 
-      service.recordPosition(_fix(0, 0)); // valid seed
-      service.recordPosition(_fix(0, 0, accuracy: 80)); // > 35 m
-      service.recordPosition(_fix(0.01, 0, hasAccuracy: false, speed: 40));
-      expect(service.totalDistanceKm, 0);
-      expect(service.maxSpeedKmh, 0);
+        service.recordPosition(_fix(0, 0)); // valid seed
+        service.recordPosition(_fix(0, 0, accuracy: 80)); // > 35 m
+        service.recordPosition(_fix(0.01, 0, hasAccuracy: false, speed: 40));
+        expect(service.totalDistanceKm, 0);
+        expect(service.maxSpeedKmh, 0);
 
-      service.recordPosition(_fix(0.01, 0, speed: 7));
-      expect(service.totalDistanceKm, closeTo(1.11, 0.01));
-      expect(service.maxSpeedKmh, closeTo(25.2, 0.001));
-    });
+        service.recordPosition(_fix(0.01, 0, speed: 7));
+        expect(service.totalDistanceKm, closeTo(1.11, 0.01));
+        expect(service.maxSpeedKmh, closeTo(25.2, 0.001));
+      },
+    );
   });
 
   group('AutoMotionService persistence & restart', () {
-    test('stop() persists the day; a fresh app restart re-seeds from storage',
-        () async {
-      final AutoMotionDataSource store = await openStore('_persist');
-      final AutoMotionService service = AutoMotionService(dailyStore: store);
+    test(
+      'stop() persists the day; a fresh app restart re-seeds from storage',
+      () async {
+        final AutoMotionDataSource store = await openStore('_persist');
+        final AutoMotionService service = AutoMotionService(dailyStore: store);
 
-      service.recordPosition(_fix(0, 0));
-      service.recordPosition(_fix(0.009, 0, speed: 12));
-      service.recordPosition(_fix(0.018, 0, speed: 33));
-      await service.stop();
+        service.recordPosition(_fix(0, 0));
+        service.recordPosition(_fix(0.009, 0, speed: 12));
+        service.recordPosition(_fix(0.018, 0, speed: 33));
+        await service.stop();
 
-      // Stored under the date key inside the auto_motion_box.
-      final DailyGpsSummary? saved =
-          store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()));
-      expect(saved, isNotNull);
-      expect(saved!.totalKm, closeTo(2.0, 0.05));
-      expect(saved.maxSpeedKmh, closeTo(118.8, 0.001));
+        // Stored under the date key inside the auto_motion_box.
+        final DailyGpsSummary? saved = store.summaryFor(
+          DailyGpsSummary.dayOf(DateTime.now()),
+        );
+        expect(saved, isNotNull);
+        expect(saved!.totalKm, closeTo(2.0, 0.05));
+        expect(saved.maxSpeedKmh, closeTo(118.8, 0.001));
 
-      // Simulate an app restart: close the box and reopen it from disk, then a
-      // brand new service instance picks today's totals back up.
-      final Box<dynamic> box = openBoxes.last;
-      await box.close();
-      final Box<dynamic> reopened =
-          await Hive.openBox<dynamic>('${AppConfig.autoMotionBoxName}_persist');
-      openBoxes.add(reopened);
+        // Simulate an app restart: close the box and reopen it from disk, then a
+        // brand new service instance picks today's totals back up.
+        final Box<dynamic> box = openBoxes.last;
+        await box.close();
+        final Box<dynamic> reopened = await Hive.openBox<dynamic>(
+          '${AppConfig.autoMotionBoxName}_persist',
+        );
+        openBoxes.add(reopened);
 
-      final AutoMotionService restarted =
-          AutoMotionService(dailyStore: AutoMotionDataSource(reopened));
-      await restarted.resyncFromStore();
-      expect(restarted.totalDistanceKm, closeTo(2.0, 0.05));
-      expect(restarted.maxSpeedKmh, closeTo(118.8, 0.001));
-    });
+        final AutoMotionService restarted = AutoMotionService(
+          dailyStore: AutoMotionDataSource(reopened),
+        );
+        await restarted.resyncFromStore();
+        expect(restarted.totalDistanceKm, closeTo(2.0, 0.05));
+        expect(restarted.maxSpeedKmh, closeTo(118.8, 0.001));
+      },
+    );
 
     test('stop() without any tracking never writes to storage', () async {
       final AutoMotionDataSource store = await openStore('_novalue');
@@ -256,52 +307,86 @@ void main() {
   });
 
   group('AutoMotionService streaming', () {
-    test('start() with an injected stream bypasses the platform channels',
-        () async {
-      final AutoMotionDataSource store = await openStore('_stream');
-      final AutoMotionService service = AutoMotionService(dailyStore: store);
-      final StreamController<Position> controller = StreamController<Position>();
+    test(
+      'start() with an injected stream bypasses the platform channels',
+      () async {
+        final AutoMotionDataSource store = await openStore('_stream');
+        final AutoMotionService service = AutoMotionService(dailyStore: store);
+        final StreamController<Position> controller =
+            StreamController<Position>();
 
-      final bool started = await service.start(positions: controller.stream);
-      expect(started, isTrue);
-      expect(service.isTracking, isTrue);
+        final bool started = await service.start(positions: controller.stream);
+        expect(started, isTrue);
+        expect(service.isTracking, isTrue);
 
-      controller.add(_fix(0, 0));
-      controller.add(_fix(0.009, 0, speed: 10));
-      await Future<void>.delayed(Duration.zero); // let stream events land
+        controller.add(_fix(0, 0));
+        controller.add(_fix(0.009, 0, speed: 10));
+        await Future<void>.delayed(Duration.zero); // let stream events land
 
-      expect(service.totalDistanceKm, closeTo(1.0, 0.05));
-      await service.stop();
-      expect(service.isTracking, isFalse);
-      expect(
-        store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()))!.totalKm,
-        closeTo(1.0, 0.05),
-      );
-      await controller.close();
-    });
+        expect(service.totalDistanceKm, closeTo(1.0, 0.05));
+        await service.stop();
+        expect(service.isTracking, isFalse);
+        expect(
+          store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()))!.totalKm,
+          closeTo(1.0, 0.05),
+        );
+        await controller.close();
+      },
+    );
+
+    test(
+      'start opens the pedometer once; resume refresh is a separate action',
+      () async {
+        final _CountingStepCounter counter = _CountingStepCounter();
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_step_once'),
+          stepCounter: counter,
+        );
+        final StreamController<Position> controller =
+            StreamController<Position>();
+
+        expect(await service.start(positions: controller.stream), isTrue);
+        expect(counter.startCalls, 1);
+        expect(counter.refreshCalls, 0);
+
+        // A granted ACTIVITY_RECOGNITION answer re-opens the feed explicitly;
+        // tracking start must never do it for us as well.
+        await service.refreshSensors();
+        expect(counter.startCalls, 1);
+        expect(counter.refreshCalls, 1);
+
+        await service.stop();
+        expect(counter.stopCalls, 1);
+        await controller.close();
+      },
+    );
   });
 
   group('AutoMotionService live updates', () {
-    test('emits on every accepted fix so the UI never waits for a toggle',
-        () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_changes'));
-      final List<int> notifications = <int>[];
-      final StreamSubscription<void> subscription =
-          service.changes.listen((_) => notifications.add(1));
+    test(
+      'emits on every accepted fix so the UI never waits for a toggle',
+      () async {
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_changes'),
+        );
+        final List<int> notifications = <int>[];
+        final StreamSubscription<void> subscription = service.changes.listen(
+          (_) => notifications.add(1),
+        );
 
-      service.recordPosition(_fix(0, 0));
-      service.recordPosition(_fix(0.009, 0, speed: 10));
-      await Future<void>.delayed(Duration.zero);
-      expect(notifications, hasLength(2));
+        service.recordPosition(_fix(0, 0));
+        service.recordPosition(_fix(0.009, 0, speed: 10));
+        await Future<void>.delayed(Duration.zero);
+        expect(notifications, hasLength(2));
 
-      // A rejected fix is not an update.
-      service.recordPosition(_fix(0.02, 0, accuracy: 80));
-      await Future<void>.delayed(Duration.zero);
-      expect(notifications, hasLength(2));
+        // A rejected fix is not an update.
+        service.recordPosition(_fix(0.02, 0, accuracy: 80));
+        await Future<void>.delayed(Duration.zero);
+        expect(notifications, hasLength(2));
 
-      await subscription.cancel();
-    });
+        await subscription.cancel();
+      },
+    );
 
     test('persists each accepted fix instead of only on stop', () async {
       final AutoMotionDataSource store = await openStore('_eager');
@@ -312,8 +397,9 @@ void main() {
       // Let the fire-and-forget writes land (no stop() call yet).
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      final DailyGpsSummary? saved =
-          store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()));
+      final DailyGpsSummary? saved = store.summaryFor(
+        DailyGpsSummary.dayOf(DateTime.now()),
+      );
       expect(saved, isNotNull);
       expect(saved!.totalKm, closeTo(1.0, 0.05));
       expect(saved.maxSpeedKmh, closeTo(36.0, 0.001));
@@ -321,8 +407,9 @@ void main() {
     });
 
     test('a long silence between fixes is not counted as travel', () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_gap'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_gap'),
+      );
       final DateTime start = DateTime.now();
 
       service.recordPosition(_fix(0, 0, at: start));
@@ -336,29 +423,34 @@ void main() {
   });
 
   group('AutoMotionService dead reckoning', () {
-    test('bridges a long outage when the motion signal saw the car moving',
-        () async {
-      final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
-      final AutoMotionService service = AutoMotionService(
-        dailyStore: await openStore('_bridge'),
-        // Motion evidence 40 minutes in: the tunnel did not stop the car.
-        motion: _FakeMotion(start.add(const Duration(minutes: 40))),
-      );
+    test(
+      'bridges a long outage when the motion signal saw the car moving',
+      () async {
+        final DateTime start = DateTime.now().subtract(
+          const Duration(hours: 1),
+        );
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_bridge'),
+          // Motion evidence 40 minutes in: the tunnel did not stop the car.
+          motion: _FakeMotion(start.add(const Duration(minutes: 40))),
+        );
 
-      service.recordPosition(_fix(0, 0, at: start));
-      // 45 minutes (and ~30 km) later the GPS comes back: the gap is bridged
-      // because the device demonstrably kept moving.
-      service.recordPosition(
-        _fix(0.27, 0, at: start.add(const Duration(minutes: 45))),
-      );
+        service.recordPosition(_fix(0, 0, at: start));
+        // 45 minutes (and ~30 km) later the GPS comes back: the gap is bridged
+        // because the device demonstrably kept moving.
+        service.recordPosition(
+          _fix(0.27, 0, at: start.add(const Duration(minutes: 45))),
+        );
 
-      expect(service.totalDistanceKm, closeTo(30.0, 0.2));
-    });
+        expect(service.totalDistanceKm, closeTo(30.0, 0.2));
+      },
+    );
 
     test('refuses to bridge the same outage without motion evidence', () async {
       final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_parked'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_parked'),
+      );
 
       service.recordPosition(_fix(0, 0, at: start));
       service.recordPosition(
@@ -383,33 +475,39 @@ void main() {
       expect(service.totalDistanceKm, 0);
     });
 
-    test('a step implying an impossible speed is a GPS jump, not travel',
-        () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_jump'));
-      final DateTime start = DateTime.now();
+    test(
+      'a step implying an impossible speed is a GPS jump, not travel',
+      () async {
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_jump'),
+        );
+        final DateTime start = DateTime.now();
 
-      service.recordPosition(_fix(0, 0, at: start));
-      // 111 km in five seconds (~80 000 km/h): a glitch, never a drive.
-      service.recordPosition(
-        _fix(1.0, 0, at: start.add(const Duration(seconds: 5))),
-      );
+        service.recordPosition(_fix(0, 0, at: start));
+        // 111 km in five seconds (~80 000 km/h): a glitch, never a drive.
+        service.recordPosition(
+          _fix(1.0, 0, at: start.add(const Duration(seconds: 5))),
+        );
 
-      expect(service.totalDistanceKm, 0);
-    });
+        expect(service.totalDistanceKm, 0);
+      },
+    );
 
-    test('ignores a Doppler speed spike instead of poisoning the maximum',
-        () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_spike'));
+    test(
+      'ignores a Doppler speed spike instead of poisoning the maximum',
+      () async {
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_spike'),
+        );
 
-      service.recordPosition(_fix(0, 0, speed: 0));
-      // 200 m/s = 720 km/h: a GPS glitch, not a supercar.
-      service.recordPosition(_fix(0.001, 0, speed: 200));
+        service.recordPosition(_fix(0, 0, speed: 0));
+        // 200 m/s = 720 km/h: a GPS glitch, not a supercar.
+        service.recordPosition(_fix(0.001, 0, speed: 200));
 
-      expect(service.currentSpeedKmh, 0);
-      expect(service.maxSpeedKmh, 0);
-    });
+        expect(service.currentSpeedKmh, 0);
+        expect(service.maxSpeedKmh, 0);
+      },
+    );
 
     test('resumes an in-progress trip after an app restart', () async {
       final AutoMotionDataSource store = await openStore('_resume');
@@ -443,8 +541,9 @@ void main() {
 
   group('AutoMotionService explicit outage recovery', () {
     test('an observed outage recovers the plausible A→B crossing', () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_outage'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_outage'),
+      );
       final StreamController<Position> controller =
           StreamController<Position>();
       expect(await service.start(positions: controller.stream), isTrue);
@@ -469,36 +568,42 @@ void main() {
       await controller.close();
     });
 
-    test('an observed outage recovers a span silent-gap rules refuse',
-        () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_outage_span'));
-      final StreamController<Position> controller =
-          StreamController<Position>();
-      expect(await service.start(positions: controller.stream), isTrue);
+    test(
+      'an observed outage recovers a span silent-gap rules refuse',
+      () async {
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_outage_span'),
+        );
+        final StreamController<Position> controller =
+            StreamController<Position>();
+        expect(await service.start(positions: controller.stream), isTrue);
 
-      final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
-      await _deliver(controller, _fix(0, 0, at: start));
+        final DateTime start = DateTime.now().subtract(
+          const Duration(hours: 1),
+        );
+        await _deliver(controller, _fix(0, 0, at: start));
 
-      // The very numbers the silent-gap contract refuses (45 min / 30 km,
-      // no motion evidence ⇒ 0): once the outage was observed, the crossing
-      // is judged by the gap-recovery rule alone — 40 km/h implied — and is
-      // recovered without any motion signal.
-      service.noteOutage();
-      await _deliver(
-        controller,
-        _fix(0.27, 0, at: start.add(const Duration(minutes: 45))),
-      );
+        // The very numbers the silent-gap contract refuses (45 min / 30 km,
+        // no motion evidence ⇒ 0): once the outage was observed, the crossing
+        // is judged by the gap-recovery rule alone — 40 km/h implied — and is
+        // recovered without any motion signal.
+        service.noteOutage();
+        await _deliver(
+          controller,
+          _fix(0.27, 0, at: start.add(const Duration(minutes: 45))),
+        );
 
-      expect(service.totalDistanceKm, closeTo(30.0, 0.1));
+        expect(service.totalDistanceKm, closeTo(30.0, 0.1));
 
-      await service.stop();
-      await controller.close();
-    });
+        await service.stop();
+        await controller.close();
+      },
+    );
 
     test('an implausible outage crossing recovers nothing', () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_outage_bad'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_outage_bad'),
+      );
       final StreamController<Position> controller =
           StreamController<Position>();
       expect(await service.start(positions: controller.stream), isTrue);
@@ -588,92 +693,106 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
     }
 
-    test('setPowerMode re-opens the live stream only on a mode change',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_powermode'));
+    test(
+      'setPowerMode re-opens the live stream only on a mode change',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_powermode'),
+        );
 
-      expect(await service.start(locations: scripted), isTrue);
-      expect(scripted.openCount, 1, reason: 'start() opens the stream once');
-      final AndroidSettings visible =
-          scripted.openedWith.single as AndroidSettings;
-      expect(visible.accuracy, LocationAccuracy.high);
-      expect(visible.intervalDuration, AutoMotionService.defaultInterval);
+        expect(await service.start(locations: scripted), isTrue);
+        expect(scripted.openCount, 1, reason: 'start() opens the stream once');
+        final AndroidSettings visible =
+            scripted.openedWith.single as AndroidSettings;
+        expect(visible.accuracy, LocationAccuracy.high);
+        expect(visible.intervalDuration, AutoMotionService.defaultInterval);
 
-      await service.setPowerMode(backgrounded: true);
-      expect(scripted.openCount, 2, reason: 'the mode change re-opens once');
-      final AndroidSettings background =
-          scripted.openedWith.last as AndroidSettings;
-      expect(background.accuracy, LocationAccuracy.medium);
-      // The background tier: the receiver is asked every 15 s / after 15 m
-      // instead of the 5 s / 10 m foreground baseline.
-      expect(
-        background.intervalDuration,
-        LocationService.backgroundTrackingInterval,
-      );
-      expect(
-        background.distanceFilter,
-        LocationService.backgroundTrackingDistanceFilterMeters,
-      );
+        await service.setPowerMode(backgrounded: true);
+        expect(scripted.openCount, 2, reason: 'the mode change re-opens once');
+        final AndroidSettings background =
+            scripted.openedWith.last as AndroidSettings;
+        expect(background.accuracy, LocationAccuracy.medium);
+        // The background tier: the receiver is asked every 15 s / after 15 m
+        // instead of the 5 s / 10 m foreground baseline.
+        expect(
+          background.intervalDuration,
+          LocationService.backgroundTrackingInterval,
+        );
+        expect(
+          background.distanceFilter,
+          LocationService.backgroundTrackingDistanceFilterMeters,
+        );
 
-      await service.setPowerMode(backgrounded: true);
-      expect(scripted.openCount, 2, reason: 'same mode: idempotent, no re-open');
+        await service.setPowerMode(backgrounded: true);
+        expect(
+          scripted.openCount,
+          2,
+          reason: 'same mode: idempotent, no re-open',
+        );
 
-      await service.setPowerMode(backgrounded: false);
-      expect(scripted.openCount, 3, reason: 'returning to foreground re-opens');
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
-      expect(
-        (scripted.openedWith.last as AndroidSettings).intervalDuration,
-        AutoMotionService.defaultInterval,
-      );
-      expect(
-        (scripted.openedWith.last as AndroidSettings).distanceFilter,
-        LocationService.trackingDistanceFilterMeters,
-      );
+        await service.setPowerMode(backgrounded: false);
+        expect(
+          scripted.openCount,
+          3,
+          reason: 'returning to foreground re-opens',
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
+        expect(
+          (scripted.openedWith.last as AndroidSettings).intervalDuration,
+          AutoMotionService.defaultInterval,
+        );
+        expect(
+          (scripted.openedWith.last as AndroidSettings).distanceFilter,
+          LocationService.trackingDistanceFilterMeters,
+        );
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
-    test('applySampling re-opens only on a profile change and records it',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_sampling'));
+    test(
+      'applySampling re-opens only on a profile change and records it',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_sampling'),
+        );
 
-      expect(await service.start(locations: scripted), isTrue);
-      expect(
-        (scripted.openedWith.single as AndroidSettings).intervalDuration,
-        AutoMotionService.defaultInterval,
-        reason: 'no profile yet: the fixed 5 s baseline applies',
-      );
+        expect(await service.start(locations: scripted), isTrue);
+        expect(
+          (scripted.openedWith.single as AndroidSettings).intervalDuration,
+          AutoMotionService.defaultInterval,
+          reason: 'no profile yet: the fixed 5 s baseline applies',
+        );
 
-      await service.applySampling(interval: const Duration(seconds: 15));
-      expect(scripted.openCount, 2, reason: 'a new profile re-opens once');
-      AndroidSettings sampled = scripted.openedWith.last as AndroidSettings;
-      expect(sampled.intervalDuration, const Duration(seconds: 15));
-      expect(sampled.accuracy, LocationAccuracy.high); // still foreground
+        await service.applySampling(interval: const Duration(seconds: 15));
+        expect(scripted.openCount, 2, reason: 'a new profile re-opens once');
+        AndroidSettings sampled = scripted.openedWith.last as AndroidSettings;
+        expect(sampled.intervalDuration, const Duration(seconds: 15));
+        expect(sampled.accuracy, LocationAccuracy.high); // still foreground
 
-      await service.applySampling(interval: const Duration(seconds: 15));
-      expect(scripted.openCount, 2, reason: 'the same profile is idempotent');
+        await service.applySampling(interval: const Duration(seconds: 15));
+        expect(scripted.openCount, 2, reason: 'the same profile is idempotent');
 
-      await service.applySampling(
-        interval: const Duration(seconds: 15),
-        accuracy: LocationAccuracy.lowest,
-      );
-      expect(scripted.openCount, 3, reason: 'a tier change re-opens');
-      sampled = scripted.openedWith.last as AndroidSettings;
-      expect(sampled.intervalDuration, const Duration(seconds: 15));
-      expect(sampled.accuracy, LocationAccuracy.lowest);
-      expect(
-        sampled.distanceFilter,
-        LocationService.trackingDistanceFilterMeters,
-      );
+        await service.applySampling(
+          interval: const Duration(seconds: 15),
+          accuracy: LocationAccuracy.lowest,
+        );
+        expect(scripted.openCount, 3, reason: 'a tier change re-opens');
+        sampled = scripted.openedWith.last as AndroidSettings;
+        expect(sampled.intervalDuration, const Duration(seconds: 15));
+        expect(sampled.accuracy, LocationAccuracy.lowest);
+        expect(
+          sampled.distanceFilter,
+          LocationService.trackingDistanceFilterMeters,
+        );
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
     // Regression: the trackers used to open the platform stream at their own
     // unprofiled baseline (5 s / high / 10 m) and only then apply the FSM's
@@ -685,34 +804,39 @@ void main() {
     // the app's whole lifetime while the FSM believed 15 s / medium. The start
     // paths now apply the orchestrator's *current* profile first
     // (AGENT_SKILLS §6), so the very first request is already the profiled one.
-    test('a profile applied before start shapes the first platform request',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_profile_first'));
+    test(
+      'a profile applied before start shapes the first platform request',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_profile_first'),
+        );
 
-      await service.applySampling(
-        interval: const Duration(seconds: 15),
-        accuracy: LocationAccuracy.medium,
-        distanceFilter: 15,
-      );
-      expect(await service.start(locations: scripted), isTrue);
+        await service.applySampling(
+          interval: const Duration(seconds: 15),
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: 15,
+        );
+        expect(await service.start(locations: scripted), isTrue);
 
-      expect(scripted.openCount, 1, reason: 'exactly one registration');
-      final AndroidSettings first = scripted.openedWith.single as AndroidSettings;
-      expect(first.intervalDuration, const Duration(seconds: 15));
-      expect(first.accuracy, LocationAccuracy.medium);
-      expect(first.distanceFilter, 15);
+        expect(scripted.openCount, 1, reason: 'exactly one registration');
+        final AndroidSettings first =
+            scripted.openedWith.single as AndroidSettings;
+        expect(first.intervalDuration, const Duration(seconds: 15));
+        expect(first.accuracy, LocationAccuracy.medium);
+        expect(first.distanceFilter, 15);
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
     test('a paused profile opens no platform stream at all', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_paused_first'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_paused_first'),
+      );
 
       // The FSM already sits in `idleStandby` when the trip starts.
       await service.applySampling(paused: true);
@@ -730,8 +854,9 @@ void main() {
     test('power-mode changes never reopen a paused platform stream', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_paused_power_mode'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_paused_power_mode'),
+      );
 
       expect(await service.start(locations: scripted), isTrue);
       await service.applySampling(paused: true);
@@ -753,10 +878,12 @@ void main() {
       await service.stop();
     });
 
-    test('sampling tiers are capped by the background power budget', () async {      overrideToAndroid();
+    test('sampling tiers are capped by the background power budget', () async {
+      overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_sampling_bg'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_sampling_bg'),
+      );
 
       expect(await service.start(locations: scripted), isTrue);
       await service.setPowerMode(backgrounded: true);
@@ -784,54 +911,58 @@ void main() {
       await service.stop();
     });
 
-    test('transport speeds keep GPS-grade accuracy while backgrounded',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_sampling_vroom'));
+    test(
+      'transport speeds keep GPS-grade accuracy while backgrounded',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_sampling_vroom'),
+        );
 
-      expect(await service.start(locations: scripted), isTrue);
-      await service.setPowerMode(backgrounded: true);
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
+        expect(await service.start(locations: scripted), isTrue);
+        await service.setPowerMode(backgrounded: true);
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
 
-      // The walking tier (medium) is already within the background budget.
-      await service.applySampling(
-        interval: const Duration(seconds: 15),
-        accuracy: LocationAccuracy.medium,
-        distanceFilter: 10,
-      );
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
+        // The walking tier (medium) is already within the background budget.
+        await service.applySampling(
+          interval: const Duration(seconds: 15),
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: 10,
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
 
-      // The vehicle tier is the *only* profile allowed to outspend the
-      // background budget: at 30 m/s a balanced-power fix would bend the
-      // recorded path into chords.
-      await service.applySampling(
-        interval: const Duration(seconds: 1),
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 10,
-        transportSpeed: true,
-      );
-      expect(scripted.openCount, 4);
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
+        // The vehicle tier is the *only* profile allowed to outspend the
+        // background budget: at 30 m/s a balanced-power fix would bend the
+        // recorded path into chords.
+        await service.applySampling(
+          interval: const Duration(seconds: 1),
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 10,
+          transportSpeed: true,
+        );
+        expect(scripted.openCount, 4);
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
 
-      // Dropping the transport flag at the same tier caps it again.
-      await service.applySampling(
-        interval: const Duration(seconds: 1),
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 10,
-      );
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
+        // Dropping the transport flag at the same tier caps it again.
+        await service.applySampling(
+          interval: const Duration(seconds: 1),
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 10,
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
     test('the sampling profile drives the movement filter and is idempotent '
         'on all four knobs', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_sampling_filter'));
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_sampling_filter'),
+      );
 
       expect(await service.start(locations: scripted), isTrue);
       expect(
@@ -872,30 +1003,33 @@ void main() {
       await service.stop();
     });
 
-    test('with an injected stream the power/sampling knobs change nothing',
-        () async {
-      final AutoMotionService service =
-          AutoMotionService(dailyStore: await openStore('_injected_knobs'));
-      final StreamController<Position> controller =
-          StreamController<Position>();
-      expect(await service.start(positions: controller.stream), isTrue);
+    test(
+      'with an injected stream the power/sampling knobs change nothing',
+      () async {
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_injected_knobs'),
+        );
+        final StreamController<Position> controller =
+            StreamController<Position>();
+        expect(await service.start(positions: controller.stream), isTrue);
 
-      // No LocationService backs an injected stream (`_activeLocations` is
-      // null), so both knobs are deliberate no-ops: nothing to re-open,
-      // nothing to reconfigure.
-      await service.setPowerMode(backgrounded: true);
-      await service.applySampling(interval: const Duration(seconds: 15));
+        // No LocationService backs an injected stream (`_activeLocations` is
+        // null), so both knobs are deliberate no-ops: nothing to re-open,
+        // nothing to reconfigure.
+        await service.setPowerMode(backgrounded: true);
+        await service.applySampling(interval: const Duration(seconds: 15));
 
-      // The original subscription keeps feeding fixes undisturbed.
-      controller.add(_fix(0, 0));
-      controller.add(_fix(0.009, 0, speed: 10));
-      await Future<void>.delayed(Duration.zero);
+        // The original subscription keeps feeding fixes undisturbed.
+        controller.add(_fix(0, 0));
+        controller.add(_fix(0.009, 0, speed: 10));
+        await Future<void>.delayed(Duration.zero);
 
-      expect(service.isTracking, isTrue);
-      expect(service.totalDistanceKm, closeTo(1.0, 0.05));
+        expect(service.isTracking, isTrue);
+        expect(service.totalDistanceKm, closeTo(1.0, 0.05));
 
-      await service.stop();
-      await controller.close();
-    });
+        await service.stop();
+        await controller.close();
+      },
+    );
   });
 }

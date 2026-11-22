@@ -12,6 +12,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'MapNote';
 
   @override
+  String get betaBadge => 'BETA';
+
+  @override
   String get placesTitle => 'My Places';
 
   @override
@@ -569,6 +572,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String autoMotionTotalGpsDistance(String distance) {
+    return 'Total GPS distance: $distance';
+  }
+
+  @override
+  String autoMotionAttributedDistance(String distance) {
+    return 'Attributed to modes: $distance';
+  }
+
+  @override
+  String autoMotionUnattributedGps(String distance) {
+    return 'Unattributed GPS: $distance';
+  }
+
+  @override
   String get autoMotionCustomRange => 'Custom range';
 
   @override
@@ -576,6 +594,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportMotionData => 'Export motion data';
+
+  @override
+  String get releaseChannel => 'v1.0.7-beta';
 
   @override
   String get exportFormatCsv => 'CSV';
@@ -745,6 +766,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scorePoor => 'Poor';
 
   @override
+  String ecoScoreSemantics(
+    String title,
+    int score,
+    String feedback,
+    String quality,
+  ) {
+    return '$title, score: $score out of 100, $feedback, $quality';
+  }
+
+  @override
+  String ecoScoreOutOf100(int score) {
+    return 'Eco-driving score: $score out of 100';
+  }
+
+  @override
+  String effectiveGForceReading(String value) {
+    return 'Effective G-Force: $value G';
+  }
+
+  @override
+  String maxLateralGForceReading(String value) {
+    return 'Max lateral G: $value G';
+  }
+
+  @override
+  String get routeQualityGood => 'GPS: Good';
+
+  @override
+  String get routeQualityFair => 'GPS: Fair';
+
+  @override
+  String get routeQualityNeedsImprovement => 'GPS: Needs improvement';
+
+  @override
   String get locationChipServiceOff => 'Location off — tap to enable';
 
   @override
@@ -762,11 +817,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get about => 'About';
 
   @override
-  String get version => 'Version';
+  String get version => 'v1.0.7-beta';
 
   @override
   String get aboutDescription =>
-      'MapNote saves your favourite places offline and syncs them to your private Google Drive. Navigation opens in the maps app you already use.';
+      'MapNote saves your favourite places offline and syncs them to your private Google Drive. Navigation opens in the maps app you already use. Channel: beta.';
 
   @override
   String get addLocation => 'Add location';
@@ -1979,7 +2034,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stationContactsSectionTitle => 'Contacts and officials';
 
   @override
-  String get stationContactAdd => '+ Add / propose a contact';
+  String get stationContactAdd => 'Add / propose a contact';
 
   @override
   String get stationContactDeleted => 'Contact deleted successfully';

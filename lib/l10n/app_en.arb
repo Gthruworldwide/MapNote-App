@@ -1,6 +1,7 @@
 {
   "@@locale": "en",
   "appTitle": "MapNote",
+  "betaBadge": "BETA",
   "placesTitle": "My Places",
   "searchHint": "Search by name or notes",
   "addPlace": "Save current location",
@@ -240,9 +241,37 @@
   "autoMotionLast7Days": "Last 7 days",
   "autoMotionLast30Days": "Last 30 days",
   "autoMotionDaysRecorded": "{count} days recorded",
+  "autoMotionTotalGpsDistance": "Total GPS distance: {distance}",
+  "@autoMotionTotalGpsDistance": {
+    "description": "Headline total for a period: raw recorded GPS distance, including any distance no travel mode could claim.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "autoMotionAttributedDistance": "Attributed to modes: {distance}",
+  "@autoMotionAttributedDistance": {
+    "description": "Distance in a period assigned to a measured walk, run or vehicle mode.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "autoMotionUnattributedGps": "Unattributed GPS: {distance}",
+  "@autoMotionUnattributedGps": {
+    "description": "Raw GPS distance left after the measured mode breakdown; never silently dropped.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "autoMotionCustomRange": "Custom range",
   "customDateRange": "Custom date range",
   "exportMotionData": "Export motion data",
+  "releaseChannel": "v1.0.7-beta",
   "exportFormatCsv": "CSV",
   "exportFormatJson": "JSON",
   "zeroCoordinatesNotice": "Export contains no location coordinates.",
@@ -348,13 +377,44 @@
   "scoreGood": "Good",
   "scoreFair": "Fair",
   "scorePoor": "Poor",
+  "ecoScoreSemantics": "{title}, score: {score} out of 100, {feedback}, {quality}",
+  "@ecoScoreSemantics": {
+    "description": "Accessibility label for the eco-driving card, built from localized fragments rather than concatenated English.",
+    "placeholders": {
+      "title": { "type": "String" },
+      "score": { "type": "int" },
+      "feedback": { "type": "String" },
+      "quality": { "type": "String" }
+    }
+  },
+  "ecoScoreOutOf100": "Eco-driving score: {score} out of 100",
+  "@ecoScoreOutOf100": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "effectiveGForceReading": "Effective G-Force: {value} G",
+  "@effectiveGForceReading": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "maxLateralGForceReading": "Max lateral G: {value} G",
+  "@maxLateralGForceReading": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "routeQualityGood": "GPS: Good",
+  "routeQualityFair": "GPS: Fair",
+  "routeQualityNeedsImprovement": "GPS: Needs improvement",
   "locationChipServiceOff": "Location off — tap to enable",
   "locationChipPermissionDenied": "Location permission needed — tap to allow",
   "locationChipDeniedForever": "Location blocked — tap to open settings",
   "errorGeneric": "Something went wrong",
   "about": "About",
-  "version": "Version",
-  "aboutDescription": "MapNote saves your favourite places offline and syncs them to your private Google Drive. Navigation opens in the maps app you already use.",
+  "version": "v1.0.7-beta",
+  "aboutDescription": "MapNote saves your favourite places offline and syncs them to your private Google Drive. Navigation opens in the maps app you already use. Channel: beta.",
   "addLocation": "Add location",
   "addCurrentLocation": "Current Location",
   "addCurrentLocationSubtitle": "Use your device's GPS position",
@@ -972,7 +1032,7 @@
   "stationContactRoleSupport": "🎧 Support / operations",
   "stationContactRoleStaff": "💼 Company staff",
   "stationContactsSectionTitle": "Contacts and officials",
-  "stationContactAdd": "+ Add / propose a contact",
+  "stationContactAdd": "Add / propose a contact",
   "stationContactDeleted": "Contact deleted successfully",
   "stationShareFormattedText": "⛽ *Fuel station details - Manex*\n📍 *Station:* {stationName} ({stationId})\n🗺️ *Location link (Google Maps):*\n{mapLink}",
   "@stationShareFormattedText": {

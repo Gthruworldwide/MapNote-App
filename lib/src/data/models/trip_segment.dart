@@ -1,4 +1,4 @@
-﻿import 'track_point.dart';
+import 'track_point.dart';
 
 /// How a [TripSegment] was travelled, as classified by
 /// `MotionClassifierService`.
@@ -44,9 +44,10 @@ class TripSegment {
     required this.distanceInMeters,
     required this.averageSpeedKmH,
     required this.points,
+    Duration? activeDuration,
     this.stopoverName,
     this.steps,
-  });
+  }) : activeDuration = activeDuration ?? Duration.zero;
 
   /// How this stretch was travelled.
   final MotionType type;
@@ -65,8 +66,20 @@ class TripSegment {
   /// `MotionClassifierService.minStepMeters` ignored).
   final double distanceInMeters;
 
-  /// Distance divided by elapsed time, in km/h. Zero for a stopover.
+  /// Distance divided by [activeDuration], in km/h. Zero for a stopover.
+  ///
+  /// Using active time (the intervals that actually contributed distance)
+  /// keeps the number honest: a two-minute red light absorbed into a drive must
+  /// not be reported as slow driving. [duration] still describes the timeline
+  /// card's full wall-clock span.
   final double averageSpeedKmH;
+
+  /// Time between fixes that actually contributed distance.
+  ///
+  /// Never longer than [duration]. Short GPS holes are excluded so a bridged
+  /// jump cannot dilute the average; callers that need the full span use
+  /// [duration].
+  final Duration activeDuration;
 
   /// The segment's own points, in chronological order. Stopover segments keep
   /// every point so the map can pin the place, and moving segments keep the
@@ -100,15 +113,16 @@ class TripSegment {
 
   /// A copy carrying a resolved stopover name (see `MilestoneNameResolver`).
   TripSegment withStopoverName(String? name) => TripSegment(
-        type: type,
-        startTime: startTime,
-        endTime: endTime,
-        distanceInMeters: distanceInMeters,
-        averageSpeedKmH: averageSpeedKmH,
-        points: points,
-        stopoverName: name ?? stopoverName,
-        steps: steps,
-      );
+    type: type,
+    startTime: startTime,
+    endTime: endTime,
+    distanceInMeters: distanceInMeters,
+    averageSpeedKmH: averageSpeedKmH,
+    points: points,
+    activeDuration: activeDuration,
+    stopoverName: name ?? stopoverName,
+    steps: steps,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -118,21 +132,23 @@ class TripSegment {
       other.endTime == endTime &&
       other.distanceInMeters == distanceInMeters &&
       other.averageSpeedKmH == averageSpeedKmH &&
+      other.activeDuration == activeDuration &&
       other.stopoverName == stopoverName &&
       other.steps == steps &&
       other.points.length == points.length;
 
   @override
   int get hashCode => Object.hash(
-        type,
-        startTime,
-        endTime,
-        distanceInMeters,
-        averageSpeedKmH,
-        stopoverName,
-        steps,
-        points.length,
-      );
+    type,
+    startTime,
+    endTime,
+    distanceInMeters,
+    averageSpeedKmH,
+    activeDuration,
+    stopoverName,
+    steps,
+    points.length,
+  );
 
   @override
   String toString() =>

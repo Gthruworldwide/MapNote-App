@@ -40,10 +40,7 @@ class DrivingEventsCard extends ConsumerWidget {
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  l10n.autoMotionEvents,
-                  style: theme.textTheme.titleSmall,
-                ),
+                Text(l10n.autoMotionEvents, style: theme.textTheme.titleSmall),
               ],
             ),
             const SizedBox(height: 8),
@@ -55,8 +52,7 @@ class DrivingEventsCard extends ConsumerWidget {
                 ),
               )
             else ...<Widget>[
-              for (final DrivingEvent event
-                  in newestFirst.take(_visibleLimit))
+              for (final DrivingEvent event in newestFirst.take(_visibleLimit))
                 _DrivingEventTile(event: event),
               if (newestFirst.length > _visibleLimit)
                 Padding(
@@ -97,30 +93,30 @@ class _DrivingEventTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          Icon(
-            icon,
-            size: 20,
-            color: warning ? scheme.error : scheme.primary,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
+          Icon(icon, size: 20, color: warning ? scheme.error : scheme.primary),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
             child: Text(label, style: theme.textTheme.bodyLarge),
           ),
           Text(
             '${event.peakMps2.abs().toStringAsFixed(1)} ${l10n.mps2Unit}',
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w600,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(width: 12),
           Text(
             MaterialLocalizations.of(
               context,
             ).formatTimeOfDay(TimeOfDay.fromDateTime(event.startedAt)),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
         ],

@@ -23,12 +23,19 @@ import 'package:routenote/src/services/motion_profiler.dart';
 
 import 'helpers/route_preview_harness.dart' show NoImageryTiles, QuietNames;
 
+/// Monotonic timestamps for fixes in widget tests. `DateTime.now()` is frozen
+/// inside FakeAsync, and a zero-duration jump is deliberately never credited as
+/// distance, so consecutive fixes need distinct instants.
+DateTime _fixClock = DateTime.now();
+
 /// Builds a [Position] with the required fields for geolocator 14.
 Position _fix(double lat, double lon, {double speed = 0}) {
+  final DateTime at = _fixClock;
+  _fixClock = at.add(const Duration(minutes: 2));
   return Position(
     latitude: lat,
     longitude: lon,
-    timestamp: DateTime.now(),
+    timestamp: at,
     accuracy: 5,
     altitude: 0,
     altitudeAccuracy: 0,
@@ -59,8 +66,7 @@ class _ScriptedMotion extends AutoMotionService {
   Future<bool> start({
     LocationService? locations,
     Stream<Position>? positions,
-  }) async =>
-      true;
+  }) async => true;
 }
 
 /// Scripted driving-events slate: serves a fixed list instead of listening to
@@ -76,6 +82,13 @@ class _FixedEvents extends DrivingEventsNotifier {
 
   @override
   void clear() {}
+}
+
+/// Brings the lazy history card into view. The dashboard is one long
+/// `ListView`, so off-screen text cannot be asserted before scrolling.
+Future<void> _scrollToHistory(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView), const Offset(0, -1600));
+  await tester.pump();
 }
 
 /// Whether the trip-route mini-map is currently mounted anywhere in the tree.
@@ -151,8 +164,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }
 
-  testWidgets('driver mode shows the live current speed and today\'s totals',
-      (WidgetTester tester) async {
+  testWidgets('driver mode shows the live current speed and today\'s totals', (
+    WidgetTester tester,
+  ) async {
     await tester.runAsync(() => settingsBox.put('enable_auto_motion', true));
     final _ScriptedMotion motion = _ScriptedMotion(_SilentStore(motionBox));
 
@@ -171,27 +185,38 @@ void main() {
     expect(find.text('36.0 km/h'), findsOneWidget); // today's max speed
   });
 
-  testWidgets('trip history lists stored days newest-first',
-      (WidgetTester tester) async {
+  testWidgets('trip history lists stored days newest-first', (
+    WidgetTester tester,
+  ) async {
     await tester.runAsync(() async {
       await motionBox.put(
         DailyGpsSummary.dayKey(DateTime(2026, 1, 2)),
-        DailyGpsSummary(date: DateTime(2026, 1, 2), totalKm: 2, maxSpeedKmh: 20)
-            .toMap(),
+        DailyGpsSummary(
+          date: DateTime(2026, 1, 2),
+          totalKm: 2,
+          maxSpeedKmh: 20,
+        ).toMap(),
       );
       await motionBox.put(
         DailyGpsSummary.dayKey(DateTime(2026, 1, 3)),
-        DailyGpsSummary(date: DateTime(2026, 1, 3), totalKm: 3, maxSpeedKmh: 30)
-            .toMap(),
+        DailyGpsSummary(
+          date: DateTime(2026, 1, 3),
+          totalKm: 3,
+          maxSpeedKmh: 30,
+        ).toMap(),
       );
       await motionBox.put(
         DailyGpsSummary.dayKey(DateTime(2026, 1, 1)),
-        DailyGpsSummary(date: DateTime(2026, 1, 1), totalKm: 1, maxSpeedKmh: 10)
-            .toMap(),
+        DailyGpsSummary(
+          date: DateTime(2026, 1, 1),
+          totalKm: 1,
+          maxSpeedKmh: 10,
+        ).toMap(),
       );
     });
 
     await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
+    await _scrollToHistory(tester);
 
     expect(find.text('Trip history'), findsOneWidget);
     expect(find.text('Jan 3, 2026'), findsOneWidget);
@@ -207,32 +232,71 @@ void main() {
     expect(y2, lessThan(y1));
   });
 
-  testWidgets('the history refreshes when the tracker records a fix',
-      (WidgetTester tester) async {
+  testWidgets('aggregate totals keep raw GPS and mode-attributed distance '
+      'consistent', (WidgetTester tester) async {
+    final DateTime today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    await tester.runAsync(
+      () => motionBox.put(
+        DailyGpsSummary.dayKey(today),
+        DailyGpsSummary(
+          date: today,
+          totalKm: 7,
+          maxSpeedKmh: 25,
+          walkKm: 2,
+          vehicleKm: 1,
+          walkDurationSeconds: 600,
+          vehicleDurationSeconds: 120,
+        ).toMap(),
+      ),
+    );
+
+    await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
+    await tester.drag(find.byType(ListView), const Offset(0, -1600));
+    await tester.pump();
+
+    expect(find.text('Total GPS distance: 7.00 km'), findsWidgets);
+    expect(find.text('Attributed to modes: 3.00 km'), findsWidgets);
+    expect(find.text('Unattributed GPS: 4.00 km'), findsWidgets);
+  });
+
+  testWidgets('the history refreshes when the tracker records a fix', (
+    WidgetTester tester,
+  ) async {
     final _ScriptedMotion motion = _ScriptedMotion(_SilentStore(motionBox));
     await pump(tester, motion);
+    await _scrollToHistory(tester);
     expect(find.text('No motion recorded yet'), findsOneWidget);
 
     // A day written to the store lands in the list on the next tracker update.
-    await tester.runAsync(() => motionBox.put(
-          DailyGpsSummary.dayKey(DateTime(2026, 2, 4)),
-          DailyGpsSummary(date: DateTime(2026, 2, 4), totalKm: 5, maxSpeedKmh: 40)
-              .toMap(),
-        ));
+    await tester.runAsync(
+      () => motionBox.put(
+        DailyGpsSummary.dayKey(DateTime(2026, 2, 4)),
+        DailyGpsSummary(
+          date: DateTime(2026, 2, 4),
+          totalKm: 5,
+          maxSpeedKmh: 40,
+        ).toMap(),
+      ),
+    );
     motion.recordPosition(_fix(0, 0));
     await tester.pump();
     await tester.pump();
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
-    await tester.pump();
+    await _scrollToHistory(tester);
 
     expect(find.text('No motion recorded yet'), findsNothing);
     expect(find.text('Feb 4, 2026'), findsOneWidget);
     expect(find.text('5.00 km'), findsOneWidget);
   });
 
-  testWidgets('an empty history shows the empty state',
-      (WidgetTester tester) async {
+  testWidgets('an empty history shows the empty state', (
+    WidgetTester tester,
+  ) async {
     await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
+    await _scrollToHistory(tester);
 
     expect(find.text('No motion recorded yet'), findsOneWidget);
     expect(
@@ -241,8 +305,9 @@ void main() {
     );
   });
 
-  testWidgets('tapping the Home card opens the dashboard',
-      (WidgetTester tester) async {
+  testWidgets('tapping the Home card opens the dashboard', (
+    WidgetTester tester,
+  ) async {
     await pump(
       tester,
       _ScriptedMotion(_SilentStore(motionBox)),
@@ -257,8 +322,9 @@ void main() {
     expect(find.text('Driver mode'), findsOneWidget);
   });
 
-  testWidgets('the route card shows its empty state with no path drawn',
-      (WidgetTester tester) async {
+  testWidgets('the route card shows its empty state with no path drawn', (
+    WidgetTester tester,
+  ) async {
     await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
 
     expect(find.text("Today's route"), findsOneWidget);
@@ -279,35 +345,35 @@ void main() {
   // would notify dependents exactly ONCE ever (the AsyncLoading→AsyncData
   // transition, burned by the controller's idle reconcile during the initial
   // pump) and no recorded fix could ever repaint TripRouteCard.
-  testWidgets(
-    'the route card draws the path once fixes are recorded',
-    (WidgetTester tester) async {
-      final _ScriptedMotion motion = _ScriptedMotion(_SilentStore(motionBox));
-      await pump(tester, motion);
-      expect(_hasTripPainter(tester), isFalse);
+  testWidgets('the route card draws the path once fixes are recorded', (
+    WidgetTester tester,
+  ) async {
+    final _ScriptedMotion motion = _ScriptedMotion(_SilentStore(motionBox));
+    await pump(tester, motion);
+    expect(_hasTripPainter(tester), isFalse);
 
-      // Three fixes ~1 km apart with a light lateral jitter: a short drive.
-      motion.recordPosition(_fix(0, 0, speed: 8));
-      motion.recordPosition(_fix(0.009, 0.001, speed: 12));
-      motion.recordPosition(_fix(0.018, -0.001, speed: 15));
-      await tester.pump();
-      await tester.pump();
+    // Three fixes ~1 km apart with a light lateral jitter: a short drive.
+    motion.recordPosition(_fix(0, 0, speed: 8));
+    motion.recordPosition(_fix(0.009, 0.001, speed: 12));
+    motion.recordPosition(_fix(0.018, -0.001, speed: 15));
+    await tester.pump();
+    await tester.pump();
 
-      // The pump itself would rethrow a painter crash; takeException seals it.
-      expect(tester.takeException(), isNull);
-      expect(
-        find.text(
-          'No route recorded yet — turn on tracking and drive or walk '
-          'to see it drawn here.',
-        ),
-        findsNothing,
-      );
-      expect(_hasTripPainter(tester), isTrue);
-    },
-  );
+    // The pump itself would rethrow a painter crash; takeException seals it.
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text(
+        'No route recorded yet — turn on tracking and drive or walk '
+        'to see it drawn here.',
+      ),
+      findsNothing,
+    );
+    expect(_hasTripPainter(tester), isTrue);
+  });
 
-  testWidgets('the events card shows its empty state on a quiet trip',
-      (WidgetTester tester) async {
+  testWidgets('the events card shows its empty state on a quiet trip', (
+    WidgetTester tester,
+  ) async {
     await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
 
     expect(find.text('Driving events'), findsOneWidget);
@@ -365,14 +431,9 @@ void main() {
     expect(newestDy, lessThan(oldestDy));
   });
 
-  // Skipped for the same lib defect as the route-draw test above: the fixes
-  // recorded here can never rebuild TripRouteCard on the default screen (the
-  // single AsyncLoading→AsyncData notification of `autoMotionFixesProvider`
-  // is consumed by the controller's initial-pump announce while the path is
-  // empty, and every later void event is equality-suppressed by Riverpod).
-  // The events half of this smoke test is covered green by the events-card
-  // tests; re-enable once `autoMotionFixesProvider` emits a distinct value
-  // per event.
+  // Smoke test for the full dashboard: route, events and history must all be
+  // present in one build. History is the last card of a long lazy ListView, so
+  // the assertion scrolls to the bottom first.
   testWidgets(
     'the route and events cards share the dashboard with history intact',
     (WidgetTester tester) async {
@@ -406,16 +467,21 @@ void main() {
       motion.recordPosition(_fix(0.009, 0.001, speed: 14));
       await tester.pump();
       await tester.pump();
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
-      await tester.pump();
 
       expect(tester.takeException(), isNull);
       expect(find.text("Today's route"), findsOneWidget);
       expect(find.text('Driving events'), findsOneWidget);
-      expect(find.text('Trip history'), findsOneWidget);
       expect(_hasTripPainter(tester), isTrue);
       expect(find.text('2.4 m/s²'), findsOneWidget);
       expect(find.text('1.8 m/s²'), findsOneWidget);
+
+      // History is the last card of a long ListView. A viewport only builds
+      // children near its visible range, so scroll all the way down before
+      // asking for it — a fixed -400 drag leaves it unbuilt once the events
+      // card has two tiles (test fragility, not a missing UI card).
+      await tester.drag(find.byType(ListView), const Offset(0, -1600));
+      await tester.pump();
+      expect(find.text('Trip history'), findsOneWidget);
     },
   );
 }

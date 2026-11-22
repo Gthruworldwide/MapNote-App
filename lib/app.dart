@@ -34,6 +34,8 @@ import 'src/data/local/settings_repository.dart';
 ///
 /// Watches the app lifecycle and triggers a silent, throttled Drive sync
 /// whenever the app returns to the foreground (sync on resume). It also
+/// displays a BETA badge in the AppBar to indicate the release channel.
+/// whenever the app returns to the foreground (sync on resume). It also
 /// listens for text/links shared into MapNote from other apps, and offers to
 /// import a Plus Code it finds on the clipboard.
 class MapNoteApp extends ConsumerStatefulWidget {
@@ -125,7 +127,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   /// drain into the local health log. Subscribed once, at startup, because the
   /// engine's timings callback is process-wide rather than per-widget.
   void _startDiagnostics() {
-    final SelfDiagnosticMonitor monitor = ref.read(selfDiagnosticMonitorProvider);
+    final SelfDiagnosticMonitor monitor = ref.read(
+      selfDiagnosticMonitorProvider,
+    );
     void timingsCallback(List<FrameTiming> timings) {
       for (final FrameTiming timing in timings) {
         monitor.recordFrame(
@@ -144,7 +148,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
       // Local only: the health log is a bounded Hive ring buffer. Nothing here
       // is transmitted, and no field carries user content.
       if (snapshot.frames == 0 && snapshot.sampleCount == 0) return;
-      ref.read(appHealthLoggerProvider).log(
+      ref
+          .read(appHealthLoggerProvider)
+          .log(
             HealthEventType.uiLatency,
             message: 'adaptive-diagnostics',
             data: snapshot.toData(),
@@ -187,7 +193,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     // its state to locked *before* the async close, so the UI cannot flash
     // vaulted content.
     await ref.read(vaultPlacesProvider.notifier).lock();
-    ref.read(appHealthLoggerProvider).log(
+    ref
+        .read(appHealthLoggerProvider)
+        .log(
           HealthEventType.serviceIssue,
           message: 'session-ended',
           data: <String, Object?>{'reason': reason.name},
@@ -211,6 +219,15 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
       // visible: Android refuses foreground-service starts from the background,
       // so an earlier attempt may have been dropped.
       resyncTrackingForegroundService(ref);
+      // Re-attach pedometer/sensor feeds after background/app switch.
+      if (ref.read(automotionAvailableProvider)) {
+        unawaited(ref.read(autoMotionServiceProvider).refreshSensors());
+        ref.read(motionBehaviorAnalyzerProvider).realignAfterResume();
+        // The same switch can move/re-mount the phone. Reset the classifier's
+        // gravity frame and sliding window too, otherwise stale calibration can
+        // turn the first post-resume samples into false maneuvers.
+        ref.read(mlClassifierIsolateProvider).realignAfterResume();
+      }
       // Visible again: restore best-available accuracy for live tracking.
       unawaited(applyTrackingPowerMode(ref, backgrounded: false));
       // They may also have copied a Plus Code from Maps or a chat app.
@@ -252,10 +269,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   Future<void> _handleDeviceLock(SessionGuard guard) async {
     final bool ended = await guard.onDeviceLocked();
     if (ended) {
-      ref.read(appHealthLoggerProvider).log(
-            HealthEventType.serviceIssue,
-            message: 'device-locked',
-          );
+      ref
+          .read(appHealthLoggerProvider)
+          .log(HealthEventType.serviceIssue, message: 'device-locked');
     }
   }
 
@@ -315,7 +331,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     final BuildContext? context = appNavigatorKey.currentContext;
     if (context == null || !context.mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
     if (messenger == null) return;
 
     Haptics.light();
@@ -335,8 +353,10 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     if (navigator == null) return;
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            AddPlaceScreen(initialPlusCode: code, initialMode: LocationEntryMode.manual),
+        builder: (_) => AddPlaceScreen(
+          initialPlusCode: code,
+          initialMode: LocationEntryMode.manual,
+        ),
       ),
     );
   }
@@ -483,14 +503,13 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     });
 
     // Keep the platform's dynamic shortcuts aligned with pinned places.
-    ref.listenManual<AsyncValue<List<Place>>>(
-      placesProvider,
-      (AsyncValue<List<Place>>? previous, AsyncValue<List<Place>> next) {
-        final List<Place>? places = next.value;
-        if (places != null) service.syncDynamicShortcuts(places);
-      },
-      fireImmediately: true,
-    );
+    ref.listenManual<AsyncValue<List<Place>>>(placesProvider, (
+      AsyncValue<List<Place>>? previous,
+      AsyncValue<List<Place>> next,
+    ) {
+      final List<Place>? places = next.value;
+      if (places != null) service.syncDynamicShortcuts(places);
+    }, fireImmediately: true);
   }
 
   /// Navigates straight to a place (1-tap shortcut), verifying identity first
@@ -540,7 +559,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
       if (rootContext2 != null && rootContext2.mounted) {
         ScaffoldMessenger.maybeOf(rootContext2)?.showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(rootContext2).locationUnavailable),
+            content: Text(
+              AppLocalizations.of(rootContext2).locationUnavailable,
+            ),
           ),
         );
       }
@@ -570,7 +591,7 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     return MaterialApp(
       navigatorKey: appNavigatorKey,
       onGenerateTitle: (BuildContext context) =>
-          AppLocalizations.of(context).appTitle,
+          '${AppLocalizations.of(context).appTitle} BETA',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

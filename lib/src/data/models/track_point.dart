@@ -1,4 +1,4 @@
-﻿import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../services/polyline_smoother.dart';
 
@@ -55,7 +55,7 @@ class TrackPoint {
   final String detectedActivity;
 
   /// Steps taken between the **previous** fix and this one, as counted by the
-  /// hardware step counter (`StepMeter.drain`).
+  /// hardware step counter (`StepCounterService.drain`).
   ///
   /// `null` means "not measured" — a build without a pedometer, a denied
   /// `ACTIVITY_RECOGNITION` permission, or a record written before steps were
@@ -75,17 +75,24 @@ class TrackPoint {
     Position position,
     String activity, {
     int? steps,
-  }) =>
-      TrackPoint(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        timestamp: position.timestamp,
-        speed: position.hasSpeed ? position.speed : 0,
-        hasSpeed: position.hasSpeed,
-        accuracy: position.hasAccuracy ? position.accuracy : 0,
-        detectedActivity: activity,
-        steps: steps,
-      );
+
+    /// The deadbanded speed the tracker accepted, in m/s. When omitted the
+    /// receiver's raw Doppler value is stored (legacy/tests); production always
+    /// passes its accepted, deadbanded speed so a rejected spike cannot
+    /// resurface in the classifier that reads persisted history.
+    double? speedMps,
+  }) => TrackPoint(
+    latitude: position.latitude,
+    longitude: position.longitude,
+    timestamp: position.timestamp,
+    speed: position.hasSpeed
+        ? (speedMps != null && speedMps.isFinite ? speedMps : position.speed)
+        : 0,
+    hasSpeed: position.hasSpeed,
+    accuracy: position.hasAccuracy ? position.accuracy : 0,
+    detectedActivity: activity,
+    steps: steps,
+  );
 
   /// A point synthesised from a stored route vertex (legacy summaries, which
   /// carry no speed or activity).
@@ -120,53 +127,109 @@ class TrackPoint {
   /// trailing steps slot is additive: rows written before the pedometer existed
   /// simply end at the activity code and parse back with `steps == null`.
   List<Object?> toList() => <Object?>[
-        (latitude * 1e5).roundToDouble() / 1e5,
-        (longitude * 1e5).roundToDouble() / 1e5,
-        timestamp.millisecondsSinceEpoch,
-        hasSpeed ? speed : null,
-        accuracy,
-        codeOf(detectedActivity),
-        steps,
-      ];
+    (latitude * 1e5).roundToDouble() / 1e5,
+    (longitude * 1e5).roundToDouble() / 1e5,
+    timestamp.millisecondsSinceEpoch,
+    hasSpeed ? speed : null,
+    accuracy,
+    codeOf(detectedActivity),
+    steps,
+  ];
 
   /// A copy carrying a measured step count.
   TrackPoint withSteps(int? steps) => TrackPoint(
-        latitude: latitude,
-        longitude: longitude,
-        timestamp: timestamp,
-        speed: speed,
-        hasSpeed: hasSpeed,
-        accuracy: accuracy,
-        detectedActivity: detectedActivity,
-        steps: steps,
-      );
+    latitude: latitude,
+    longitude: longitude,
+    timestamp: timestamp,
+    speed: speed,
+    hasSpeed: hasSpeed,
+    accuracy: accuracy,
+    detectedActivity: detectedActivity,
+    steps: steps,
+  );
+
+  /// A single fix cannot physically carry more than this many steps, even at a
+  /// low-power 60 s cadence. Larger values are corrupt and read as unmeasured.
+  static const int maxStepsPerFix = 1000;
+
+  /// Upper bound for a restored receiver speed (m/s ≈ 360 km/h).
+  static const double maxPlausibleSpeedMps = 100;
+
+  // Epoch bounds keep a corrupt timestamp from throwing or placing a fix in a
+  // useless year: 2000-01-01 … 2100-01-01 UTC.
+  static const int _minEpochMs = 946684800000;
+  static const int _maxEpochMs = 4102444800000;
 
   /// Tolerant parser: a malformed entry yields `null` rather than failing the
-  /// whole day's restore.
+  /// whole day's restore. Every persisted scalar is range-checked for the same
+  /// reason — one NaN or absurd epoch must not poison a whole day of history.
   static TrackPoint? tryFromList(Object? value) {
     if (value is! List || value.length < 3) return null;
-    final Object? lat = value[0];
-    final Object? lon = value[1];
-    final Object? ts = value[2];
-    if (lat is! num || lon is! num || ts is! num) return null;
-    final Object? rawSpeed = value.length > 3 ? value[3] : null;
-    final Object? rawSteps = value.length > 6 ? value[6] : null;
-    return TrackPoint(
-      latitude: lat.toDouble(),
-      longitude: lon.toDouble(),
-      timestamp: DateTime.fromMillisecondsSinceEpoch(ts.toInt()),
-      speed: rawSpeed is num ? rawSpeed.toDouble() : 0,
-      hasSpeed: rawSpeed is num,
-      accuracy: value.length > 4 && value[4] is num
-          ? (value[4]! as num).toDouble()
-          : 0,
-      detectedActivity: activityOf(
-        value.length > 5 && value[5] is num ? (value[5]! as num).toInt() : codeNone,
-      ),
-      // A negative count cannot have come from a step counter: treat it as
-      // "not measured" rather than rewinding a day's totals.
-      steps: rawSteps is num && rawSteps >= 0 ? rawSteps.toInt() : null,
+    final double? lat = _finite(value[0], min: -90, max: 90, clamp: false);
+    final double? lon = _finite(value[1], min: -180, max: 180, clamp: false);
+    final DateTime? timestamp = _epoch(value[2]);
+    if (lat == null || lon == null || timestamp == null) return null;
+
+    final double? reportedSpeed = _finite(
+      value.length > 3 ? value[3] : null,
+      max: maxPlausibleSpeedMps,
     );
+    final double? accuracy = _finite(value.length > 4 ? value[4] : null);
+    final int? steps = _finiteInt(
+      value.length > 6 ? value[6] : null,
+      max: maxStepsPerFix,
+    );
+
+    return TrackPoint(
+      latitude: lat,
+      longitude: lon,
+      timestamp: timestamp,
+      speed: reportedSpeed ?? 0,
+      hasSpeed: reportedSpeed != null,
+      accuracy: accuracy ?? 0,
+      detectedActivity: activityOf(
+        value.length > 5 && value[5] is num
+            ? (value[5]! as num).toInt()
+            : codeNone,
+      ),
+      // A negative or absurd count cannot have come from a step counter: treat
+      // it as "not measured" rather than rewinding a day's totals.
+      steps: steps,
+    );
+  }
+
+  static double? _finite(
+    Object? value, {
+    double min = 0,
+    double? max,
+    bool clamp = true,
+  }) {
+    if (value is! num || !value.isFinite) return null;
+    double result = value.toDouble();
+    if (!clamp && (result < min || (max != null && result > max))) {
+      return null;
+    }
+    if (result < min) result = min;
+    if (max != null && result > max) result = max;
+    return result.isFinite ? result : null;
+  }
+
+  static int? _finiteInt(Object? value, {int min = 0, int? max}) {
+    if (value is! num || !value.isFinite) return null;
+    int result = value.toInt();
+    if (result < min || (max != null && result > max)) return null;
+    return result;
+  }
+
+  static DateTime? _epoch(Object? value) {
+    if (value is! num || !value.isFinite) return null;
+    final int milliseconds = value.toInt();
+    if (milliseconds < _minEpochMs || milliseconds > _maxEpochMs) return null;
+    try {
+      return DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    } on RangeError {
+      return null;
+    }
   }
 
   /// The persisted code for [activity].
@@ -211,15 +274,15 @@ class TrackPoint {
 
   @override
   int get hashCode => Object.hash(
-        latitude,
-        longitude,
-        timestamp,
-        speed,
-        hasSpeed,
-        accuracy,
-        detectedActivity,
-        steps,
-      );
+    latitude,
+    longitude,
+    timestamp,
+    speed,
+    hasSpeed,
+    accuracy,
+    detectedActivity,
+    steps,
+  );
 
   @override
   String toString() =>

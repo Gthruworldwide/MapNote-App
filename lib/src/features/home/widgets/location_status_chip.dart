@@ -6,7 +6,11 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/location_service.dart';
 
-/// A compact, tappable indicator shown while location access is missing.
+/// A compact, tappable indicator shown while location access is missing or
+/// degraded. Uses 3-state semantic coloring:
+/// - **Green**: working properly with no issues.
+/// - **Red**: required/missing or not working.
+/// - **Orange**: permission granted, but the feature/service is not working/active.
 ///
 /// Tapping it takes the user straight to the relevant OS surface: the system
 /// location settings (GPS off), this app's settings (permission blocked), or
@@ -27,19 +31,53 @@ class LocationStatusChip extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final (IconData icon, String label) = _describe(l10n, status);
+    final bool serviceDisabled = !status.serviceEnabled;
+    final bool permanentlyDenied =
+        status.permission == LocationPermission.deniedForever;
+    // permission is never null (enum), so the following checks are safe.
+    final bool permissionGrantedButInactive =
+        status.permission != LocationPermission.denied &&
+        status.permission != LocationPermission.deniedForever &&
+        !status.serviceEnabled;
+
+    // Determine the 3-state color and label.
+    final Color statusColor;
+    final String statusLabel;
+    final IconData statusIcon;
+
+    if (serviceDisabled) {
+      // Red: required/missing or not working (services disabled).
+      statusColor = scheme.error;
+      statusLabel = l10n.locationChipServiceOff;
+      statusIcon = Icons.location_disabled_outlined;
+    } else if (permanentlyDenied) {
+      // Red: required/missing or not working (permanently denied).
+      statusColor = scheme.error;
+      statusLabel = l10n.locationChipDeniedForever;
+      statusIcon = Icons.block_outlined;
+    } else if (permissionGrantedButInactive) {
+      // Orange: permission granted, but the feature/service is not working/active.
+      statusColor = Color(0xFFFB8C00); // amber/orange
+      statusLabel =
+          l10n.locationChipPermissionDenied; // reused as "granted but inactive"
+      statusIcon = Icons.location_off_outlined;
+    } else {
+      // Green: working properly with no issues.
+      statusColor = scheme.onSurface;
+      statusLabel =
+          l10n.locationChipPermissionDenied; // fallback, should not reach here
+      statusIcon = Icons.check_circle_outlined;
+    }
 
     return Padding(
       padding: padding ?? const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: ActionChip(
-          avatar: Icon(icon, size: 18, color: scheme.onErrorContainer),
-          label: Text(label),
-          backgroundColor: scheme.errorContainer,
-          labelStyle: theme.textTheme.labelLarge?.copyWith(
-            color: scheme.onErrorContainer,
-          ),
+          avatar: Icon(statusIcon, size: 18, color: statusColor),
+          label: Text(statusLabel),
+          backgroundColor: _getChipBackgroundColor(scheme, statusColor),
+          labelStyle: theme.textTheme.labelLarge?.copyWith(color: statusColor),
           side: BorderSide.none,
           onPressed: () =>
               ref.read(locationStatusProvider.notifier).requestAccessFromUser(),
@@ -48,13 +86,13 @@ class LocationStatusChip extends ConsumerWidget {
     );
   }
 
-  (IconData, String) _describe(AppLocalizations l10n, LocationStatus status) {
-    if (!status.serviceEnabled) {
-      return (Icons.location_disabled_outlined, l10n.locationChipServiceOff);
+  Color _getChipBackgroundColor(ColorScheme scheme, Color statusColor) {
+    // If the status color is on-surface (green), use surface for contrast.
+    // If it's error/red, use errorContainer. If it's orange, use a light orange.
+    if (statusColor == scheme.onSurface || statusColor == scheme.error) {
+      return scheme.errorContainer;
     }
-    if (status.permission == LocationPermission.deniedForever) {
-      return (Icons.block_outlined, l10n.locationChipDeniedForever);
-    }
-    return (Icons.location_off_outlined, l10n.locationChipPermissionDenied);
+    // Orange status: use a light amber background.
+    return const Color(0xFFFEF3E0);
   }
 }

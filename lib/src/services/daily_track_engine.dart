@@ -16,6 +16,7 @@ import 'location_service.dart';
 import 'motion_classifier_service.dart';
 import 'motion_profiler.dart';
 import 'motion_signal.dart';
+import 'motion_tuning.dart';
 import 'polyline_smoother.dart';
 
 /// Why the most recent `start()` on a daily tracker could not begin tracking.
@@ -69,10 +70,10 @@ class DailyTrackEngine {
     this.activityHint,
     this.takeSteps,
     this.trackBreakdown = false,
-  })  : _motion = motion ?? const NoMotionSignal(),
-        _gapRecovery = gapRecovery ?? const GapRecoveryService(),
-        _deadReckoning = deadReckoning ?? const NoopDistanceEstimator(),
-        _smoother = smoother ?? const PolylineSmoother();
+  }) : _motion = motion ?? const NoMotionSignal(),
+       _gapRecovery = gapRecovery ?? const GapRecoveryService(),
+       _deadReckoning = deadReckoning ?? const NoopDistanceEstimator(),
+       _smoother = smoother ?? const PolylineSmoother();
 
   /// Where each day's summary is persisted (one Hive box per tracker).
   final DailyTrackStore store;
@@ -108,7 +109,7 @@ class DailyTrackEngine {
   final String Function()? activityHint;
 
   /// Optional hardware step counter drain, called exactly once per **accepted**
-  /// fix (see `StepMeter.drain`).
+  /// fix (see `StepCounterService.drain`).
   ///
   /// Returns the steps taken since the previous fix, or `null` when the device
   /// has no pedometer. Draining here — after the accuracy gate — is what keeps
@@ -131,7 +132,14 @@ class DailyTrackEngine {
   final Duration flushEvery;
 
   /// Fixes that moved less than this many metres are GPS jitter, not travel.
-  static const int minStepMeters = 3;
+  static const int minStepMeters = MotionTuning.minTrackStepMeters;
+
+  /// Stationary Doppler/step speed below this is treated as GPS noise and must
+  /// not accumulate phantom distance or spike max/current speed readouts.
+  /// $\vec{a}_{meas}$ can show tiny drift while $\vec{v}_{true}=0$, so we apply a
+  /// deadband below sensor noise (1.5 km/h).
+  static const double stationarySpeedDeadbandKmh =
+      MotionTuning.stationarySpeedDeadbandKmh;
 
   /// Default ceiling for accepted fix accuracy (metres).
   static const double maxAccuracyMetersDefault = 35;
@@ -155,7 +163,7 @@ class DailyTrackEngine {
   /// Speeds above this (km/h) are GPS glitches, not travel: neither a reported
   /// Doppler speed nor a step that implies such a speed may poison the day's
   /// metrics.
-  static const double maxPlausibleSpeedKmh = 180;
+  static const double maxPlausibleSpeedKmh = MotionTuning.maxPlausibleSpeedKmh;
 
   /// The stricter ceiling for the **gap-recovery** pass lives in
   /// [GapRecoveryService.maxPlausibleSpeedKmh]: the straight line between the
@@ -168,7 +176,8 @@ class DailyTrackEngine {
   /// A step is only judged by its implied speed when the fix interval is long
   /// enough for that average to mean anything; below this (sub-second samples)
   /// the receiver's own speed report is the only meaningful guard.
-  static const Duration minSpeedSampleWindow = Duration(seconds: 1);
+  static const Duration minSpeedSampleWindow =
+      MotionTuning.minSpeedSampleWindow;
 
   /// While tracking, the day's metrics are flushed to disk on this cadence even
   /// when no fix arrives, so a crash or a battery pull loses seconds at most.
@@ -295,7 +304,9 @@ class DailyTrackEngine {
   /// Returns the typed reason tracking cannot start (GPS off, permission
   /// denied / permanently denied, or a platform channel error), or
   /// [TrackStartFailure.none] when tracking may proceed. Never throws.
-  Future<TrackStartFailure> resolveStartFailure(LocationService locations) async {
+  Future<TrackStartFailure> resolveStartFailure(
+    LocationService locations,
+  ) async {
     try {
       if (!await locations.isServiceEnabled()) {
         return TrackStartFailure.locationServiceDisabled;
@@ -459,7 +470,9 @@ class DailyTrackEngine {
     // Roll into a new calendar day when the tracking ran past midnight.
     final DateTime positionDay = DailyGpsSummary.dayOf(position.timestamp);
     if (positionDay != _day) {
-      unawaited(_persistSafely()); // Persist yesterday (path included) before switching.
+      unawaited(
+        _persistSafely(),
+      ); // Persist yesterday (path included) before switching.
       _day = positionDay;
       final DailyGpsSummary? stored = store.summaryFor(_day);
       _dayKm = stored?.totalKm ?? 0;
@@ -472,27 +485,64 @@ class DailyTrackEngine {
       _dayTrackPoints = _trackPointsOf(stored);
     }
 
-    // Doppler speed, with impossible spikes (a GPS glitch reports hundreds of
-    // km/h in a stationary car) ignored rather than trusted.
-    final double reportedKmh =
-        position.hasSpeed ? math.max(0, position.speed * 3.6) : 0;
-    final bool speedPlausible = reportedKmh <= maxPlausibleSpeedKmh;
-    if (speedPlausible) {
-      _currentKmh = reportedKmh;
-    }
-    // Every fix also fuses its speed as movement evidence for the bridge and
-    // as the signed-acceleration timeline of the driving-behavior analyzer —
-    // timestamped by the fix itself, not the wall clock, so replays and
-    // buffered streams stay consistent.
-    if (position.hasSpeed) {
-      _motion.observeSpeed(position.speed);
-      _behavior?.observeSpeed(position.speed, at: position.timestamp);
-      stationaryDetector?.observeSpeed(position.speed);
-    }
-
+    // Geometric jitter is the Doppler-independent half of the stationary
+    // deadband. A movement no larger than the receiver's own accuracy cannot be
+    // distinguished from parked-phone wander, even when it reports 2 km/h.
     final DateTime? lastAt = _lastAt;
     final double lastLat = _lastLat;
     final double lastLon = _lastLon;
+    final double stepKm = lastAt == null
+        ? 0
+        : MotionMath.distanceKm(
+            fromLat: lastLat,
+            fromLon: lastLon,
+            toLat: position.latitude,
+            toLon: position.longitude,
+          );
+    final double stepMeters = stepKm * 1000;
+    final bool geometryJitter =
+        lastAt != null &&
+        stepMeters < MotionTuning.stationaryJitterMeters &&
+        position.accuracy.isFinite &&
+        stepMeters <= position.accuracy * MotionTuning.gpsJitterAccuracyFactor;
+
+    // Doppler speed, with impossible spikes (a GPS glitch reports hundreds of
+    // km/h in a stationary car) ignored rather than trusted.
+    final double reportedKmh = position.hasSpeed
+        ? math.max(0, position.speed * 3.6)
+        : 0;
+    final bool speedPlausible = reportedKmh <= maxPlausibleSpeedKmh;
+    final bool speedBelowDeadband =
+        speedPlausible &&
+        reportedKmh < stationarySpeedDeadbandKmh &&
+        position.hasSpeed;
+    // A parked phone reports near-zero speed *and* moves only a few metres.
+    // Requiring both keeps a genuine long outage (whose first fix back is also
+    // at 0 km/h) from being mistaken for jitter.
+    final bool stationaryJitter =
+        stepMeters < MotionTuning.stationaryJitterMeters &&
+        (geometryJitter || speedBelowDeadband);
+    // The deadbanded value is the only speed the live readout, the analyzer and
+    // the persisted fix see. A spike rejected here must not reappear as a
+    // maneuver in history, and a parked phone reporting Doppler drift must not
+    // show a moving readout. Implausible speeds leave the last good reading
+    // untouched rather than inventing a value.
+    final double effectiveSpeedMps =
+        stationaryJitter || !speedPlausible || !position.hasSpeed
+        ? 0
+        : MotionMath.deadbandedSpeedMps(
+            position.speed,
+            hasSpeed: position.hasSpeed,
+          );
+    if (speedPlausible && position.hasSpeed) {
+      _currentKmh = effectiveSpeedMps * 3.6;
+    }
+    if (position.hasSpeed) {
+      _motion.observeSpeed(effectiveSpeedMps);
+      _behavior?.observeSpeed(effectiveSpeedMps, at: position.timestamp);
+      stationaryDetector?.observeSpeed(effectiveSpeedMps);
+    }
+
     _lastAt = position.timestamp;
     _lastLat = position.latitude;
     _lastLon = position.longitude;
@@ -509,6 +559,7 @@ class DailyTrackEngine {
         position,
         activityHint?.call() ?? '',
         steps: takeSteps?.call(),
+        speedMps: position.hasSpeed ? effectiveSpeedMps : null,
       ),
     );
 
@@ -519,38 +570,38 @@ class DailyTrackEngine {
     final bool afterOutage = _outage;
     _outage = false;
 
-    if (lastAt != null) {
-      final Duration gap = position.timestamp.difference(lastAt).abs();
-      final double stepKm = haversineKm(
-        lastLat,
-        lastLon,
-        position.latitude,
-        position.longitude,
-      );
+    if (lastAt != null && position.timestamp.isAfter(lastAt)) {
+      // A zero/negative duration cannot represent travel: two fixes stamped in
+      // the same instant are a corrupt feed (or a test clock), so they may draw
+      // a vertex but must never add distance or a max-speed reading.
+      final Duration gap = position.timestamp.difference(lastAt);
       // Across an outage the gap *is* the measurement: the Haversine span
       // between the last known position and the new one is recovered only
       // when it implies a plausible drive (see [GapRecoveryService]), and the
       // inertial estimate may vouch for the window when the crossing itself
       // is refused. Every other step follows the ordinary fix-to-fix rules.
       final double countedKm = afterOutage
-          ? _outageRecoveryKm(stepKm, gap, lastAt, position.timestamp)
-          : (stepKm * 1000 >= minStepMeters &&
-                  _countsAsTravel(stepKm, gap, lastAt))
-              ? stepKm
-              : 0.0;
+          ? (stationaryJitter
+                ? 0.0
+                : _outageRecoveryKm(stepKm, gap, lastAt, position.timestamp))
+          : (!stationaryJitter &&
+                stepKm * 1000 >= minStepMeters &&
+                _countsAsTravel(stepKm, gap, lastAt))
+          ? stepKm
+          : 0.0;
       if (countedKm > 0) {
         _dayKm += countedKm;
       }
     }
 
-    if (speedPlausible) {
+    if (speedPlausible && !speedBelowDeadband) {
       // Indoor GPS drift reports a high Doppler speed while the device is
       // stationary: the fix-to-fix step is (near) zero, so it never counts
       // as travel. Such a reading must not poison the day's max speed.
-      final double stepForMax = (lastAt != null)
-          ? haversineKm(lastLat, lastLon, position.latitude, position.longitude)
-          : 0.0;
-      final bool realMotion = stepForMax * 1000 >= minStepMeters;
+      final bool realMotion =
+          lastAt != null &&
+          position.timestamp.isAfter(lastAt) &&
+          stepMeters >= minStepMeters;
       if (realMotion) {
         // Only credit a max-speed reading backed by real movement, so indoor
         // GPS drift (high reported speed, no distance) cannot spike it.
@@ -606,7 +657,10 @@ class DailyTrackEngine {
     DateTime from,
     DateTime to,
   ) {
-    final GapVerdict crossing = _gapRecovery.judge(gap: gap, crossingKm: stepKm);
+    final GapVerdict crossing = _gapRecovery.judge(
+      gap: gap,
+      crossingKm: stepKm,
+    );
     if (crossing.recovered && stepKm * 1000 >= minStepMeters) {
       return crossing.recoveredKm;
     }
@@ -667,12 +721,9 @@ class DailyTrackEngine {
     _midnightTimer?.cancel();
     final DateTime now = DailyGpsSummary.dayOf(DateTime.now());
     final DateTime nextMidnight = DateTime(now.year, now.month, now.day + 1);
-    _midnightTimer = Timer(
-      nextMidnight.difference(DateTime.now()),
-      () {
-        unawaited(_midnightRollover());
-      },
-    );
+    _midnightTimer = Timer(nextMidnight.difference(DateTime.now()), () {
+      unawaited(_midnightRollover());
+    });
   }
 
   /// Flushes the day's metrics on a fixed cadence while tracking, so an app
@@ -828,9 +879,7 @@ class DailyTrackEngine {
           carried += steps;
         }
         if (i.isEven) {
-          halved.add(
-            carriedMeasured ? current.withSteps(carried) : current,
-          );
+          halved.add(carriedMeasured ? current.withSteps(carried) : current);
           carried = 0;
           carriedMeasured = false;
         }
@@ -853,8 +902,7 @@ class DailyTrackEngine {
     double lon1,
     double lat2,
     double lon2,
-  ) =>
-      haversineKm(lat1, lon1, lat2, lon2);
+  ) => haversineKm(lat1, lon1, lat2, lon2);
 }
 
 /// The day's three measured categories, ready for `DailyGpsSummary`.
@@ -873,13 +921,13 @@ class _Breakdown {
   });
 
   const _Breakdown.zero()
-      : walkKm = 0,
-        runKm = 0,
-        vehicleKm = 0,
-        walkSeconds = 0,
-        runSeconds = 0,
-        vehicleSeconds = 0,
-        steps = 0;
+    : walkKm = 0,
+      runKm = 0,
+      vehicleKm = 0,
+      walkSeconds = 0,
+      runSeconds = 0,
+      vehicleSeconds = 0,
+      steps = 0;
 
   final double walkKm;
   final double runKm;

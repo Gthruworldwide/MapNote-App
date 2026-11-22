@@ -195,9 +195,7 @@ class PlaceDetailScreen extends ConsumerWidget {
           onPressed: () => _shareViaWhatsApp(context, ref, l10n, place),
           icon: const Icon(Icons.chat_outlined),
           label: Text(l10n.stationShareWhatsappDriver),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.whatsapp,
-          ),
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.whatsapp),
         ),
         const SizedBox(height: 32),
         if (ref.watch(biometricVaultEnabledProvider)) ...<Widget>[
@@ -239,15 +237,23 @@ class PlaceDetailScreen extends ConsumerWidget {
 
   /// Displays the station's internal contacts (manager/supervisor/support).
   /// No device contacts permission required.
-  Widget _buildModernContactsSection(BuildContext context, WidgetRef ref, AppLocalizations l10n, Place place) {
+  Widget _buildModernContactsSection(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    Place place,
+  ) {
     final theme = Theme.of(context);
     final List<StationManager> managers = place.managers.isNotEmpty
         ? place.managers
         : (place.displayName != null && place.displayName!.isNotEmpty
-            ? <StationManager>[
-                StationManager(name: place.displayName!, phone: place.phoneNumber ?? ''),
-              ]
-            : <StationManager>[]);
+              ? <StationManager>[
+                  StationManager(
+                    name: place.displayName!,
+                    phone: place.phoneNumber ?? '',
+                  ),
+                ]
+              : <StationManager>[]);
 
     return Card(
       child: Padding(
@@ -258,15 +264,27 @@ class PlaceDetailScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.contacts_rounded, color: theme.colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      l10n.stationContactsSectionTitle,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.contacts_rounded,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.stationContactsSectionTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton.filledTonal(
                   icon: const Icon(Icons.add, size: 20),
@@ -281,13 +299,11 @@ class PlaceDetailScreen extends ConsumerWidget {
                 child: Center(
                   child: TextButton.icon(
                     onPressed: () {
-                      _showContactDialog(context, place).then(
-                        (bool? updated) {
-                          if (updated == true && context.mounted) {
-                            ref.invalidate(placesProvider);
-                          }
-                        },
-                      );
+                      _showContactDialog(context, place).then((bool? updated) {
+                        if (updated == true && context.mounted) {
+                          ref.invalidate(placesProvider);
+                        }
+                      });
                     },
                     icon: const Icon(Icons.add),
                     label: Text(l10n.stationContactAdd),
@@ -302,14 +318,24 @@ class PlaceDetailScreen extends ConsumerWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(Icons.person, color: theme.colorScheme.onPrimaryContainer),
+                    child: Icon(
+                      Icons.person,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
-                  title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(
+                    m.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: Text(
                     <String?>[
-                      m.role == null ? null : _contactRoleLabel(l10n, m.role!),
-                      m.phone,
-                    ].where((String? s) => s != null && s.isNotEmpty).join(' · '),
+                          m.role == null
+                              ? null
+                              : _contactRoleLabel(l10n, m.role!),
+                          m.phone,
+                        ]
+                        .where((String? s) => s != null && s.isNotEmpty)
+                        .join(' · '),
                     style: const TextStyle(fontSize: 13),
                   ),
                   trailing: Row(
@@ -341,7 +367,8 @@ class PlaceDetailScreen extends ConsumerWidget {
   Future<bool?> _showContactDialog(BuildContext context, Place place) {
     return showDialog<bool>(
       context: context,
-      builder: (BuildContext dialogContext) => ModernContactDialog(place: place),
+      builder: (BuildContext dialogContext) =>
+          ModernContactDialog(place: place),
     );
   }
 
@@ -357,16 +384,24 @@ class PlaceDetailScreen extends ConsumerWidget {
     }
   }
 
-  /// Removes a manager from the station contact list. Admins apply the
-  /// removal locally + to Firestore immediately; non-admins never touch local
-  /// data and surface the admin approval gate instead.
-  Future<void> _removeManager(BuildContext context, WidgetRef ref, Place place, int index) async {
+  /// Removes a manager from the station contact list.
+  /// - Admins remove locally + to Firestore immediately.
+  /// - Non-admins (including Work edition) remove locally first, then
+  ///   surface a pending proposal to Firestore for later sync.
+  Future<void> _removeManager(
+    BuildContext context,
+    WidgetRef ref,
+    Place place,
+    int index,
+  ) async {
     if (place.managers.length <= index) {
       return;
     }
     final AppLocalizations l10n = AppLocalizations.of(context);
     final StationManager removedManager = place.managers[index];
-    final List<StationManager> remaining = List<StationManager>.from(place.managers)..removeAt(index);
+    final List<StationManager> remaining = List<StationManager>.from(
+      place.managers,
+    )..removeAt(index);
 
     final Place updatedPlace = remaining.isNotEmpty
         ? place.copyWith(
@@ -379,27 +414,36 @@ class PlaceDetailScreen extends ConsumerWidget {
     final ProviderContainer container = ProviderScope.containerOf(context);
     final bool isAdmin = container.read(adminSession);
 
+    // Always save locally first (source of truth, survives restarts).
+    final placeRepository = ref.read(placeRepositoryProvider);
+    final hiveDb = ref.read(hiveDatabaseProvider);
+    await placeRepository.saveLocalEdit(updatedPlace);
+    final Place? saved = await placeRepository.getById(place.id);
+    final Map<String, dynamic> placeData = (saved ?? updatedPlace).toMap();
+    await hiveDb.stationBox.put(place.id, placeData);
+
     if (isAdmin) {
-      final hiveDb = ref.read(hiveDatabaseProvider);
-      final placeData = updatedPlace.toMap();
-      await hiveDb.placesBox.put(place.id, placeData);
-      await hiveDb.stationBox.put(place.id, placeData);
-      await FirebaseFirestore.instance.collection('master_stations').doc(place.id).set({
-        'stationId': place.id,
-        'managerName': updatedPlace.displayName,
-        'managerPhone': updatedPlace.phoneNumber,
-        'status': 'approved',
-        'timestamp': FieldValue.serverTimestamp(),
-      });
+      // Admin: also write to Firestore immediately and refresh.
+      await FirebaseFirestore.instance
+          .collection('master_stations')
+          .doc(place.id)
+          .set(<String, dynamic>{
+            'stationId': place.id,
+            'managerName': updatedPlace.displayName,
+            'managerPhone': updatedPlace.phoneNumber,
+            'status': 'approved',
+            'timestamp': FieldValue.serverTimestamp(),
+          });
       ref.invalidate(placesProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.stationContactDeleted)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.stationContactDeleted)));
       }
     } else {
-      // Non-admin: route the removal through the admin approval gate without
-      // touching local Hive.
+      // Non-admin (including Work edition): surface a pending proposal to
+      // Firestore so the change is eventually consistent when the device is
+      // back online. Local Hive copy is already authoritative.
       await FirebaseFirestore.instance.collection('pending_updates').add({
         'stationId': place.id,
         'stationName': place.name,
@@ -636,9 +680,9 @@ class PlaceDetailScreen extends ConsumerWidget {
     // Custom user places should never show this button (kept 100% private).
     if (place.isCustom == true) {
       // Should not reach here, but guard anyway.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.stationCustomPlacePrivate)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.stationCustomPlacePrivate)));
       return;
     }
 
@@ -655,9 +699,7 @@ class PlaceDetailScreen extends ConsumerWidget {
     //     call StationUpdateService.submitStationUpdate().
     //     For this demo, we navigate to the edit screen.
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AddPlaceScreen(place: place),
-      ),
+      MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(place: place)),
     );
   }
 }
@@ -673,11 +715,7 @@ class ContactModel {
   /// The contact's primary phone number.
   final String phone;
 
-  ContactModel({
-    required this.id,
-    required this.name,
-    required this.phone,
-  });
+  ContactModel({required this.id, required this.name, required this.phone});
 }
 
 /// A widget that displays when no place is found.

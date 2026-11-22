@@ -71,24 +71,26 @@ void main() {
   WidgetRef? harnessRef;
 
   Place place() => Place(
-        id: 'stn_1',
-        name: 'Cairo Station',
-        notes: '',
-        latitude: 30.0444,
-        longitude: 31.2357,
-        timestamp: DateTime.utc(2026, 11, 21),
-      );
+    id: 'stn_1',
+    name: 'Cairo Station',
+    notes: '',
+    latitude: 30.0444,
+    longitude: 31.2357,
+    timestamp: DateTime.utc(2026, 11, 21),
+  );
 
   setUp(() async {
-    tempDir =
-        await Directory.systemTemp.createTemp('routenote_contact_dialog_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'routenote_contact_dialog_',
+    );
     Hive.init(tempDir.path);
     placesBox = await Hive.openBox<dynamic>('test_places_contact');
     settingsBox = await Hive.openBox<dynamic>('test_settings_contact');
-    final HiveDatabase database =
-        HiveDatabase(placesBox: placesBox, settingsBox: settingsBox);
-    repository =
-        _RecordingPlaceRepository(PlaceLocalDataSource(database));
+    final HiveDatabase database = HiveDatabase(
+      placesBox: placesBox,
+      settingsBox: settingsBox,
+    );
+    repository = _RecordingPlaceRepository(PlaceLocalDataSource(database));
     harnessRef = null;
   });
 
@@ -99,9 +101,9 @@ void main() {
   });
 
   List<Override> overrides() => <Override>[
-        placeRepositoryProvider.overrideWithValue(repository),
-        adminSession.overrideWith(() => _FakeAdminSession()),
-      ];
+    placeRepositoryProvider.overrideWithValue(repository),
+    adminSession.overrideWith(() => _FakeAdminSession()),
+  ];
 
   Future<void> pumpDialog(WidgetTester tester, Place value) async {
     await tester.pumpWidget(
@@ -142,9 +144,10 @@ void main() {
     });
 
     test('legacy manager maps without a role degrade to null', () {
-      final StationManager back = StationManager.fromMap(
-        <String, dynamic>{'name': 'Manager', 'phone': '0100'},
-      );
+      final StationManager back = StationManager.fromMap(<String, dynamic>{
+        'name': 'Manager',
+        'phone': '0100',
+      });
 
       expect(back.role, isNull);
     });
@@ -174,15 +177,21 @@ void main() {
       await pumpDialog(tester, source);
 
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).at(0)).controller.text,
+        tester
+            .widget<EditableText>(find.byType(EditableText).at(0))
+            .controller
+            .text,
         'Pipe from picker',
       );
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).at(1)).controller.text,
+        tester
+            .widget<EditableText>(find.byType(EditableText).at(1))
+            .controller
+            .text,
         '+201234567890',
       );
-      // No "enter manually" hint when a valid name is already present.
-      expect(find.text('يرجى إدخال جهة الاتصال يدوياً'), findsNothing);
+      // No false validation message when a valid name is already present.
+      expect(find.text(l10n.stationContactNameAndPhoneRequired), findsNothing);
     });
 
     testWidgets('shows a validation error when the fields are empty', (
@@ -213,8 +222,9 @@ void main() {
       await tester.tap(find.text(l10n.stationContactRoleSupervisor).last);
       await tester.pumpAndSettle();
 
-      final List<EditableText> fields =
-          tester.widgetList<EditableText>(find.byType(EditableText)).toList();
+      final List<EditableText> fields = tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .toList();
       await tester.enterText(find.byWidget(fields[0]), '  Supervisor Name  ');
       await tester.enterText(find.byWidget(fields[1]), '  010099887766  ');
       await tester.pump();
@@ -239,6 +249,67 @@ void main() {
       final List<Place>? refreshed = harnessRef!.read(placesProvider).value;
       expect(refreshed, hasLength(1));
       expect(refreshed!.single.managers.single.role, 'supervisor');
+    });
+
+    testWidgets(
+      'the legacy contact survives adding the first managed contact',
+      (WidgetTester tester) async {
+        await pumpDialog(
+          tester,
+          place().copyWith(
+            displayName: 'Legacy Manager',
+            phoneNumber: '+201000000001',
+          ),
+        );
+
+        final List<EditableText> fields = tester
+            .widgetList<EditableText>(find.byType(EditableText))
+            .toList();
+        await tester.enterText(find.byWidget(fields[0]), 'New Supervisor');
+        await tester.enterText(find.byWidget(fields[1]), '+201000000002');
+        await tester.pump();
+
+        await tester.tap(find.widgetWithText(FilledButton, l10n.confirm));
+        await tester.pumpAndSettle();
+
+        expect(repository.saved, isNotNull);
+        expect(repository.saved!.managers, hasLength(2));
+        expect(repository.saved!.managers.first.name, 'Legacy Manager');
+        expect(repository.saved!.managers.first.phone, '+201000000001');
+        expect(repository.saved!.managers.last.name, 'New Supervisor');
+        expect(repository.saved!.managers.last.role, 'manager');
+      },
+    );
+
+    testWidgets('re-saving an existing contact keeps its role edit', (
+      WidgetTester tester,
+    ) async {
+      await pumpDialog(
+        tester,
+        place().copyWith(
+          managers: const <StationManager>[
+            StationManager(name: 'Existing', phone: '0100', role: 'manager'),
+          ],
+        ),
+      );
+
+      final List<EditableText> fields = tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .toList();
+      await tester.enterText(find.byWidget(fields[0]), 'Existing');
+      await tester.enterText(find.byWidget(fields[1]), '0100');
+      await tester.pump();
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.stationContactRoleStaff).last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, l10n.confirm));
+      await tester.pumpAndSettle();
+
+      expect(repository.saved!.managers, hasLength(1));
+      expect(repository.saved!.managers.single.role, 'staff');
     });
   });
 }

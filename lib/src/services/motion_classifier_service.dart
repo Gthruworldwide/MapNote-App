@@ -2,6 +2,7 @@ import '../core/utils/geo_distance.dart';
 import '../data/models/daily_motion_summary.dart';
 import '../data/models/track_point.dart';
 import '../data/models/trip_segment.dart';
+import 'motion_tuning.dart';
 
 /// Turns one day's raw [TrackPoint]s into the classified [TripSegment]s the
 /// Motion history screen renders.
@@ -58,8 +59,10 @@ import '../data/models/trip_segment.dart';
 ///   [minMovingSegment] is folded into a neighbour too: creeping forward at
 ///   10 km/h for 20 seconds must not split one drive into three cards.
 ///
-/// A hole longer than [maxGap] ends a segment instead of being averaged across:
-/// an app that was killed for an hour must not report an hour-long drive.
+/// A hole longer than [maxBridge] ends a segment instead of being averaged
+/// across: an app that was killed for an hour must not report an hour-long
+/// drive. [maxGap] remains the outer bound for an old record's silence, but any
+/// gap beyond [maxBridge] contributes neither distance nor active time.
 class MotionClassifierService {
   const MotionClassifierService({
     this.maxAccuracyMeters = 35,
@@ -68,7 +71,9 @@ class MotionClassifierService {
     this.minMovingSegment = const Duration(minutes: 1),
     this.stationaryRadiusMeters = 60,
     this.maxGap = const Duration(minutes: 10),
-    this.minStepMeters = 3,
+    this.maxBridge = const Duration(seconds: 90),
+    this.minStepMeters = MotionTuning.minTrackStepMeters,
+    this.minSpeedSampleWindow = MotionTuning.minSpeedSampleWindow,
   });
 
   /// Fixes whose reported horizontal accuracy is worse than this are ignored.
@@ -91,16 +96,31 @@ class MotionClassifierService {
   /// stationary *speed* reading while the position actually moved.
   final double stationaryRadiusMeters;
 
-  /// Longer silence than this breaks the day into separate segments: with no
-  /// fixes in between, the elapsed time is not evidence of travel.
+  /// Outer bound for a legacy record's silence, kept for compatibility.
   final Duration maxGap;
+
+  /// Longest gap that may be bridged by a straight line and counted as active
+  /// travel. Beyond this, the position jump is a teleport, not a road segment.
+  final Duration maxBridge;
+
+  /// Effective gap limit: the tighter of [maxGap] and [maxBridge].
+  Duration get bridgeLimit => maxGap < maxBridge ? maxGap : maxBridge;
 
   /// Fix-to-fix steps shorter than this are GPS jitter and add no distance
   /// (the same rule the trackers use to accumulate `total_km`).
   final int minStepMeters;
 
+  /// Intervals shorter than this cannot yield a believable average speed, so
+  /// they contribute distance but not the active-time denominator.
+  final Duration minSpeedSampleWindow;
+
   /// Speeds above this (km/h) are receiver glitches, never travel.
-  static const double maxPlausibleSpeedKmh = 180;
+  static const double maxPlausibleSpeedKmh = MotionTuning.maxPlausibleSpeedKmh;
+
+  /// A single segment cannot physically cover more than 500 km. A corrupt
+  /// step total or a teleporting fix is clamped here rather than rendering as
+  /// an impossible commute.
+  static const double maxSegmentDistanceMeters = 500000;
 
   /// Steps per minute at or above which a walk becomes a run.
   ///
@@ -138,7 +158,8 @@ class MotionClassifierService {
 
     final List<TripSegment> segments = <TripSegment>[
       for (final _Draft draft in merged)
-        if (draft.duration >= stopoverThreshold || draft.type != MotionType.stationary)
+        if (draft.duration >= stopoverThreshold ||
+            draft.type != MotionType.stationary)
           _segmentOf(draft),
     ];
     return DailyMotionSummary.classified(date: date, segments: segments);
@@ -162,8 +183,7 @@ class MotionClassifierService {
     // occupy zero time and corrupt the speed derivation.
     final List<TrackPoint> unique = <TrackPoint>[];
     for (final TrackPoint point in clean) {
-      if (unique.isNotEmpty &&
-          unique.last.timestamp == point.timestamp) {
+      if (unique.isNotEmpty && unique.last.timestamp == point.timestamp) {
         continue;
       }
       unique.add(point);
@@ -194,7 +214,7 @@ class MotionClassifierService {
       final Duration gap = points[i].timestamp.difference(
         points[i - 1].timestamp,
       );
-      if (gap > maxGap || gap.isNegative) {
+      if (gap > bridgeLimit || gap.isNegative) {
         runs.add(current);
         current = <TrackPoint>[points[i]];
       } else {
@@ -224,7 +244,8 @@ class MotionClassifierService {
       );
       // A stopover is one *place*: a stationary reading that has drifted away
       // from where the group started ends the stop rather than extending it.
-      final bool drifted = label == MotionType.stationary &&
+      final bool drifted =
+          label == MotionType.stationary &&
           current != null &&
           current.type == MotionType.stationary &&
           _metres(current.first, run[i]) > stationaryRadiusMeters;
@@ -249,17 +270,24 @@ class MotionClassifierService {
     for (int i = 0; i < run.length; i++) {
       final TrackPoint point = run[i];
       if (point.hasSpeed) {
-        final double kmh = point.speed * 3.6;
-        speeds[i] = kmh <= maxPlausibleSpeedKmh ? kmh : 0;
+        // The tracker stores the deadbanded value; applying the same helper
+        // here keeps an old/raw record from reintroducing a parked-phone spike.
+        speeds[i] =
+            MotionMath.deadbandedSpeedMps(
+              point.speed,
+              hasSpeed: point.hasSpeed,
+            ) *
+            3.6;
         continue;
       }
       if (i == 0) continue;
-      final int milliseconds =
-          point.timestamp.difference(run[i - 1].timestamp).inMilliseconds;
-      if (milliseconds <= 0) continue;
-      final double metres = _metres(run[i - 1], point);
-      final double kmh = (metres / milliseconds) * 3600;
-      speeds[i] = kmh <= maxPlausibleSpeedKmh ? kmh : maxPlausibleSpeedKmh;
+      final Duration elapsed = point.timestamp.difference(run[i - 1].timestamp);
+      if (elapsed <= Duration.zero) continue;
+      final double kmh = MotionMath.speedKmh(
+        distanceKm: _metres(run[i - 1], point) / 1000,
+        elapsed: elapsed,
+      );
+      speeds[i] = kmh > maxPlausibleSpeedKmh ? maxPlausibleSpeedKmh : kmh;
     }
     return speeds;
   }
@@ -333,7 +361,6 @@ class MotionClassifierService {
         : MotionType.stationary;
   }
 
-
   // -------------------------------------------------------------------------
   // Stage 3 — merge
   // -------------------------------------------------------------------------
@@ -358,8 +385,7 @@ class MotionClassifierService {
         int target = i - 1;
         if (i > 0 && drafts[i - 1].type == draft.type) {
           target = i - 1;
-        } else if (i + 1 < drafts.length &&
-            drafts[i + 1].type == draft.type) {
+        } else if (i + 1 < drafts.length && drafts[i + 1].type == draft.type) {
           target = i + 1;
         } else if (i == 0) {
           target = 1;
@@ -384,7 +410,7 @@ class MotionClassifierService {
     for (final _Draft draft in drafts) {
       if (merged.isNotEmpty &&
           merged.last.type == draft.type &&
-          _joinedGap(merged.last, draft) <= maxGap) {
+          _joinedGap(merged.last, draft) <= bridgeLimit) {
         merged.last.absorb(draft);
       } else {
         merged.add(draft);
@@ -424,38 +450,52 @@ class MotionClassifierService {
     }
 
     double metres = 0;
+    Duration active = Duration.zero;
     for (int i = 1; i < points.length; i++) {
       final Duration gap = points[i].timestamp.difference(
         points[i - 1].timestamp,
       );
-      if (gap > maxGap) continue;
+      // Only intervals with a real position change count as travel time. A
+      // bridged silence or a jitter-only pair must not dilute the average.
+      if (gap < minSpeedSampleWindow || gap > bridgeLimit) continue;
       final double step = _metres(points[i - 1], points[i]);
-      if (step >= minStepMeters) metres += step;
+      if (step < minStepMeters) continue;
+      metres += step;
+      active += gap;
     }
+    metres = metres.clamp(0, maxSegmentDistanceMeters).toDouble();
 
     final int? steps = _stepTotalOf(points);
+    final bool measuredSteps =
+        (draft.type == MotionType.walking ||
+            draft.type == MotionType.running) &&
+        steps != null &&
+        steps > 0;
     // A walk or run *is* its step count: `steps × stride` is a physical
     // measurement, whereas a GPS polyline on foot is mostly noise. The label
     // only reaches here with measured steps, so the polyline above is a
     // defensive fallback for a draft that absorbed a step-less neighbour.
-    if ((draft.type == MotionType.walking || draft.type == MotionType.running) &&
-        steps != null &&
-        steps > 0) {
-      metres = steps *
-          (draft.type == MotionType.running
-              ? TripSegment.runningStrideMeters
-              : TripSegment.walkingStrideMeters);
+    if (measuredSteps) {
+      final double stride = draft.type == MotionType.running
+          ? TripSegment.runningStrideMeters
+          : TripSegment.walkingStrideMeters;
+      metres = (steps * stride).clamp(0, maxSegmentDistanceMeters).toDouble();
     }
 
-    final double hours =
-        duration.inMilliseconds / Duration.millisecondsPerHour;
+    // A step-only fix stream (or a single sampled pair) can leave the geometry
+    // below the jitter floor. Fall back to the wall clock rather than report a
+    // zero speed for a measured walk.
+    if (active <= Duration.zero && measuredSteps) active = duration;
+    final double hours = active.inMilliseconds / Duration.millisecondsPerHour;
+    final double average = hours > 0 ? (metres / 1000) / hours : 0;
     return TripSegment(
       type: draft.type,
       startTime: start,
       endTime: end,
       distanceInMeters: metres,
-      averageSpeedKmH: hours > 0 ? (metres / 1000) / hours : 0,
+      averageSpeedKmH: average.clamp(0, maxPlausibleSpeedKmh).toDouble(),
       points: points,
+      activeDuration: active,
       steps: steps,
     );
   }

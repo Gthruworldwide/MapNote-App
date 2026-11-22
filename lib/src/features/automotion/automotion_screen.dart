@@ -6,6 +6,7 @@ import '../../core/utils/date_formats.dart';
 import '../../data/local/auto_motion_data_source.dart';
 import '../../data/models/daily_gps_summary.dart';
 import '../../providers/app_providers.dart';
+import '../../services/motion_tuning.dart';
 import '../../widgets/motion_metric.dart';
 import '../../widgets/track_failure_text.dart';
 import '../home/widgets/auto_motion_badge.dart';
@@ -40,7 +41,9 @@ class AutoMotionScreen extends ConsumerWidget {
     final AutoMotionState state = ref.watch(autoMotionControllerProvider);
     final List<DailyGpsSummary> history = ref.watch(autoMotionHistoryProvider);
     final AutoMotionAggregates agg7 = ref.watch(autoMotionAggregates7dProvider);
-    final AutoMotionAggregates agg30 = ref.watch(autoMotionAggregates30dProvider);
+    final AutoMotionAggregates agg30 = ref.watch(
+      autoMotionAggregates30dProvider,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -143,7 +146,9 @@ class _DriverModeCard extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             // Route Quality Score: GPS accuracy and trip consistency summary.
-            _RouteQualityScore(accuracyMeters: state.currentSpeedKmh > 0 ? null : 25),
+            _RouteQualityScore(
+              accuracyMeters: state.currentSpeedKmh > 0 ? null : 25,
+            ),
             const SizedBox(height: 16),
             // The headline of driver mode: the speed of the latest fix.
             Row(
@@ -153,6 +158,9 @@ class _DriverModeCard extends ConsumerWidget {
                   state.currentSpeedKmh.toStringAsFixed(1),
                   style: theme.textTheme.displaySmall?.copyWith(
                     fontWeight: FontWeight.w800,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -184,8 +192,7 @@ class _DriverModeCard extends ConsumerWidget {
                   child: MotionMetric(
                     icon: Icons.straighten,
                     label: l10n.autoMotionDistance,
-                    value:
-                        '${state.totalKm.toStringAsFixed(2)} ${l10n.kmUnit}',
+                    value: '${state.totalKm.toStringAsFixed(2)} ${l10n.kmUnit}',
                   ),
                 ),
                 Expanded(
@@ -197,6 +204,12 @@ class _DriverModeCard extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            MotionMetric(
+              icon: Icons.directions_walk_outlined,
+              label: l10n.motionHistorySteps,
+              value: '${state.stepCount}',
             ),
             if (state.unavailable)
               Align(
@@ -336,38 +349,40 @@ class _ModeRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-              Text(
-                '${km.toStringAsFixed(2)} ${l10n.kmUnit}',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$minutes min',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${pct.toStringAsFixed(0)}%',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(label, style: theme.textTheme.bodyMedium),
+          ),
+          Text(
+            '${km.toStringAsFixed(2)} ${l10n.kmUnit}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            l10n.durationMinutes(minutes),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            '${pct.toStringAsFixed(0)}%',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),
@@ -404,7 +419,7 @@ class _AggregatesCardState extends ConsumerState<_AggregatesCard> {
     setState(() {
       _customRange = picked;
       _customAgg = store.aggregates(
-        days: picked.end.difference(picked.start).inDays + 1,
+        days: MotionHistoryWindow.inclusiveDays(picked.start, picked.end),
         endDate: picked.end,
       );
     });
@@ -481,6 +496,9 @@ class _AggregateRow extends StatelessWidget {
   final String title;
   final AutoMotionAggregates aggregates;
 
+  String _km(AppLocalizations l10n, double km) =>
+      '${km.toStringAsFixed(2)} ${l10n.kmUnit}';
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -491,9 +509,7 @@ class _AggregateRow extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Expanded(
-              child: Text(title, style: theme.textTheme.bodyLarge),
-            ),
+            Expanded(child: Text(title, style: theme.textTheme.bodyLarge)),
             Text(
               l10n.autoMotionDaysRecorded(aggregates.days),
               style: theme.textTheme.bodySmall?.copyWith(
@@ -503,33 +519,53 @@ class _AggregateRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        Row(
+        Text(
+          l10n.autoMotionTotalGpsDistance(
+            _km(l10n, aggregates.totalKm + aggregates.gpsOnlyKm),
+          ),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
           children: <Widget>[
-            Expanded(
-              child: Text(
-                '${aggregates.totalKm.toStringAsFixed(2)} ${l10n.kmUnit}',
-                style: theme.textTheme.bodyLarge
-                    ?.copyWith(fontWeight: FontWeight.w600),
+            Text(
+              l10n.autoMotionAttributedDistance(_km(l10n, aggregates.totalKm)),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
             Text(
-              '${aggregates.walkKm.toStringAsFixed(2)} ${l10n.kmUnit} ${l10n.autoMotionModeWalk.toLowerCase()}',
+              '${_km(l10n, aggregates.walkKm)} ${l10n.autoMotionModeWalk.toLowerCase()}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(width: 8),
             Text(
-              '${aggregates.runKm.toStringAsFixed(2)} ${l10n.kmUnit} ${l10n.autoMotionModeRun.toLowerCase()}',
+              '${_km(l10n, aggregates.runKm)} ${l10n.autoMotionModeRun.toLowerCase()}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(width: 8),
             Text(
-              '${aggregates.vehicleKm.toStringAsFixed(2)} ${l10n.kmUnit} ${l10n.autoMotionModeVehicle.toLowerCase()}',
+              '${_km(l10n, aggregates.vehicleKm)} ${l10n.autoMotionModeVehicle.toLowerCase()}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+            Text(
+              l10n.autoMotionUnattributedGps(_km(l10n, aggregates.gpsOnlyKm)),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -558,11 +594,7 @@ class _HistoryCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(
-                  Icons.history,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
+                Icon(Icons.history, size: 20, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(l10n.autoMotionHistory, style: theme.textTheme.titleSmall),
               ],
@@ -571,9 +603,7 @@ class _HistoryCard extends StatelessWidget {
             if (history.isEmpty)
               const _EmptyHistory()
             else
-              ...history.map(
-                (DailyGpsSummary day) => _HistoryTile(day: day),
-              ),
+              ...history.map((DailyGpsSummary day) => _HistoryTile(day: day)),
           ],
         ),
       ),
@@ -595,9 +625,13 @@ class _HistoryTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          Expanded(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
             child: Text(
               formatDate(day.date, locale),
               style: theme.textTheme.bodyLarge,
@@ -607,13 +641,14 @@ class _HistoryTile extends StatelessWidget {
             '${day.totalKm.toStringAsFixed(2)} ${l10n.kmUnit}',
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w600,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(width: 12),
           Text(
             '${day.maxSpeedKmh.toStringAsFixed(1)} ${l10n.kmhUnit}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -670,14 +705,22 @@ class _RouteQualityScore extends StatelessWidget {
     // When unknown we fall back to a generic "good" assessment.
     final double effectiveAccuracy = accuracyMeters ?? 30;
 
-    // Colours keyed to accuracy bands.
-    const Color good = Color(0xFF38FFB0);   // ≤ 20 m
-    const Color fair = Color(0xFFFFF176);   // 20–50 m
-    const Color poor = Color(0xFFFF6B6B);   // > 50 m
+    // Colours keyed to accuracy bands. Everything comes from the active
+    // ColorScheme so the same band stays legible in light and dark themes.
+    final Color good = theme.colorScheme.primary;
+    final Color fair = theme.colorScheme.tertiary;
+    final Color poor = theme.colorScheme.error;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
 
-    Color bandColor(double m) => m <= 20 ? good : m <= 50 ? fair : poor;
-    String bandLabel(double m) => m <= 20 ? l10n.autoMotionQualityGood
-        : m <= 50 ? l10n.autoMotionQualityFair
+    Color bandColor(double m) => m <= 20
+        ? good
+        : m <= 50
+        ? fair
+        : poor;
+    String bandLabel(double m) => m <= 20
+        ? l10n.autoMotionQualityGood
+        : m <= 50
+        ? l10n.autoMotionQualityFair
         : l10n.autoMotionQualityPoor;
 
     return Card(
@@ -705,12 +748,20 @@ class _RouteQualityScore extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${effectiveAccuracy.toInt()} m',
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
+            Icon(
+              rtl ? Icons.arrow_back_ios : Icons.arrow_forward_ios,
+              size: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),

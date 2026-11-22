@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../services/motion_score.dart';
 
 /// A circular gauge rendering the Eco-Driving score (0-100) with color bands.
@@ -18,15 +19,17 @@ class ScoreGaugeWidget extends StatelessWidget {
   final double strokeWidth;
 
   Color _bandColor(ThemeData theme) {
+    // Derive every band from the active ColorScheme: a fixed green/amber/red
+    // that works on a light surface fails the dark-mode contrast check.
     switch (band) {
       case MotionScoreBand.excellent:
-        return const Color(0xFF2E7D32); // Green
+        return theme.colorScheme.primary;
       case MotionScoreBand.good:
-        return const Color(0xFF66BB6A); // Light Green
+        return theme.colorScheme.tertiary;
       case MotionScoreBand.fair:
-        return const Color(0xFFFBC02D); // Amber
+        return theme.colorScheme.secondary;
       case MotionScoreBand.poor:
-        return const Color(0xFFC62828); // Red
+        return theme.colorScheme.error;
     }
   }
 
@@ -36,8 +39,10 @@ class ScoreGaugeWidget extends StatelessWidget {
     final activeColor = _bandColor(theme);
     final trackColor = theme.colorScheme.surfaceContainerHighest;
 
+    final l10n = AppLocalizations.of(context);
+
     return Semantics(
-      label: 'Eco-driving score: $score out of 100',
+      label: l10n.ecoScoreOutOf100(score),
       child: SizedBox(
         width: size,
         height: size,
@@ -53,23 +58,32 @@ class ScoreGaugeWidget extends StatelessWidget {
                 strokeWidth: strokeWidth,
               ),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$score',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: activeColor,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$score',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: activeColor,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '/ 100',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  Text(
+                    '/ 100',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

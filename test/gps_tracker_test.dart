@@ -13,6 +13,20 @@ import 'package:routenote/src/services/gps_tracker_service.dart';
 import 'package:routenote/src/services/location_service.dart';
 import 'package:routenote/src/services/motion_signal.dart';
 
+/// Monotonic clock for fixes that do not specify their own timestamp.
+///
+/// A real receiver never emits two different positions at the same instant.
+/// `DateTime.now()` in a tight test loop often does, and the engine correctly
+/// refuses to turn a zero-duration jump into distance. Advancing the fixture
+/// clock keeps the tests physical without weakening that guard.
+DateTime _fixClock = DateTime.now();
+
+DateTime _nextFixTimestamp() {
+  final DateTime at = _fixClock;
+  _fixClock = at.add(const Duration(minutes: 2));
+  return at;
+}
+
 /// A [MotionSignal] whose whole state is the timestamp the test hands it: the
 /// trackers only ask whether motion evidence is newer than the last fix.
 class _FakeMotion implements MotionSignal {
@@ -47,7 +61,7 @@ Position _fix(
   return Position(
     latitude: lat,
     longitude: lon,
-    timestamp: at ?? DateTime.now(),
+    timestamp: at ?? _nextFixTimestamp(),
     accuracy: accuracy,
     altitude: 0,
     altitudeAccuracy: 0,
@@ -92,8 +106,7 @@ class _ScriptedLocationService extends LocationService {
   Stream<Position> trackingPositionStream({
     LocationSettings? settings,
     void Function(Object error, StackTrace stackTrace)? onError,
-  }) =>
-      const Stream<Position>.empty();
+  }) => const Stream<Position>.empty();
 }
 
 /// A [LocationService] that answers every check without touching the
@@ -129,6 +142,7 @@ void main() {
   final List<Box<dynamic>> openBoxes = <Box<dynamic>>[];
 
   setUp(() async {
+    _fixClock = DateTime.now();
     tempDir = await Directory.systemTemp.createTemp('routenote_gps_');
     Hive.init(tempDir.path);
   });
@@ -154,15 +168,15 @@ void main() {
         totalKm: 12.34,
         maxSpeedKmh: 88.8,
       );
-      final DailyGpsSummary restored =
-          DailyGpsSummary.fromMap(summary.toMap());
+      final DailyGpsSummary restored = DailyGpsSummary.fromMap(summary.toMap());
       expect(restored, summary);
       expect(DailyGpsSummary.dayKey(restored.date), '2026-10-11');
     });
 
     test('fromMap tolerates missing fields', () {
-      final DailyGpsSummary summary =
-          DailyGpsSummary.fromMap(<String, dynamic>{'date': '2026-10-11'});
+      final DailyGpsSummary summary = DailyGpsSummary.fromMap(<String, dynamic>{
+        'date': '2026-10-11',
+      });
       expect(summary.totalKm, 0);
       expect(summary.maxSpeedKmh, 0);
       expect(DailyGpsSummary.dayKey(summary.date), '2026-10-11');
@@ -188,8 +202,9 @@ void main() {
 
   group('GpsTrackerService accumulation', () {
     test('accumulates distance and tracks current/max speed in km/h', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('accumulate'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('accumulate'),
+      );
 
       service.recordPosition(_fix(0, 0)); // first fix: seed only
       expect(service.totalDistanceKm, 0);
@@ -208,14 +223,13 @@ void main() {
     });
 
     test('drops fixes that are too noisy or lack a real accuracy', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('noise'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('noise'),
+      );
 
       service.recordPosition(_fix(0, 0)); // valid seed
       service.recordPosition(_fix(0, 0, accuracy: 80)); // > 35 m
-      service.recordPosition(
-        _fix(0.01, 0, hasAccuracy: false, speed: 40),
-      );
+      service.recordPosition(_fix(0.01, 0, hasAccuracy: false, speed: 40));
       // Both noisy fixes are dropped: only the seed's speed counted.
       expect(service.totalDistanceKm, 0);
       expect(service.maxSpeedKmh, 0);
@@ -227,48 +241,95 @@ void main() {
       expect(service.maxSpeedKmh, closeTo(25.2, 0.001));
     });
 
-    test('ignores sub-min-step jitter for distance but keeps the speed',
-        () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('jitter'));
+    test(
+      'two fixes at the same instant cannot create distance or speed',
+      () async {
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('same-time'),
+        );
+        final DateTime at = DateTime(2026, 1, 2, 8);
 
-      service.recordPosition(_fix(0, 0)); // ~0.55 km north
-      service.recordPosition(_fix(0.005, 0, speed: 5));
-      final double before = service.totalDistanceKm;
-      expect(before, greaterThan(0));
+        service.recordPosition(_fix(0, 0, at: at));
+        // A 1 km teleport stamped in the same instant is a corrupt feed, not a
+        // 1 km drive: the clock has no elapsed time to carry the movement.
+        service.recordPosition(_fix(0.009, 0, at: at, speed: 30));
 
-      // ~0.1 m move right after: jitter, no distance and no real motion, so
-      // the reported 50 m/s is treated as indoor GPS drift and does NOT
-      // become the day's max speed.
-      service.recordPosition(_fix(0.005001, 0, speed: 50));
-      expect(service.totalDistanceKm, before);
-      expect(service.maxSpeedKmh, closeTo(18.0, 0.001));
+        expect(service.totalDistanceKm, 0);
+        expect(service.maxSpeedKmh, 0);
+        expect(service.currentSpeedKmh, greaterThan(0));
+      },
+    );
+
+    test(
+      'Doppler drift without geometry cannot spoof speed or distance',
+      () async {
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('jitter'),
+        );
+
+        service.recordPosition(_fix(0, 0)); // ~0.55 km north
+        service.recordPosition(_fix(0.005, 0, speed: 5));
+        final double before = service.totalDistanceKm;
+        expect(before, greaterThan(0));
+
+        // ~0.1 m move right after: jitter, no distance and no real motion, so
+        // the reported 50 m/s is treated as indoor GPS drift and neither becomes
+        // the day's max speed nor stays on the live readout.
+        service.recordPosition(_fix(0.005001, 0, speed: 50));
+        expect(service.totalDistanceKm, before);
+        expect(service.currentSpeedKmh, 0);
+        expect(service.maxSpeedKmh, closeTo(18.0, 0.001));
+      },
+    );
+
+    test('deadbanded Doppler still credits honest slow movement', () async {
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('slow'),
+      );
+      final DateTime at = DateTime(2026, 1, 2, 8);
+
+      service.recordPosition(_fix(0, 0, at: at));
+      // ~22 m over 2 min at 0.2 m/s (0.72 km/h). The movement is real, so the
+      // distance counts, but the Doppler reading is below sensor noise and is
+      // reported as a stop rather than a 0.72 km/h speed record.
+      service.recordPosition(
+        _fix(0.0002, 0, at: at.add(const Duration(minutes: 2)), speed: 0.2),
+      );
+
+      expect(service.totalDistanceKm, greaterThan(0.02));
+      expect(service.currentSpeedKmh, 0);
+      expect(service.maxSpeedKmh, 0);
     });
   });
 
   group('GpsTrackerService persistence', () {
-    test('stop() persists today and a fresh instance re-seeds its totals',
-        () async {
-      final GpsDailyDataSource store = await openStore('persist');
-      final GpsTrackerService service = GpsTrackerService(dailyStore: store);
+    test(
+      'stop() persists today and a fresh instance re-seeds its totals',
+      () async {
+        final GpsDailyDataSource store = await openStore('persist');
+        final GpsTrackerService service = GpsTrackerService(dailyStore: store);
 
-      service.recordPosition(_fix(0, 0));
-      service.recordPosition(_fix(0.009, 0, speed: 12));
-      service.recordPosition(_fix(0.018, 0, speed: 33));
-      await service.stop();
+        service.recordPosition(_fix(0, 0));
+        service.recordPosition(_fix(0.009, 0, speed: 12));
+        service.recordPosition(_fix(0.018, 0, speed: 33));
+        await service.stop();
 
-      final DailyGpsSummary? saved =
-          store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()));
-      expect(saved, isNotNull);
-      expect(saved!.totalKm, closeTo(2.0, 0.05));
-      expect(saved.maxSpeedKmh, closeTo(118.8, 0.001));
+        final DailyGpsSummary? saved = store.summaryFor(
+          DailyGpsSummary.dayOf(DateTime.now()),
+        );
+        expect(saved, isNotNull);
+        expect(saved!.totalKm, closeTo(2.0, 0.05));
+        expect(saved.maxSpeedKmh, closeTo(118.8, 0.001));
 
-      // A brand new instance (as after an app restart) picks up the day again.
-      final GpsTrackerService restarted = GpsTrackerService(dailyStore: store);
-      await restarted.resyncFromStore();
-      expect(restarted.totalDistanceKm, closeTo(2.0, 0.05));
-      expect(restarted.maxSpeedKmh, closeTo(118.8, 0.001));
-    });
+        // A brand new instance (as after an app restart) picks up the day again.
+        final GpsTrackerService restarted = GpsTrackerService(
+          dailyStore: store,
+        );
+        await restarted.resyncFromStore();
+        expect(restarted.totalDistanceKm, closeTo(2.0, 0.05));
+        expect(restarted.maxSpeedKmh, closeTo(118.8, 0.001));
+      },
+    );
 
     test('stop() without any tracking never touches the store', () async {
       final GpsDailyDataSource store = await openStore('novalue');
@@ -280,36 +341,41 @@ void main() {
   });
 
   group('GpsTrackerService streaming', () {
-    test('start() with an injected stream bypasses the platform channels',
-        () async {
-      final GpsDailyDataSource store = await openStore('stream');
-      final GpsTrackerService service = GpsTrackerService(dailyStore: store);
-      final StreamController<Position> controller = StreamController<Position>();
+    test(
+      'start() with an injected stream bypasses the platform channels',
+      () async {
+        final GpsDailyDataSource store = await openStore('stream');
+        final GpsTrackerService service = GpsTrackerService(dailyStore: store);
+        final StreamController<Position> controller =
+            StreamController<Position>();
 
-      final bool started = await service.start(positions: controller.stream);
-      expect(started, isTrue);
-      expect(service.isTracking, isTrue);
+        final bool started = await service.start(positions: controller.stream);
+        expect(started, isTrue);
+        expect(service.isTracking, isTrue);
 
-      controller.add(_fix(0, 0));
-      controller.add(_fix(0.009, 0, speed: 10));
-      await Future<void>.delayed(Duration.zero); // let the stream events land
+        controller.add(_fix(0, 0));
+        controller.add(_fix(0.009, 0, speed: 10));
+        await Future<void>.delayed(Duration.zero); // let the stream events land
 
-      expect(service.totalDistanceKm, closeTo(1.0, 0.05));
-      expect(service.isTracking, isTrue);
+        expect(service.totalDistanceKm, closeTo(1.0, 0.05));
+        expect(service.isTracking, isTrue);
 
-      await service.stop();
-      expect(service.isTracking, isFalse);
-      expect(
-        store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()))!.totalKm,
-        closeTo(1.0, 0.05),
-      );
-      await controller.close();
-    });
+        await service.stop();
+        expect(service.isTracking, isFalse);
+        expect(
+          store.summaryFor(DailyGpsSummary.dayOf(DateTime.now()))!.totalKm,
+          closeTo(1.0, 0.05),
+        );
+        await controller.close();
+      },
+    );
 
     test('a second start() while tracking is a no-op', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('noop'));
-      final StreamController<Position> controller = StreamController<Position>();
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('noop'),
+      );
+      final StreamController<Position> controller =
+          StreamController<Position>();
 
       expect(await service.start(positions: controller.stream), isTrue);
       expect(
@@ -323,26 +389,31 @@ void main() {
   });
 
   group('GpsTrackerService dead reckoning', () {
-    test('bridges a long outage when the motion signal saw the car moving',
-        () async {
-      final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
-      final GpsTrackerService service = GpsTrackerService(
-        dailyStore: await openStore('bridge'),
-        motion: _FakeMotion(start.add(const Duration(minutes: 40))),
-      );
+    test(
+      'bridges a long outage when the motion signal saw the car moving',
+      () async {
+        final DateTime start = DateTime.now().subtract(
+          const Duration(hours: 1),
+        );
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('bridge'),
+          motion: _FakeMotion(start.add(const Duration(minutes: 40))),
+        );
 
-      service.recordPosition(_fix(0, 0, at: start));
-      service.recordPosition(
-        _fix(0.27, 0, at: start.add(const Duration(minutes: 45))),
-      );
+        service.recordPosition(_fix(0, 0, at: start));
+        service.recordPosition(
+          _fix(0.27, 0, at: start.add(const Duration(minutes: 45))),
+        );
 
-      expect(service.totalDistanceKm, closeTo(30.0, 0.2));
-    });
+        expect(service.totalDistanceKm, closeTo(30.0, 0.2));
+      },
+    );
 
     test('refuses to bridge the same outage without motion evidence', () async {
       final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('parked'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('parked'),
+      );
 
       service.recordPosition(_fix(0, 0, at: start));
       service.recordPosition(
@@ -352,19 +423,22 @@ void main() {
       expect(service.totalDistanceKm, 0);
     });
 
-    test('a step implying an impossible speed is a GPS jump, not travel',
-        () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('jump'));
-      final DateTime start = DateTime.now();
+    test(
+      'a step implying an impossible speed is a GPS jump, not travel',
+      () async {
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('jump'),
+        );
+        final DateTime start = DateTime.now();
 
-      service.recordPosition(_fix(0, 0, at: start));
-      service.recordPosition(
-        _fix(1.0, 0, at: start.add(const Duration(seconds: 5))),
-      );
+        service.recordPosition(_fix(0, 0, at: start));
+        service.recordPosition(
+          _fix(1.0, 0, at: start.add(const Duration(seconds: 5))),
+        );
 
-      expect(service.totalDistanceKm, 0);
-    });
+        expect(service.totalDistanceKm, 0);
+      },
+    );
 
     test('resumes an in-progress trip after an app restart', () async {
       final GpsDailyDataSource store = await openStore('resume');
@@ -399,8 +473,9 @@ void main() {
 
   group('GpsTrackerService outage recovery', () {
     test('noteOutage() recovers a plausible A→B crossing', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('outage'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('outage'),
+      );
       final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
 
       service.recordPosition(_fix(0, 0, at: start));
@@ -414,21 +489,26 @@ void main() {
       expect(service.totalDistanceKm, closeTo(20.0, 0.05));
     });
 
-    test('noteOutage() refuses a crossing implying an implausible speed',
-        () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('outage_refused'));
-      final DateTime start = DateTime.now().subtract(const Duration(hours: 1));
+    test(
+      'noteOutage() refuses a crossing implying an implausible speed',
+      () async {
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('outage_refused'),
+        );
+        final DateTime start = DateTime.now().subtract(
+          const Duration(hours: 1),
+        );
 
-      service.recordPosition(_fix(0, 0, at: start));
-      service.noteOutage();
-      // 10 km in one minute implies 600 km/h: a teleport, never travel.
-      service.recordPosition(
-        _fix(0.09, 0, at: start.add(const Duration(minutes: 1))),
-      );
+        service.recordPosition(_fix(0, 0, at: start));
+        service.noteOutage();
+        // 10 km in one minute implies 600 km/h: a teleport, never travel.
+        service.recordPosition(
+          _fix(0.09, 0, at: start.add(const Duration(minutes: 1))),
+        );
 
-      expect(service.totalDistanceKm, 0);
-    });
+        expect(service.totalDistanceKm, 0);
+      },
+    );
   });
 
   group('GpsTrackerService midnight roll-over', () {
@@ -485,23 +565,18 @@ void main() {
       expect(DailyGpsSummary.dayOf(evening), DateTime(2026, 10, 25));
     });
 
-    test('a UTC-stamped evening fix files under today, not yesterday',
-        () async {
+    test('a UTC-stamped evening fix files under today, not yesterday', () async {
       final GpsDailyDataSource store = await openStore('utc_day_key');
       final GpsTrackerService service = GpsTrackerService(dailyStore: store);
       final DateTime today = DailyGpsSummary.dayOf(DateTime.now());
       // 23:30 local, rebuilt as the UTC instant a platform fix actually carries.
-      final DateTime first =
-          today.add(const Duration(hours: 23, minutes: 30)).toUtc();
+      final DateTime first = today
+          .add(const Duration(hours: 23, minutes: 30))
+          .toUtc();
 
       service.recordPosition(_fix(0, 0, at: first));
       service.recordPosition(
-        _fix(
-          0.009,
-          0,
-          at: first.add(const Duration(minutes: 5)),
-          speed: 7,
-        ),
+        _fix(0.009, 0, at: first.add(const Duration(minutes: 5)), speed: 7),
       );
       await service.stop();
       // The fired-and-forgotten save completes on the event loop.
@@ -519,8 +594,9 @@ void main() {
 
   group('GpsTrackerService typed start failures', () {
     test('reports GPS disabled', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('fail_off'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('fail_off'),
+      );
 
       final bool started = await service.start(
         locations: _ScriptedLocationService(serviceEnabled: false),
@@ -532,12 +608,14 @@ void main() {
     });
 
     test('reports permission denied', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('fail_denied'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('fail_denied'),
+      );
 
       final bool started = await service.start(
-        locations:
-            _ScriptedLocationService(permission: LocationPermission.denied),
+        locations: _ScriptedLocationService(
+          permission: LocationPermission.denied,
+        ),
       );
 
       expect(started, isFalse);
@@ -545,8 +623,9 @@ void main() {
     });
 
     test('reports permission permanently denied', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('fail_forever'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('fail_forever'),
+      );
 
       final bool started = await service.start(
         locations: _ScriptedLocationService(
@@ -559,8 +638,9 @@ void main() {
     });
 
     test('reports a platform channel error', () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('fail_platform'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('fail_platform'),
+      );
 
       final bool started = await service.start(
         locations: _ScriptedLocationService(throwOnCheck: true),
@@ -570,25 +650,28 @@ void main() {
       expect(service.failure, TrackStartFailure.platformError);
     });
 
-    test('clears the failure once an injected stream starts tracking',
-        () async {
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('fail_clear'));
-      final StreamController<Position> controller =
-          StreamController<Position>();
+    test(
+      'clears the failure once an injected stream starts tracking',
+      () async {
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('fail_clear'),
+        );
+        final StreamController<Position> controller =
+            StreamController<Position>();
 
-      await service.start(
-        locations: _ScriptedLocationService(serviceEnabled: false),
-      );
-      expect(service.failure, TrackStartFailure.locationServiceDisabled);
+        await service.start(
+          locations: _ScriptedLocationService(serviceEnabled: false),
+        );
+        expect(service.failure, TrackStartFailure.locationServiceDisabled);
 
-      final bool started = await service.start(positions: controller.stream);
-      expect(started, isTrue);
-      expect(service.failure, TrackStartFailure.none);
+        final bool started = await service.start(positions: controller.stream);
+        expect(started, isTrue);
+        expect(service.failure, TrackStartFailure.none);
 
-      await service.stop();
-      await controller.close();
-    });
+        await service.stop();
+        await controller.close();
+      },
+    );
   });
 
   group('GpsTrackerService power mode & adaptive sampling', () {
@@ -600,142 +683,160 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
     }
 
-    test('setPowerMode re-opens the live stream only on a mode change',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_powermode'));
+    test(
+      'setPowerMode re-opens the live stream only on a mode change',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('_powermode'),
+        );
 
-      expect(await service.start(locations: scripted), isTrue);
-      expect(scripted.openCount, 1, reason: 'start() opens the stream once');
-      final AndroidSettings visible =
-          scripted.openedWith.single as AndroidSettings;
-      expect(visible.accuracy, LocationAccuracy.high);
-      expect(visible.intervalDuration, GpsTrackerService.defaultInterval);
-      expect(
-        visible.distanceFilter,
-        LocationService.trackingDistanceFilterMeters,
-      );
+        expect(await service.start(locations: scripted), isTrue);
+        expect(scripted.openCount, 1, reason: 'start() opens the stream once');
+        final AndroidSettings visible =
+            scripted.openedWith.single as AndroidSettings;
+        expect(visible.accuracy, LocationAccuracy.high);
+        expect(visible.intervalDuration, GpsTrackerService.defaultInterval);
+        expect(
+          visible.distanceFilter,
+          LocationService.trackingDistanceFilterMeters,
+        );
 
-      await service.setPowerMode(backgrounded: true);
-      expect(scripted.openCount, 2, reason: 'the mode change re-opens once');
-      final AndroidSettings background =
-          scripted.openedWith.last as AndroidSettings;
-      expect(background.accuracy, LocationAccuracy.medium);
-      // The background tier: the receiver is asked every 15 s / after 15 m
-      // instead of the 5 s / 10 m foreground baseline.
-      expect(
-        background.intervalDuration,
-        LocationService.backgroundTrackingInterval,
-      );
-      expect(
-        background.distanceFilter,
-        LocationService.backgroundTrackingDistanceFilterMeters,
-      );
+        await service.setPowerMode(backgrounded: true);
+        expect(scripted.openCount, 2, reason: 'the mode change re-opens once');
+        final AndroidSettings background =
+            scripted.openedWith.last as AndroidSettings;
+        expect(background.accuracy, LocationAccuracy.medium);
+        // The background tier: the receiver is asked every 15 s / after 15 m
+        // instead of the 5 s / 10 m foreground baseline.
+        expect(
+          background.intervalDuration,
+          LocationService.backgroundTrackingInterval,
+        );
+        expect(
+          background.distanceFilter,
+          LocationService.backgroundTrackingDistanceFilterMeters,
+        );
 
-      await service.setPowerMode(backgrounded: true);
-      expect(scripted.openCount, 2, reason: 'same mode: idempotent, no re-open');
+        await service.setPowerMode(backgrounded: true);
+        expect(
+          scripted.openCount,
+          2,
+          reason: 'same mode: idempotent, no re-open',
+        );
 
-      await service.setPowerMode(backgrounded: false);
-      expect(scripted.openCount, 3, reason: 'returning to foreground re-opens');
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
-      expect(
-        (scripted.openedWith.last as AndroidSettings).intervalDuration,
-        GpsTrackerService.defaultInterval,
-      );
-      expect(
-        (scripted.openedWith.last as AndroidSettings).distanceFilter,
-        LocationService.trackingDistanceFilterMeters,
-      );
+        await service.setPowerMode(backgrounded: false);
+        expect(
+          scripted.openCount,
+          3,
+          reason: 'returning to foreground re-opens',
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
+        expect(
+          (scripted.openedWith.last as AndroidSettings).intervalDuration,
+          GpsTrackerService.defaultInterval,
+        );
+        expect(
+          (scripted.openedWith.last as AndroidSettings).distanceFilter,
+          LocationService.trackingDistanceFilterMeters,
+        );
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
-    test('applySampling re-opens only on a profile change and records it',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_sampling'));
+    test(
+      'applySampling re-opens only on a profile change and records it',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('_sampling'),
+        );
 
-      expect(await service.start(locations: scripted), isTrue);
-      expect(
-        (scripted.openedWith.single as AndroidSettings).intervalDuration,
-        GpsTrackerService.defaultInterval,
-        reason: 'no profile yet: the fixed 5 s baseline applies',
-      );
+        expect(await service.start(locations: scripted), isTrue);
+        expect(
+          (scripted.openedWith.single as AndroidSettings).intervalDuration,
+          GpsTrackerService.defaultInterval,
+          reason: 'no profile yet: the fixed 5 s baseline applies',
+        );
 
-      await service.applySampling(interval: const Duration(seconds: 15));
-      expect(scripted.openCount, 2, reason: 'a new profile re-opens once');
-      AndroidSettings sampled = scripted.openedWith.last as AndroidSettings;
-      expect(sampled.intervalDuration, const Duration(seconds: 15));
-      expect(sampled.accuracy, LocationAccuracy.high); // still foreground
+        await service.applySampling(interval: const Duration(seconds: 15));
+        expect(scripted.openCount, 2, reason: 'a new profile re-opens once');
+        AndroidSettings sampled = scripted.openedWith.last as AndroidSettings;
+        expect(sampled.intervalDuration, const Duration(seconds: 15));
+        expect(sampled.accuracy, LocationAccuracy.high); // still foreground
 
-      await service.applySampling(interval: const Duration(seconds: 15));
-      expect(scripted.openCount, 2, reason: 'the same profile is idempotent');
+        await service.applySampling(interval: const Duration(seconds: 15));
+        expect(scripted.openCount, 2, reason: 'the same profile is idempotent');
 
-      // The stationary tier's 50 m movement filter reaches the request.
-      await service.applySampling(
-        interval: const Duration(seconds: 60),
-        accuracy: LocationAccuracy.lowest,
-        distanceFilter: 50,
-      );
-      expect(scripted.openCount, 3, reason: 'a tier change re-opens');
-      sampled = scripted.openedWith.last as AndroidSettings;
-      expect(sampled.intervalDuration, const Duration(seconds: 60));
-      expect(sampled.accuracy, LocationAccuracy.lowest);
-      expect(sampled.distanceFilter, 50);
+        // The stationary tier's 50 m movement filter reaches the request.
+        await service.applySampling(
+          interval: const Duration(seconds: 60),
+          accuracy: LocationAccuracy.lowest,
+          distanceFilter: 50,
+        );
+        expect(scripted.openCount, 3, reason: 'a tier change re-opens');
+        sampled = scripted.openedWith.last as AndroidSettings;
+        expect(sampled.intervalDuration, const Duration(seconds: 60));
+        expect(sampled.accuracy, LocationAccuracy.lowest);
+        expect(sampled.distanceFilter, 50);
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
-    test('the background accuracy cap lifts only for transport speeds',
-        () async {
-      overrideToAndroid();
-      final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_sampling_bg'));
+    test(
+      'the background accuracy cap lifts only for transport speeds',
+      () async {
+        overrideToAndroid();
+        final _RecordingLocationService scripted = _RecordingLocationService();
+        final GpsTrackerService service = GpsTrackerService(
+          dailyStore: await openStore('_sampling_bg'),
+        );
 
-      expect(await service.start(locations: scripted), isTrue);
-      await service.setPowerMode(backgrounded: true);
-      expect(scripted.openCount, 2);
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
+        expect(await service.start(locations: scripted), isTrue);
+        await service.setPowerMode(backgrounded: true);
+        expect(scripted.openCount, 2);
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
 
-      // A walking profile (medium) is already within the background budget.
-      await service.applySampling(
-        interval: const Duration(seconds: 15),
-        accuracy: LocationAccuracy.medium,
-        distanceFilter: 10,
-      );
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
+        // A walking profile (medium) is already within the background budget.
+        await service.applySampling(
+          interval: const Duration(seconds: 15),
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: 10,
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
 
-      // The vehicle tier is the *only* profile allowed to outspend the
-      // background budget.
-      await service.applySampling(
-        interval: const Duration(seconds: 1),
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 10,
-        transportSpeed: true,
-      );
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
+        // The vehicle tier is the *only* profile allowed to outspend the
+        // background budget.
+        await service.applySampling(
+          interval: const Duration(seconds: 1),
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 10,
+          transportSpeed: true,
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.high);
 
-      // …and losing the transport flag caps it back down.
-      await service.applySampling(
-        interval: const Duration(seconds: 1),
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 10,
-      );
-      expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
+        // …and losing the transport flag caps it back down.
+        await service.applySampling(
+          interval: const Duration(seconds: 1),
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 10,
+        );
+        expect(scripted.openedWith.last.accuracy, LocationAccuracy.medium);
 
-      await service.stop();
-    });
+        await service.stop();
+      },
+    );
 
     test('a paused profile closes the platform stream entirely', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_sampling_paused'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('_sampling_paused'),
+      );
 
       expect(await service.start(locations: scripted), isTrue);
       expect(scripted.openCount, 1);
@@ -770,7 +871,8 @@ void main() {
         paused: false,
       );
       expect(scripted.openCount, 2, reason: 'resuming re-opens');
-      final AndroidSettings resumed = scripted.openedWith.last as AndroidSettings;
+      final AndroidSettings resumed =
+          scripted.openedWith.last as AndroidSettings;
       expect(resumed.accuracy, LocationAccuracy.high);
       expect(resumed.distanceFilter, 5);
       expect(resumed.intervalDuration, const Duration(seconds: 1));
@@ -781,8 +883,9 @@ void main() {
     test('a repeated paused profile never re-opens the stream', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_sampling_paused_twice'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('_sampling_paused_twice'),
+      );
 
       expect(await service.start(locations: scripted), isTrue);
       await service.applySampling(
@@ -806,8 +909,9 @@ void main() {
     test('power-mode changes never reopen a paused platform stream', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_paused_power_mode'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('_paused_power_mode'),
+      );
 
       expect(await service.start(locations: scripted), isTrue);
       await service.applySampling(paused: true);
@@ -829,19 +933,16 @@ void main() {
       await service.stop();
     });
 
-    test('with an injected stream the sampling knobs change nothing',
-        () async {
+    test('with an injected stream the sampling knobs change nothing', () async {
       overrideToAndroid();
       final _RecordingLocationService scripted = _RecordingLocationService();
-      final GpsTrackerService service =
-          GpsTrackerService(dailyStore: await openStore('_sampling_injected'));
+      final GpsTrackerService service = GpsTrackerService(
+        dailyStore: await openStore('_sampling_injected'),
+      );
       final StreamController<Position> controller =
           StreamController<Position>();
 
-      expect(
-        await service.start(positions: controller.stream),
-        isTrue,
-      );
+      expect(await service.start(positions: controller.stream), isTrue);
       await service.applySampling(
         interval: const Duration(seconds: 1),
         accuracy: LocationAccuracy.high,

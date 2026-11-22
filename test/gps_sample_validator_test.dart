@@ -91,9 +91,10 @@ void main() {
     });
 
     test('an equal timestamp is tolerated (frozen clocks in tests)', () {
-      // Widget tests run under FakeAsync, where DateTime.now() is frozen; a
-      // repeated timestamp is harmless because the jump check skips zero
-      // elapsed time and _countsAsTravel ignores sub-second windows.
+      // The validator only refuses *backwards* clocks: FakeAsync freezes
+      // DateTime.now(), so a duplicate timestamp must not reject the fix.
+      // The daily engine still refuses to credit distance or max speed for a
+      // zero-duration jump, so a corrupt feed cannot inflate a day's totals.
       expect(
         validateAt(lat: 30, lon: 31, at: t0, previousAt: t0),
         GpsSampleRejection.none,

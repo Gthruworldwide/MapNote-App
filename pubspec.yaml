@@ -105,7 +105,7 @@ dependencies:
   latlong2: ^0.9.1
   animations: ^3.0.0
   # Hardware pedometer: streams the device's absolute step count (Android
-  # `TYPE_STEP_COUNTER`, iOS `CMPedometer`), which lib/src/services/step_meter.dart
+  # `TYPE_STEP_COUNTER`, iOS `CMPedometer`), which lib/src/services/step_counter_service.dart
   # turns into per-fix walking/running distance. Upstream applies the legacy
   # Kotlin Gradle Plugin unconditionally, which is incompatible with built-in
   # Kotlin, so it is overridden below with a patched copy in third_party/. See

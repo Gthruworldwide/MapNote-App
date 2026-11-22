@@ -6,6 +6,7 @@ import '../domain/entities/motion_event.dart';
 import '../domain/entities/motion_window.dart';
 import '../domain/services/motion_model.dart';
 import '../domain/services/motion_inference_runner.dart';
+import '../../../services/motion_tuning.dart';
 import 'heuristic_motion_model.dart';
 import 'isolate_motion_inference_runner.dart';
 
@@ -44,7 +45,7 @@ class MLClassifierIsolate {
     this.accelerometer,
     this.windowSize = MotionWindow.sampleCount,
     this.hopSamples = 16,
-    this.eventCooldown = const Duration(seconds: 2),
+    this.eventCooldown = MotionTuning.classifierDedupeWindow,
     DateTime Function()? clock,
   }) : alignment = alignment ?? GravityAlignmentCalculator(),
        _clock = clock ?? DateTime.now,
@@ -102,13 +103,19 @@ class MLClassifierIsolate {
   StreamSubscription<AccelerometerSample>? _subscription;
   int _sinceLastInference = 0;
   int _inferences = 0;
+
+  /// Incremented whenever the vehicle frame/window is reset. An inference that
+  /// was already in flight carries the old generation and is discarded, so a
+  /// pre-resume window cannot publish a maneuver after realignment.
+  int _generation = 0;
   int _uncalibratedSamples = 0;
   bool _inferenceInFlight = false;
   bool _smoothDriving = false;
   bool _disposed = false;
 
   /// Classified maneuvers, in order (broadcast: safe to listen late).
-  Stream<MotionEvent> get onEvent => _onEvent?.stream ?? const Stream<MotionEvent>.empty();
+  Stream<MotionEvent> get onEvent =>
+      _onEvent?.stream ?? const Stream<MotionEvent>.empty();
 
   /// Everything classified this trip, for a UI that mounts after the fact.
   List<MotionEvent> get events => List<MotionEvent>.unmodifiable(_events);
@@ -158,8 +165,12 @@ class MLClassifierIsolate {
   }
 
   /// Forgets the buffered window, the events and the cooldowns — a new trip
-  /// starts clean.
+  /// starts clean. The gravity frame is reset too: a phone re-mounted between
+  /// trips must not inherit the previous vehicle's alignment.
   void clear() {
+    _generation++;
+    _inferenceInFlight = false;
+    alignment.reset();
     _buffer.clear();
     _events.clear();
     _lastEmitted.clear();
@@ -167,6 +178,14 @@ class MLClassifierIsolate {
     _smoothDriving = false;
     _uncalibratedSamples = 0;
   }
+
+  /// Re-establishes the vehicle frame after an app switch/resume.
+  ///
+  /// The GPS speed timeline is re-anchored separately by
+  /// `MotionBehaviorAnalyzer.realignAfterResume`; without this companion reset
+  /// the classifier could keep a stale gravity frame and a half-filled window
+  /// and misread a re-mounted phone as a sharp turn or hard brake.
+  void realignAfterResume() => clear();
 
   /// Feeds one gravity-free vehicle-frame sample.
   ///
@@ -209,18 +228,19 @@ class MLClassifierIsolate {
   }
 
   Future<void> _classify() async {
+    final int generation = _generation;
     _inferenceInFlight = true;
     final MotionWindow window = MotionWindow(
       List<MotionWindowSample>.unmodifiable(_buffer),
     );
     try {
       final List<MotionPrediction> predictions = await runner.infer(window);
-      if (_disposed) return;
+      if (_disposed || generation != _generation) return;
       _publish(window, predictions);
     } catch (_) {
       // A failed inference contributes nothing; the next hop retries.
     } finally {
-      _inferenceInFlight = false;
+      if (generation == _generation) _inferenceInFlight = false;
       _inferences++;
     }
   }
@@ -246,7 +266,13 @@ class MLClassifierIsolate {
     _smoothDriving = false;
     for (final MotionPrediction maneuver in maneuvers) {
       final DateTime? last = _lastEmitted[maneuver.kind];
-      if (last != null && at.difference(last) < eventCooldown) continue;
+      if (!MotionMath.cooldownAllows(
+        at: at,
+        last: last,
+        cooldown: eventCooldown,
+      )) {
+        continue;
+      }
       _lastEmitted[maneuver.kind] = at;
       _emit(maneuver, at);
     }

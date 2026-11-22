@@ -87,7 +87,9 @@ class RouteHistoryScreen extends ConsumerWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadii.card),
                     child: ColoredBox(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                       child: const RouteMapViewer(),
                     ),
                   ),
@@ -135,6 +137,7 @@ class _DateHeader extends ConsumerWidget {
       today.day - 1,
     );
     final bool isToday = day == todayDay;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
     final String label = isToday
         ? l10n.motionHistoryToday
         : day == yesterdayDay
@@ -145,8 +148,10 @@ class _DateHeader extends ConsumerWidget {
       children: <Widget>[
         IconButton(
           tooltip: l10n.motionHistoryPreviousDay,
-          icon: const Icon(Icons.chevron_left),
-          onPressed: () => ref.read(selectedDateProvider.notifier).shiftDays(-1),
+          // Row mirrors the button order under RTL; the glyph must mirror too.
+          icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left),
+          onPressed: () =>
+              ref.read(selectedDateProvider.notifier).shiftDays(-1),
         ),
         Expanded(
           child: Column(
@@ -171,7 +176,7 @@ class _DateHeader extends ConsumerWidget {
         ),
         IconButton(
           tooltip: l10n.motionHistoryNextDay,
-          icon: const Icon(Icons.chevron_right),
+          icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right),
           // The future holds no history: the arrow disables on today rather
           // than stepping into an always-empty day.
           onPressed: isToday
@@ -202,38 +207,38 @@ class _QuickStats extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
 
-    final List<({IconData icon, String label, String value})> breakdown =
-        <({IconData icon, String label, String value})>[
-          if (summary.vehicleDistanceKm > 0)
-            (
-              icon: MotionType.vehicle.icon,
-              // The category names are the ones the dashboard and the legend
-              // use, so "Walk" means exactly one thing app-wide.
-              label: l10n.autoMotionModeVehicle,
-              value:
-                  '${summary.vehicleDistanceKm.toStringAsFixed(2)} ${l10n.kmUnit}',
-            ),
-          if (summary.walkingDistanceKm > 0)
-            (
-              icon: MotionType.walking.icon,
-              label: l10n.autoMotionModeWalk,
-              value:
-                  '${summary.walkingDistanceKm.toStringAsFixed(2)} ${l10n.kmUnit}',
-            ),
-          if (summary.runningDistanceKm > 0)
-            (
-              icon: MotionType.running.icon,
-              label: l10n.autoMotionModeRun,
-              value:
-                  '${summary.runningDistanceKm.toStringAsFixed(2)} ${l10n.kmUnit}',
-            ),
-          if (summary.stepCount > 0)
-            (
-              icon: Icons.directions_walk_outlined,
-              label: l10n.motionHistorySteps,
-              value: '${summary.stepCount}',
-            ),
-        ];
+    final List<({IconData icon, String label, String value})>
+    breakdown = <({IconData icon, String label, String value})>[
+      if (summary.vehicleDistanceKm > 0)
+        (
+          icon: MotionType.vehicle.icon,
+          // The category names are the ones the dashboard and the legend
+          // use, so "Walk" means exactly one thing app-wide.
+          label: l10n.autoMotionModeVehicle,
+          value:
+              '${summary.vehicleDistanceKm.toStringAsFixed(2)} ${l10n.kmUnit}',
+        ),
+      if (summary.walkingDistanceKm > 0)
+        (
+          icon: MotionType.walking.icon,
+          label: l10n.autoMotionModeWalk,
+          value:
+              '${summary.walkingDistanceKm.toStringAsFixed(2)} ${l10n.kmUnit}',
+        ),
+      if (summary.runningDistanceKm > 0)
+        (
+          icon: MotionType.running.icon,
+          label: l10n.autoMotionModeRun,
+          value:
+              '${summary.runningDistanceKm.toStringAsFixed(2)} ${l10n.kmUnit}',
+        ),
+      if (summary.stepCount > 0)
+        (
+          icon: Icons.directions_walk_outlined,
+          label: l10n.motionHistorySteps,
+          value: '${summary.stepCount}',
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

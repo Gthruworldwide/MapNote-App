@@ -14,7 +14,7 @@ import 'motion_profiler.dart';
 import 'motion_signal.dart';
 import 'polyline_smoother.dart';
 import 'sampling_target.dart';
-import 'step_meter.dart';
+import 'step_counter_service.dart';
 
 export 'daily_track_engine.dart' show TrackStartFailure;
 
@@ -42,38 +42,37 @@ class AutoMotionService implements SamplingTarget {
     MotionBehaviorAnalyzer? behavior,
     StationaryIdleDetector? stationaryDetector,
     String Function()? activityHint,
-    StepMeter? stepMeter,
+    StepCounterService? stepCounter,
     this._fused,
     this._hub,
     Duration flushEvery = persistInterval,
-  })  : _stepMeter = stepMeter,
-        _engine = DailyTrackEngine(
-          store: dailyStore,
-          maxAccuracyMeters: 20,
-          motion: motion,
-          stationaryDetector: stationaryDetector ?? StationaryIdleDetector(),
-          gapRecovery: gapRecovery,
-          deadReckoning: deadReckoning,
-          smoother: smoother,
-          behavior: behavior,
-          flushEvery: flushEvery,
-          activityHint: activityHint,
-          // Drained once per accepted fix (see the pedometer docs above).
-          takeSteps: stepMeter?.drain,
-          // AutoMotion's dashboard, aggregates and export all read the
-          // persisted three-category breakdown, so this tracker computes it.
-          trackBreakdown: true,
-        );
+  }) : _stepCounter = stepCounter,
+       _engine = DailyTrackEngine(
+         store: dailyStore,
+         maxAccuracyMeters: 20,
+         motion: motion,
+         stationaryDetector: stationaryDetector ?? StationaryIdleDetector(),
+         gapRecovery: gapRecovery,
+         deadReckoning: deadReckoning,
+         smoother: smoother,
+         behavior: behavior,
+         flushEvery: flushEvery,
+         activityHint: activityHint,
+         // Drained once per accepted fix (single source of truth).
+         takeSteps: stepCounter?.drain,
+         // AutoMotion's dashboard, aggregates and export all read the
+         // persisted three-category breakdown, so this tracker computes it.
+         trackBreakdown: true,
+       );
 
   /// Persistence for daily metrics.
   final AutoMotionDataSource dailyStore;
 
   /// Hardware pedometer bridge; `null` in tests and on devices without one.
-  final StepMeter? _stepMeter;
+  final StepCounterService? _stepCounter;
 
   /// Stationary/idle detector used to throttle GPS during zero-motion periods.
-  StationaryIdleDetector get stationaryDetector =>
-      _engine.stationaryDetector!;
+  StationaryIdleDetector get stationaryDetector => _engine.stationaryDetector!;
 
   final DailyTrackEngine _engine;
 
@@ -141,7 +140,14 @@ class AutoMotionService implements SamplingTarget {
   double get currentSpeedKmh => _engine.currentSpeedKmh;
 
   /// Steps counted by the pedometer since this trip began (0 without one).
-  int get stepsThisSession => _stepMeter?.totalSteps ?? 0;
+  int get stepsThisSession => _stepCounter?.totalSteps ?? 0;
+
+  /// Re-attaches hardware sensors after app resume/permission changes.
+  ///
+  /// Best-effort: permission denial or missing sensor keeps GPS fallback.
+  Future<void> refreshSensors() async {
+    await _stepCounter?.refresh();
+  }
 
   /// Raw accepted fixes recorded for the current day (unmodifiable snapshot).
   List<RoutePoint> get dayPath => _engine.dayPath;
@@ -206,8 +212,11 @@ class AutoMotionService implements SamplingTarget {
 
     await _engine.attach(source, serviceStatus: providerStatus);
     // The pedometer starts with the trip and re-baselines, so steps taken while
-    // nothing was recording are never attributed to this session.
-    await _stepMeter?.start();
+    // nothing was recording are never attributed to this session. `start()`
+    // already requests the permission and opens the feed; calling `refresh()`
+    // here would ask twice (two dialogs on a denial) and register the sensor
+    // twice. Resume/post-grant reattachment goes through `refreshSensors()`.
+    await _stepCounter?.start();
     return true;
   }
 
@@ -216,7 +225,7 @@ class AutoMotionService implements SamplingTarget {
   /// Tallies stay in memory afterwards so the dashboard card does not drop to
   /// zero; the next [start] re-seeds them from the store.
   Future<void> stop() async {
-    await _stepMeter?.stop();
+    await _stepCounter?.stop();
     await _releaseHub();
     await _engine.detach();
     _activeStatus = null;
@@ -369,16 +378,17 @@ class AutoMotionService implements SamplingTarget {
   /// Stream settings for the current power mode (see [setPowerMode]) and
   /// adaptive sampling profile (see [applySampling]).
   LocationSettings get _streamSettings => LocationService.trackingSettingsFor(
-        accuracy: _effectiveAccuracy,
-        intervalDuration: _effectiveInterval,
-        distanceFilter: _effectiveDistanceFilter,
-      );
+    accuracy: _effectiveAccuracy,
+    intervalDuration: _effectiveInterval,
+    distanceFilter: _effectiveDistanceFilter,
+  );
 
   /// The request cadence the live stream runs with: the sampling profile's
   /// interval when the engine has dictated one, otherwise the fixed
   /// foreground baseline — or, once MapNote is backgrounded, the *background*
   /// tier (15 s), which asks the receiver far less often.
-  Duration get _effectiveInterval => _sampleInterval ??
+  Duration get _effectiveInterval =>
+      _sampleInterval ??
       (_backgrounded
           ? LocationService.backgroundTrackingInterval
           : defaultInterval);
@@ -388,7 +398,8 @@ class AutoMotionService implements SamplingTarget {
   /// fixed 10 m baseline while no profile is active — or, once MapNote is
   /// backgrounded, the background tier's 30 m, which ignores the
   /// micro-movement that would otherwise wake the receiver.
-  int get _effectiveDistanceFilter => _sampleDistanceFilter ??
+  int get _effectiveDistanceFilter =>
+      _sampleDistanceFilter ??
       (_backgrounded
           ? LocationService.backgroundTrackingDistanceFilterMeters
           : LocationService.trackingDistanceFilterMeters);

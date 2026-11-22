@@ -1,5 +1,6 @@
 import 'package:hive_ce/hive.dart';
 
+import '../../services/motion_tuning.dart';
 import '../models/daily_gps_summary.dart';
 import 'daily_track_store.dart';
 
@@ -7,6 +8,7 @@ import 'daily_track_store.dart';
 class AutoMotionAggregates {
   const AutoMotionAggregates({
     required this.totalKm,
+    this.gpsOnlyKm = 0,
     required this.maxSpeedKmh,
     required this.walkKm,
     required this.runKm,
@@ -17,7 +19,13 @@ class AutoMotionAggregates {
     required this.days,
   });
 
+  /// Mode-attributed distance: always exactly `walkKm + runKm + vehicleKm`.
   final double totalKm;
+
+  /// Raw GPS distance that no mode could claim (legacy or unclassified days).
+  /// Kept separate so the headline total stays consistent with the breakdown
+  /// without silently discarding evidence.
+  final double gpsOnlyKm;
   final double maxSpeedKmh;
   final double walkKm;
   final double runKm;
@@ -47,11 +55,8 @@ class AutoMotionDataSource implements DailyTrackStore {
   /// The stored metrics for [day], or null when nothing was recorded that day.
   @override
   DailyGpsSummary? summaryFor(DateTime day) {
-    final Object? raw = _box.get(DailyGpsSummary.dayKey(day));
-    if (raw is Map) {
-      return DailyGpsSummary.fromMap(Map<String, dynamic>.from(raw));
-    }
-    return null;
+    final String key = DailyGpsSummary.dayKey(day);
+    return _readKeyed(key, DailyGpsSummary.parseDayKey(key));
   }
 
   @override
@@ -64,15 +69,35 @@ class AutoMotionDataSource implements DailyTrackStore {
   List<DailyGpsSummary> all() {
     final List<DailyGpsSummary> summaries = <DailyGpsSummary>[];
     for (final Object? key in _box.keys) {
-      if (key is! String || key.length != 10) continue;
-      final Object? raw = _box.get(key);
-      if (raw is Map) {
-        summaries.add(DailyGpsSummary.fromMap(Map<String, dynamic>.from(raw)));
-      }
+      if (key is! String) continue;
+      final DateTime? keyDay = DailyGpsSummary.parseDayKey(key);
+      if (keyDay == null) continue;
+      final DailyGpsSummary? summary = _readKeyed(key, keyDay);
+      if (summary != null && hasEvidence(summary)) summaries.add(summary);
     }
-    summaries.sort((DailyGpsSummary a, DailyGpsSummary b) =>
-        b.date.compareTo(a.date));
+    summaries.sort(
+      (DailyGpsSummary a, DailyGpsSummary b) => b.date.compareTo(a.date),
+    );
     return summaries;
+  }
+
+  /// Reads one record only when its key is valid and its stored date agrees.
+  ///
+  /// Using the key as the missing-date fallback (rather than `DateTime.now()`)
+  /// stops a corrupt row from piling onto today and changing the live totals.
+  DailyGpsSummary? _readKeyed(String key, DateTime? keyDay) {
+    if (keyDay == null) return null;
+    final Object? raw = _box.get(key);
+    if (raw is! Map) return null;
+    final DailyGpsSummary summary = DailyGpsSummary.fromMap(
+      Map<String, dynamic>.from(raw),
+      fallbackDate: keyDay,
+    );
+    // A genuine record's `date` field is authoritative when present; a disagree-
+    // ment means the row was written under the wrong key, so skip it rather than
+    // letting all() and aggregates() attribute the same data to different days.
+    if (summary.date != keyDay) return null;
+    return summary;
   }
 
   /// Aggregates the last [days] days ending at [endDate] (inclusive).
@@ -81,6 +106,7 @@ class AutoMotionDataSource implements DailyTrackStore {
     if (days <= 0) {
       return const AutoMotionAggregates(
         totalKm: 0,
+        gpsOnlyKm: 0,
         maxSpeedKmh: 0,
         walkKm: 0,
         runKm: 0,
@@ -93,6 +119,7 @@ class AutoMotionDataSource implements DailyTrackStore {
     }
     final DateTime end = DailyGpsSummary.dayOf(endDate ?? DateTime.now());
     double totalKm = 0;
+    double gpsOnlyKm = 0;
     double maxSpeedKmh = 0;
     double walkKm = 0;
     double runKm = 0;
@@ -102,12 +129,21 @@ class AutoMotionDataSource implements DailyTrackStore {
     int vehicleDurationSeconds = 0;
     int counted = 0;
 
+    // Calendar-day arithmetic, not `subtract(Duration(days: …))`: a 24 h
+    // subtraction crosses a DST boundary at local midnight and can produce a
+    // 23:00/01:00 timestamp that no longer matches the stored day key.
     for (int i = 0; i < days; i++) {
-      final DateTime day = end.subtract(Duration(days: i));
+      final DateTime day = DailyGpsSummary.dayOf(
+        DateTime(end.year, end.month, end.day - i),
+      );
       final DailyGpsSummary? summary = summaryFor(day);
-      if (summary == null) continue;
+      if (summary == null || !hasEvidence(summary)) continue;
       counted++;
-      totalKm += summary.totalKm;
+      totalKm += summary.totalModeKm;
+      gpsOnlyKm += (summary.totalKm - summary.totalModeKm).clamp(
+        0,
+        double.infinity,
+      );
       if (summary.maxSpeedKmh > maxSpeedKmh) {
         maxSpeedKmh = summary.maxSpeedKmh;
       }
@@ -121,6 +157,7 @@ class AutoMotionDataSource implements DailyTrackStore {
 
     return AutoMotionAggregates(
       totalKm: totalKm,
+      gpsOnlyKm: gpsOnlyKm,
       maxSpeedKmh: maxSpeedKmh,
       walkKm: walkKm,
       runKm: runKm,
@@ -132,11 +169,19 @@ class AutoMotionDataSource implements DailyTrackStore {
     );
   }
 
-  /// 7-day aggregates.
-  AutoMotionAggregates last7Days({DateTime? endDate}) =>
-      aggregates(days: 7, endDate: endDate);
+  /// An empty all-zero record is not a "recorded day". Public so the history
+  /// UI and the aggregate windows use the same definition.
+  static bool hasEvidence(DailyGpsSummary summary) =>
+      summary.totalKm > 0 ||
+      summary.stepCount > 0 ||
+      summary.totalModeKm > 0 ||
+      summary.totalModeDurationSeconds > 0;
 
-  /// 30-day aggregates.
+  /// 7-day aggregates, over the window declared by [MotionHistoryWindow].
+  AutoMotionAggregates last7Days({DateTime? endDate}) =>
+      aggregates(days: MotionHistoryWindow.days7, endDate: endDate);
+
+  /// 30-day aggregates, over the window declared by [MotionHistoryWindow].
   AutoMotionAggregates last30Days({DateTime? endDate}) =>
-      aggregates(days: 30, endDate: endDate);
+      aggregates(days: MotionHistoryWindow.days30, endDate: endDate);
 }

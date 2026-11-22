@@ -1,5 +1,6 @@
 import '../features/motion_analytics/domain/entities/motion_event.dart';
 import 'motion_profiler.dart';
+import 'motion_tuning.dart';
 
 /// Where a trip's driving score sits on the quality ladder.
 enum MotionScoreBand {
@@ -28,6 +29,7 @@ class MotionScore {
     required this.band,
     required this.total,
     required this.tallies,
+    this.recoveryCredit = 0,
   });
 
   /// 0–100, higher is smoother. Starts at 100 and is debited per maneuver.
@@ -43,6 +45,11 @@ class MotionScore {
   /// so the summary sheet can render a stable row per kind.
   final Map<DrivingEventType, int> tallies;
 
+  /// Points restored by sustained calm driving since the last maneuver.
+  /// Reported separately so diagnostics can tell a naturally high score from
+  /// one that has recovered after earlier harsh input.
+  final int recoveryCredit;
+
   /// A trip with no maneuvers at all.
   static const MotionScore empty = MotionScore(
     score: 100,
@@ -54,32 +61,37 @@ class MotionScore {
   /// Whether any maneuver was recorded.
   bool get isClean => total == 0;
 
-  /// Debited per maneuver, by how much it says about the driving.
+  /// Returns a copy with the calm-driving credit earned since the last event.
   ///
-  /// Braking and potholes cost more than a turn: a turn is a fact of the road,
-  /// while a hard brake is usually a reaction to speed carried into a hazard.
-  /// A pothole is not the driver's fault, but it *is* a road-surface hazard
-  /// worth surfacing, so it is priced with the road, not the driver.
-  static const int _brakingCost = 6;
-  static const int _accelerationCost = 5;
-  static const int _potholeCost = 4;
-  static const int _turnCost = 3;
-  static const int _bumpCost = 2;
+  /// The credit is derived in [MotionMath] and capped by the headroom to 100,
+  /// so the result is always a valid `[floor, 100]` score with a matching band.
+  MotionScore withRecovery({
+    required Duration calm,
+    required double calmDistanceKm,
+  }) {
+    final int credit = MotionMath.calmRecoveryCredit(
+      currentScore: score,
+      calm: calm,
+      calmDistanceKm: calmDistanceKm,
+    );
+    if (credit <= 0) return this;
+    final int recovered = (score + credit).clamp(MotionTuning.scoreFloor, 100);
+    return MotionScore(
+      score: recovered,
+      band: _bandOf(recovered),
+      total: total,
+      tallies: tallies,
+      recoveryCredit: recoveryCredit + (recovered - score),
+    );
+  }
 
-  /// A short trip cannot absorb many maneuvers before its *rate* is alarming,
-  /// so the debit is scaled by how far the maneuver count sits above what this
-  /// distance could reasonably contain.
-  static const double _freeEventsPerKm = 1.5;
-
-  /// Never return 0: a score of zero reads as "broken", and even a dreadful
-  /// trip deserves a floor to improve from.
-  static const int _floor = 5;
+  /// Every cost, curve constant and band boundary lives in [MotionTuning] so
+  /// the score means the same thing in the gauge, the sheet and the tests.
 
   /// Scores a trip's maneuvers over its recorded distance.
   ///
-  /// [distanceKm] softens the debit for long trips: the same event count over a
-  /// long drive is far less significant than over a short one. A non-finite or
-  /// negative distance is treated as zero (the strictest case).
+  /// [distanceKm] normalizes debit by trip distance (events/km) and applies a
+  /// smooth exponential/logistic curve in [0, 100] to avoid abrupt clamping.
   static MotionScore from(
     List<DrivingEvent> events, {
     required double distanceKm,
@@ -103,25 +115,10 @@ class MotionScore {
       );
     }
 
-    // Distance absorbs maneuvers: the first `distanceKm * freeEventsPerKm`
-    // events are the baseline noise of that distance, and only the excess is
-    // charged in full. Half credit for the baseline keeps a long trip from
-    // scoring identically to a parked one.
-    final double safeKm = distanceKm.isFinite && distanceKm > 0
-        ? distanceKm
-        : 0;
-    final double allowance = safeKm * _freeEventsPerKm;
-    final double baseline = allowance < total ? allowance : total.toDouble();
-    final double excess = total - baseline;
-    final double charged = baseline * 0.5 + excess;
-
-    // Scale the per-event cost by what fraction of the count was charged, so a
-    // 40 km drive with 4 events is not punished like 4 events in 200 m.
-    final double effectiveDebit = total == 0
-        ? 0
-        : rawDebit * (charged / total);
-
-    final int score = (100 - effectiveDebit).round().clamp(_floor, 100);
+    final int score = MotionMath.drivingScore(
+      rawDebit: rawDebit,
+      distanceKm: distanceKm,
+    );
     return MotionScore(
       score: score,
       band: _bandOf(score),
@@ -161,17 +158,19 @@ class MotionScore {
       };
 
   static double _costOf(DrivingEventType type) => switch (type) {
-    DrivingEventType.harshBraking => _brakingCost.toDouble(),
-    DrivingEventType.harshAcceleration => _accelerationCost.toDouble(),
-    DrivingEventType.pothole => _potholeCost.toDouble(),
-    DrivingEventType.sharpTurn => _turnCost.toDouble(),
-    DrivingEventType.speedBump => _bumpCost.toDouble(),
+    DrivingEventType.harshBraking => MotionTuning.brakingCost,
+    DrivingEventType.harshAcceleration => MotionTuning.accelerationCost,
+    DrivingEventType.pothole => MotionTuning.potholeCost,
+    DrivingEventType.sharpTurn => MotionTuning.turnCost,
+    DrivingEventType.speedBump => MotionTuning.bumpCost,
   };
 
   static MotionScoreBand _bandOf(int score) {
-    if (score >= 85) return MotionScoreBand.excellent;
-    if (score >= 70) return MotionScoreBand.good;
-    if (score >= 50) return MotionScoreBand.fair;
+    if (score >= MotionTuning.scoreExcellentMin) {
+      return MotionScoreBand.excellent;
+    }
+    if (score >= MotionTuning.scoreGoodMin) return MotionScoreBand.good;
+    if (score >= MotionTuning.scoreFairMin) return MotionScoreBand.fair;
     return MotionScoreBand.poor;
   }
 
@@ -180,8 +179,9 @@ class MotionScore {
       other is MotionScore &&
       other.score == score &&
       other.total == total &&
-      other.band == band;
+      other.band == band &&
+      other.recoveryCredit == recoveryCredit;
 
   @override
-  int get hashCode => Object.hash(score, total, band);
+  int get hashCode => Object.hash(score, total, band, recoveryCredit);
 }

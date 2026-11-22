@@ -44,14 +44,12 @@ class GyroscopeSample {
 /// data ever crosses this channel — raw sensor vectors only.
 ///
 /// The hardware step counter is deliberately **not** here: the `pedometer`
-/// plugin owns `TYPE_STEP_COUNTER` (see `StepMeter` and `pedometer_steps.dart`),
-/// so the OS has one step-sensor registration rather than one per source.
+/// plugin owns `TYPE_STEP_COUNTER` (see `StepCounterService`), so the OS has
+/// one step-sensor registration rather than one per source.
 class MotionSensorHub {
-  MotionSensorHub({
-    EventChannel? channel,
-    DateTime Function()? clock,
-  })  : _channel = channel ?? const EventChannel(channelName),
-        _clock = clock ?? DateTime.now;
+  MotionSensorHub({EventChannel? channel, DateTime Function()? clock})
+    : _channel = channel ?? const EventChannel(channelName),
+      _clock = clock ?? DateTime.now;
 
   /// Must match `MOTION_CHANNEL` in `MainActivity.kt`.
   static const String channelName = 'com.routenote.routenote/motion';
@@ -91,11 +89,11 @@ class MotionSensorHub {
     if (_users != 1) return;
     try {
       _subscription = _channel.receiveBroadcastStream().listen(
-            handlePlatformEvent,
-            onError: (Object _) {
-              // No accelerometer / sensor error: consumers stay silent.
-            },
-          );
+        handlePlatformEvent,
+        onError: (Object _) {
+          // No accelerometer / sensor error: consumers stay silent.
+        },
+      );
     } catch (_) {
       // Platform channel unavailable (tests / unsupported platform).
     }

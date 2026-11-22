@@ -70,6 +70,10 @@ void main() {
       expect(TrackPoint.tryFromList(<Object?>['x', 31.0, 1]), isNull);
       expect(TrackPoint.tryFromList(<Object?>[30.0, 'y', 1]), isNull);
       expect(TrackPoint.tryFromList(<Object?>[30.0, 31.0, 'z']), isNull);
+      // Out-of-range coordinates are corrupt, not values to clamp onto the
+      // pole/meridian: a clamped point would pass history's usability gate.
+      expect(TrackPoint.tryFromList(<Object?>[999, 31.0, 1]), isNull);
+      expect(TrackPoint.tryFromList(<Object?>[30.0, -999, 1]), isNull);
     });
 
     test('the steps slot round-trips a measured count', () {
@@ -160,10 +164,7 @@ void main() {
     });
 
     test('activity codes map both ways and unknown labels map to none', () {
-      expect(
-        TrackPoint.codeOf(TrackPoint.inVehicle),
-        TrackPoint.codeInVehicle,
-      );
+      expect(TrackPoint.codeOf(TrackPoint.inVehicle), TrackPoint.codeInVehicle);
       expect(TrackPoint.codeOf(TrackPoint.walking), TrackPoint.codeWalking);
       expect(TrackPoint.codeOf(TrackPoint.still), TrackPoint.codeStill);
       expect(TrackPoint.codeOf('Cycling'), TrackPoint.codeNone);
@@ -225,8 +226,10 @@ void main() {
 
       final DailyGpsSummary restored = DailyGpsSummary.fromMap(map);
       expect(restored.trackPoints, hasLength(2));
-      expect(restored.trackPoints!.first.latitude,
-          closeTo(points.first.latitude, 1e-5));
+      expect(
+        restored.trackPoints!.first.latitude,
+        closeTo(points.first.latitude, 1e-5),
+      );
       expect(restored.trackPoints!.first.hasSpeed, isTrue);
       expect(restored.trackPoints!.last.detectedActivity, TrackPoint.still);
     });
@@ -261,7 +264,10 @@ void main() {
     test('track points do not change value identity', () {
       // Two summaries for the same day with the same metrics stay equal even
       // though their point lists differ: identity is the day's numbers.
-      final DailyGpsSummary withoutPoints = DailyGpsSummary(date: day, totalKm: 2);
+      final DailyGpsSummary withoutPoints = DailyGpsSummary(
+        date: day,
+        totalKm: 2,
+      );
       final DailyGpsSummary withPoints = DailyGpsSummary(
         date: day,
         totalKm: 2,

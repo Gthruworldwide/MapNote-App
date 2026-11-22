@@ -272,7 +272,10 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(item.event.type.icon, color: item.event.type.color(scheme)),
+                    Icon(
+                      item.event.type.icon,
+                      color: item.event.type.color(scheme),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -291,13 +294,14 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
                         '${l10n.mps2Unit}',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
                       ),
                     ),
                     Text(
-                      MaterialLocalizations.of(
-                        sheetContext,
-                      ).formatTimeOfDay(
+                      MaterialLocalizations.of(sheetContext).formatTimeOfDay(
                         TimeOfDay.fromDateTime(item.event.startedAt),
                       ),
                       style: theme.textTheme.bodyMedium?.copyWith(

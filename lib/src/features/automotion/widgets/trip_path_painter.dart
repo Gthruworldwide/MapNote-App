@@ -158,7 +158,7 @@ class TripPathPainter extends CustomPainter {
       Paint()..color = scheme.primary.withValues(alpha: 0.16),
     );
     canvas.drawCircle(center, 6.5, Paint()..color = scheme.primary);
-    canvas.drawCircle(center, 2.6, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 2.6, Paint()..color = scheme.onPrimary);
   }
 
   /// The "where the trip ended" pin, anchored so its tip sits on the vertex.
@@ -177,7 +177,7 @@ class TripPathPainter extends CustomPainter {
       ..close();
     canvas.drawPath(tail, Paint()..color = scheme.error);
     canvas.drawCircle(head, 7.6 * s, Paint()..color = scheme.error);
-    canvas.drawCircle(head, 3 * s, Paint()..color = Colors.white);
+    canvas.drawCircle(head, 3 * s, Paint()..color = scheme.onError);
   }
 
   @override

@@ -1,6 +1,7 @@
 {
   "@@locale": "ar",
   "appTitle": "MapNote",
+  "betaBadge": "BETA",
   "placesTitle": "أماكني",
   "searchHint": "ابحث بالاسم أو الملاحظات",
   "addPlace": "احفظ الموقع الحالي",
@@ -174,6 +175,33 @@
   "autoMotionLast7Days": "آخر ٧ أيام",
   "autoMotionLast30Days": "آخر ٣٠ يومًا",
   "autoMotionDaysRecorded": "{count} أيام مسجّلة",
+  "autoMotionTotalGpsDistance": "إجمالي مسافة GPS: {distance}",
+  "@autoMotionTotalGpsDistance": {
+    "description": "إجمالي المسافة الخام المسجّلة عبر GPS في فترة، بما يشير إلى المسافة غير المصنّفة حسب نمط الحركة.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "autoMotionAttributedDistance": "المسافة المصنّفة: {distance}",
+  "@autoMotionAttributedDistance": {
+    "description": "المسافة المنسوبة إلى المشي أو الركض أو المركبة خلال الفترة.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "autoMotionUnattributedGps": "GPS غير مصنّف: {distance}",
+  "@autoMotionUnattributedGps": {
+    "description": "المسافة الخام المتبقية بعد تفصيل الأنماط؛ لا تُهمَل صامتةً.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "@autoMotionDaysRecorded": {
     "placeholders": {
       "count": {
@@ -184,6 +212,7 @@
   "autoMotionCustomRange": "نطاق مخصص",
   "customDateRange": "نطاق تاريخ مخصص",
   "exportMotionData": "تصدير بيانات الحركة",
+  "releaseChannel": "v1.0.7-beta",
   "exportFormatCsv": "CSV",
   "exportFormatJson": "JSON",
   "zeroCoordinatesNotice": "التصدير لا يحتوي على إحداثيات موقع.",
@@ -282,13 +311,44 @@
   "scoreGood": "جيد",
   "scoreFair": "مقبول",
   "scorePoor": "ضعيف",
+  "ecoScoreSemantics": "{title}، درجة: {score} من 100، {feedback}، {quality}",
+  "@ecoScoreSemantics": {
+    "description": "تسمية إمكانية الوصول لبطاقة القيادة الاقتصادية، مبنية من مقاطع مترجمة بدل سلسلة إنجليزية.",
+    "placeholders": {
+      "title": { "type": "String" },
+      "score": { "type": "int" },
+      "feedback": { "type": "String" },
+      "quality": { "type": "String" }
+    }
+  },
+  "ecoScoreOutOf100": "درجة القيادة الاقتصادية: {score} من 100",
+  "@ecoScoreOutOf100": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "effectiveGForceReading": "قوة الجاذبية الفعلية: {value} G",
+  "@effectiveGForceReading": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "maxLateralGForceReading": "أقوى قوة جانبية: {value} G",
+  "@maxLateralGForceReading": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "routeQualityGood": "GPS: جيد",
+  "routeQualityFair": "GPS: مقبول",
+  "routeQualityNeedsImprovement": "GPS: يحتاج تحسين",
   "locationChipServiceOff": "الموقع متوقف — اضغط للتفعيل",
   "locationChipPermissionDenied": "إذن الموقع مطلوب — اضغط للسماح",
   "locationChipDeniedForever": "الموقع محظور — اضغط لفتح الإعدادات",
   "errorGeneric": "حدث خطأ ما",
   "about": "حول",
-  "version": "الإصدار",
-  "aboutDescription": "يحفظ MapNote أماكنك المفضلة دون اتصال ويزامنها إلى جوجل درايف الخاص بك. يتم فتح التنقل في تطبيق الخرائط الذي تستخدمه بالفعل.",
+  "version": "v1.0.7-beta",
+  "aboutDescription": "يحفظ MapNote أماكنك المفضلة دون اتصال ويزامنها إلى جوجل درايف الخاص بك. يتم فتح التنقل في تطبيق الخرائط الذي تستخدمه. قناة: beta.",
   "addLocation": "إضافة موقع",
   "addCurrentLocation": "الموقع الحالي",
   "addCurrentLocationSubtitle": "استخدم موقع جهازك عبر GPS",
@@ -940,7 +1000,7 @@
   "stationContactRoleSupport": "🎧 مسؤول دعم / عمليات",
   "stationContactRoleStaff": "💼 موظف شركة",
   "stationContactsSectionTitle": "جهات الاتصال والمسؤولين",
-  "stationContactAdd": "+ إضافة / اقتراح جهة اتصال",
+  "stationContactAdd": "إضافة / اقتراح جهة اتصال",
   "stationContactDeleted": "تم حذف المسؤول بنجاح",
   "stationShareFormattedText": "⛽ *بيانات محطة الوقود - Manex*\n📍 *المحطة:* {stationName} ({stationId})\n🗺️ *رابط الموقع (Google Maps):*\n{mapLink}",
   "@stationShareFormattedText": {

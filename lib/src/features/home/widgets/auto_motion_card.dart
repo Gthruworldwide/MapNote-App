@@ -37,9 +37,7 @@ class AutoMotionCard extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const AutoMotionScreen(),
-          ),
+          MaterialPageRoute<void>(builder: (_) => const AutoMotionScreen()),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -96,6 +94,12 @@ class AutoMotionCard extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              MotionMetric(
+                icon: Icons.directions_walk_outlined,
+                label: l10n.motionHistorySteps,
+                value: '${state.stepCount}',
               ),
               // A refused start is never silent: explain why tracking is down and
               // offer a one-tap fix that re-reads status and restarts the tracker.

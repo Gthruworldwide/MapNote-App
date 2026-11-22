@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../services/motion_score.dart';
+import '../../../services/motion_tuning.dart';
 import '../domain/eco_score_model.dart';
 import 'score_gauge_widget.dart';
 
@@ -8,25 +9,22 @@ import 'score_gauge_widget.dart';
 extension RouteQualityExtension on EcoScoreModel {
   /// GPS quality label based on the implicit accuracy of the trip's fixes.
   ///
-  
-
-  String get gpsQualityLabel {
-    // A simple heuristic: if the score is high and there are few maneuvers,
-    // assume good GPS quality. In a full implementation, this would receive
-    // the per-fix accuracy from the tracker.
-    if (score >= 85 && totalEvents <= 2) return 'GPS: Good';
-    if (score >= 70) return 'GPS: Fair';
-    return 'GPS: Needs improvement';
+  /// This is a cheap heuristic over the already-computed score and event count;
+  /// the full implementation can swap in per-fix accuracy without touching the
+  /// widget.
+  String gpsQualityLabel(AppLocalizations l10n) {
+    if (score >= MotionTuning.scoreExcellentMin && totalEvents <= 2) {
+      return l10n.routeQualityGood;
+    }
+    if (score >= MotionTuning.scoreGoodMin) return l10n.routeQualityFair;
+    return l10n.routeQualityNeedsImprovement;
   }
 }
 
 /// A dashboard card presenting the Eco-Driving & Safety Score, event tallies,
 /// and live G-Force metrics.
 class EcoDrivingDashboardCard extends StatelessWidget {
-  const EcoDrivingDashboardCard({
-    super.key,
-    required this.ecoScore,
-  });
+  const EcoDrivingDashboardCard({super.key, required this.ecoScore});
 
   final EcoScoreModel ecoScore;
 
@@ -51,7 +49,12 @@ class EcoDrivingDashboardCard extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: '${l10n.motionSummaryTitle}, score: ${ecoScore.score} out of 100, ${_feedbackText(l10n)}, ${ecoScore.gpsQualityLabel}',
+      label: l10n.ecoScoreSemantics(
+        l10n.motionSummaryTitle,
+        ecoScore.score,
+        _feedbackText(l10n),
+        ecoScore.gpsQualityLabel(l10n),
+      ),
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -70,8 +73,10 @@ class EcoDrivingDashboardCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer,
                       borderRadius: BorderRadius.circular(12),
@@ -126,15 +131,25 @@ class EcoDrivingDashboardCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '${l10n.telemetryGForce}: ${ecoScore.currentGForce.toStringAsFixed(2)} G',
+                    l10n.effectiveGForceReading(
+                      ecoScore.currentGForce.toStringAsFixed(2),
+                    ),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
                   Text(
-                    'Max Lat G: ${ecoScore.maxLateralGForce.toStringAsFixed(2)} G',
+                    l10n.maxLateralGForceReading(
+                      ecoScore.maxLateralGForce.toStringAsFixed(2),
+                    ),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
                 ],
@@ -172,6 +187,7 @@ class _MetricItem extends StatelessWidget {
           value,
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.bold,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
         ),
         Text(

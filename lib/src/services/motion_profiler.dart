@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'motion_sensor_hub.dart';
+import 'motion_tuning.dart';
 import 'transport_classifier.dart';
 
 /// What a detected driving maneuver was.
@@ -106,16 +107,16 @@ class DrivingEvent {
 /// directly with no stream at all.
 class MotionBehaviorAnalyzer {
   MotionBehaviorAnalyzer({
-    this.harshAccelerationThresholdMps2 = 3.5,
-    this.harshBrakingThresholdMps2 = 4.0,
-    this.minEventDuration = const Duration(seconds: 1),
-    this.eventCooldown = const Duration(seconds: 10),
-    this.minSpeedGap = const Duration(milliseconds: 300),
-    this.maxSpeedGap = const Duration(seconds: 10),
-    this.accelEmaAlpha = 0.5,
-    this.movingVarianceRms = 0.28,
+    this.harshAccelerationThresholdMps2 = MotionTuning.harshAccelerationMps2,
+    this.harshBrakingThresholdMps2 = MotionTuning.harshBrakingMps2,
+    this.minEventDuration = MotionTuning.minEventDuration,
+    this.eventCooldown = MotionTuning.eventCooldown,
+    this.minSpeedGap = MotionTuning.minSpeedGap,
+    this.maxSpeedGap = MotionTuning.maxSpeedGap,
+    this.accelEmaAlpha = MotionTuning.accelEmaAlpha,
+    this.movingVarianceRms = MotionTuning.movingVarianceRms,
     this.gateOnVehicle = true,
-    this.varianceWindowSamples = 32,
+    this.varianceWindowSamples = MotionTuning.varianceWindowSamples,
     this.accelerometer,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
@@ -217,6 +218,8 @@ class MotionBehaviorAnalyzer {
   bool _armedBrake = false;
   bool _armedVarianceConfirmed = false;
   DateTime? _lastEventAt;
+  final Map<DrivingEventType, DateTime> _lastEventAtByType =
+      <DrivingEventType, DateTime>{};
 
   /// Feeds one raw accelerometer sample (m/s², gravity included) into the
   /// variance window. Equivalent to [feed].
@@ -274,14 +277,16 @@ class MotionBehaviorAnalyzer {
     }
     final double dtSeconds =
         now.difference(lastAt).inMicroseconds / Duration.microsecondsPerSecond;
-    if (dtSeconds < minSpeedGap.inMicroseconds / Duration.microsecondsPerSecond) {
+    if (dtSeconds <
+        minSpeedGap.inMicroseconds / Duration.microsecondsPerSecond) {
       // Too close to difference reliably: keep the previous anchor so the
       // next usable pair spans a meaningful interval.
       return;
     }
     _lastSpeedAt = now;
     _lastSpeedMps = metersPerSecond;
-    if (dtSeconds > maxSpeedGap.inMicroseconds / Duration.microsecondsPerSecond) {
+    if (dtSeconds >
+        maxSpeedGap.inMicroseconds / Duration.microsecondsPerSecond) {
       // Too far apart: whatever happened in the hole cannot be attributed to
       // one maneuver. Settle any armed window and restart the timeline.
       _settle(now);
@@ -289,11 +294,20 @@ class MotionBehaviorAnalyzer {
       return;
     }
 
-    final double raw = (metersPerSecond - lastMps) / dtSeconds;
+    final double? raw = MotionMath.accelerationFromSpeeds(
+      fromMps: lastMps,
+      toMps: metersPerSecond,
+      elapsed: now.difference(lastAt),
+    );
+    if (raw == null) {
+      _settle(now);
+      _accelerationEma = null;
+      return;
+    }
     final double? previous = _accelerationEma;
     _accelerationEma = previous == null
         ? raw
-        : previous + accelEmaAlpha * (raw - previous);
+        : MotionMath.ema(previous: previous, sample: raw, alpha: accelEmaAlpha);
 
     final double estimate = _accelerationEma!;
     if (estimate >= harshAccelerationThresholdMps2) {
@@ -329,6 +343,15 @@ class MotionBehaviorAnalyzer {
   /// Returns whether the event was recorded.
   bool observeDrivingEvent(DrivingEvent event) {
     if (!isVehicleContext) return false;
+    final DateTime? lastAt = _lastEventAtByType[event.type];
+    if (!MotionMath.cooldownAllows(
+      at: event.startedAt,
+      cooldown: eventCooldown,
+      last: lastAt,
+    )) {
+      return false;
+    }
+    _lastEventAtByType[event.type] = event.startedAt;
     _events.add(event);
     if (!_onEvent.isClosed) _onEvent.add(event);
     return true;
@@ -350,6 +373,21 @@ class MotionBehaviorAnalyzer {
     _armedBrake = false;
     _armedVarianceConfirmed = false;
     _lastEventAt = null;
+    _lastEventAtByType.clear();
+  }
+
+  /// Re-aligns the speed timeline after app resume/backgrounding.
+  ///
+  /// The next speed reading becomes a new anchor instead of producing a
+  /// potentially huge delta from stale pre-background state.
+  void realignAfterResume() {
+    _lastSpeedMps = null;
+    _lastSpeedAt = null;
+    _accelerationEma = null;
+    _armedSince = null;
+    _armedPeakAbs = 0;
+    _armedBrake = false;
+    _armedVarianceConfirmed = false;
   }
 
   /// Starts, extends or direction-flips the armed window.
@@ -391,17 +429,25 @@ class MotionBehaviorAnalyzer {
     if (duration < minEventDuration) return;
     if (!varianceConfirmed) return;
     if (!isVehicleContext) return;
-    final DateTime? lastEventAt = _lastEventAt;
-    if (lastEventAt != null && now.difference(lastEventAt) < eventCooldown) {
+    final DrivingEventType type = brake
+        ? DrivingEventType.harshBraking
+        : DrivingEventType.harshAcceleration;
+    final DateTime? lastEventAt = _lastEventAtByType[type] ?? _lastEventAt;
+    if (!MotionMath.cooldownAllows(
+      at: now,
+      cooldown: eventCooldown,
+      last: lastEventAt,
+    )) {
       return;
     }
     final DrivingEvent event = DrivingEvent(
-      type: brake ? DrivingEventType.harshBraking : DrivingEventType.harshAcceleration,
+      type: type,
       peakMps2: brake ? -peakAbs : peakAbs,
       startedAt: since,
       duration: duration,
     );
     _lastEventAt = now;
+    _lastEventAtByType[type] = now;
     _events.add(event);
     if (!_onEvent.isClosed) _onEvent.add(event);
   }

@@ -77,11 +77,10 @@ import '../services/polyline_smoother.dart';
 import '../services/sampling_target.dart';
 import '../services/manager_contact_service.dart';
 import '../services/navigation_service.dart';
-import '../services/pedometer_steps.dart';
 import '../services/route_milestones.dart';
 import '../services/share_intent_service.dart';
 import '../services/smart_clipboard_service.dart';
-import '../services/step_meter.dart';
+import '../services/step_counter_service.dart';
 import '../services/transport_classifier.dart';
 
 // ---------------------------------------------------------------------------
@@ -155,15 +154,15 @@ final Provider<LocationService> locationServiceProvider =
 /// per consumer. It is reference-counted: the moment the last consumer releases
 /// (a tracked stop, or an idle pause) the handle is cancelled outright and the
 /// receiver can sleep. See [LocationHub] and `AGENT_SKILLS.md` §6.
-final Provider<LocationHub> locationHubProvider = Provider<LocationHub>(
-  (Ref ref) {
-    final LocationHub hub = LocationHub(
-      locations: ref.watch(locationServiceProvider),
-    );
-    ref.onDispose(hub.dispose);
-    return hub;
-  },
-);
+final Provider<LocationHub> locationHubProvider = Provider<LocationHub>((
+  Ref ref,
+) {
+  final LocationHub hub = LocationHub(
+    locations: ref.watch(locationServiceProvider),
+  );
+  ref.onDispose(hub.dispose);
+  return hub;
+});
 
 /// The single subscriber to the native motion channel: it fans sensor samples
 /// out to the trackers' movement signal, the transport-mode classifier and
@@ -176,27 +175,31 @@ final Provider<MotionSensorHub> motionSensorHubProvider =
       return hub;
     });
 
-/// Hardware pedometer bridge (see [StepMeter]) over the `pedometer` plugin.
+/// Hardware pedometer bridge (single source of truth) over the `pedometer`
+/// plugin.
 ///
-/// The plugin is the **only** owner of the OS step counter (`hardwareStepCount`
-/// → Android `TYPE_STEP_COUNTER` / iOS `CMPedometer`), so MapNote holds one
-/// sensor registration rather than one per consumer. One app-wide instance: the
-/// tracker starts and stops it with its own lifecycle (holding the hardware feed
-/// open while a trip records), so the step counter is never sampled while both
-/// tracking toggles are off.
-final Provider<StepMeter> stepMeterProvider = Provider<StepMeter>((Ref ref) {
-  final StepMeter meter = StepMeter(stepCounts: hardwareStepCount);
-  ref.onDispose(meter.dispose);
-  return meter;
-});
+/// The service owns platform permission checks/request, the hardware feed, and
+/// absolute-to-delta conversion. One app-wide instance: the tracker starts and
+/// stops it with its own lifecycle so the step counter is never sampled while
+/// tracking is off.
+final Provider<StepCounterService> stepCounterServiceProvider =
+    Provider<StepCounterService>((Ref ref) {
+      final StepCounterService service = StepCounterService();
+      ref.onDispose(service.dispose);
+      return service;
+    });
+
+/// Backward-compatible alias while callers migrate to [StepCounterService].
+@Deprecated('Use stepCounterServiceProvider')
+final Provider<StepCounterService> stepMeterProvider =
+    stepCounterServiceProvider;
 
 /// Movement evidence shared by the two daily trackers: an accelerometer-backed
 /// sensor bridge on Android, inert elsewhere. The trackers refcount it, so the
 /// accelerometer only samples while one of them is actually running. Draws
 /// from [motionSensorHubProvider] so the shared hardware feed is never opened
 /// twice.
-final Provider<MotionSignal> motionSignalProvider =
-    Provider<MotionSignal>(
+final Provider<MotionSignal> motionSignalProvider = Provider<MotionSignal>(
   (Ref ref) => SensorMotionSignal(hub: ref.watch(motionSensorHubProvider)),
 );
 
@@ -252,18 +255,20 @@ final Provider<StationaryIdleDetector> stationaryIdleDetectorProvider =
 /// share one subscription and the verdict cannot be double-counted.
 final Provider<StreamSubscription<MotionState>> idleOrchestratorBridgeProvider =
     Provider<StreamSubscription<MotionState>>((Ref ref) {
-  final AdaptiveEngineOrchestrator orchestrator =
-      ref.read(adaptiveEngineOrchestratorProvider);
-  final StationaryIdleDetector detector =
-      ref.read(stationaryIdleDetectorProvider);
-  final StreamSubscription<MotionState> subscription =
-      detector.stateChanges.listen((MotionState state) {
-    if (!ref.mounted) return;
-    orchestrator.observeIdle(state == MotionState.stationary);
-  });
-  ref.onDispose(() => unawaited(subscription.cancel()));
-  return subscription;
-});
+      final AdaptiveEngineOrchestrator orchestrator = ref.read(
+        adaptiveEngineOrchestratorProvider,
+      );
+      final StationaryIdleDetector detector = ref.read(
+        stationaryIdleDetectorProvider,
+      );
+      final StreamSubscription<MotionState> subscription = detector.stateChanges
+          .listen((MotionState state) {
+            if (!ref.mounted) return;
+            orchestrator.observeIdle(state == MotionState.stationary);
+          });
+      ref.onDispose(() => unawaited(subscription.cancel()));
+      return subscription;
+    });
 
 /// On-device motion analytics: the vehicle-frame classifier that turns the
 /// accelerometer into hard brakes, harsh launches, sharp turns, speed bumps and
@@ -341,7 +346,9 @@ final Provider<DeadReckoningService> deadReckoningServiceProvider =
 /// platform streams.
 final Provider<FusedLocationService> fusedLocationServiceProvider =
     Provider<FusedLocationService>((Ref ref) {
-      return FusedLocationService(locationService: ref.watch(locationServiceProvider));
+      return FusedLocationService(
+        locationService: ref.watch(locationServiceProvider),
+      );
     });
 
 /// Phase-1 daily GPS tracker (distance + max speed while the app is open).
@@ -377,7 +384,7 @@ final Provider<AutoMotionService> autoMotionServiceProvider =
         stationaryDetector: ref.watch(stationaryIdleDetectorProvider),
         // The pedometer: drained once per accepted fix, so every recorded
         // point carries the steps since the previous one.
-        stepMeter: ref.watch(stepMeterProvider),
+        stepCounter: ref.watch(stepCounterServiceProvider),
         // Stamps each recorded fix with the shared sensor verdict so
         // classification can recognise a car crawling at walking speed.
         activityHint: () => _activityHintOf(classifier.mode),
@@ -404,8 +411,8 @@ String _activityHintOf(TransportMode mode) {
 /// trackers alive while MapNote is backgrounded.
 final Provider<ForegroundTrackingService> foregroundTrackingServiceProvider =
     Provider<ForegroundTrackingService>(
-  (Ref ref) => ForegroundTrackingService(),
-);
+      (Ref ref) => ForegroundTrackingService(),
+    );
 
 /// Sensor-driven sampling stack: the shared accelerometer feed, the transport
 /// classifier whose verdicts drive the adaptive sampling profile, the
@@ -485,10 +492,10 @@ class AdaptiveTrackingStack {
 /// The shared sensor-driven sampling stack (see [AdaptiveTrackingStack]).
 final Provider<AdaptiveTrackingStack> adaptiveTrackingStackProvider =
     Provider<AdaptiveTrackingStack>((Ref ref) {
-  final AdaptiveTrackingStack stack = AdaptiveTrackingStack();
-  ref.onDispose(stack.cancel);
-  return stack;
-});
+      final AdaptiveTrackingStack stack = AdaptiveTrackingStack();
+      ref.onDispose(stack.cancel);
+      return stack;
+    });
 
 final Provider<NavigationService> navigationServiceProvider =
     Provider<NavigationService>((Ref ref) {
@@ -504,8 +511,7 @@ final Provider<ShareIntentService> shareIntentServiceProvider =
 
 /// Dials / messages a station manager from the place-detail screen.
 final Provider<ManagerContactService> managerContactServiceProvider =
-    Provider<ManagerContactService>(
-        (Ref ref) => const ManagerContactService());
+    Provider<ManagerContactService>((Ref ref) => const ManagerContactService());
 
 /// Spots raw Plus Codes in the clipboard so the app can offer a one-tap import.
 final Provider<SmartClipboardService> smartClipboardServiceProvider =
@@ -518,10 +524,12 @@ final Provider<SmartClipboardService> smartClipboardServiceProvider =
 /// When cloud AI is enabled and a Geoapify key is configured, attempts Geoapify
 /// reverse geocoding first, then falls back to the native geocoder automatically.
 final Provider<GeocodingService> geocodingServiceProvider =
-    Provider<GeocodingService>((Ref ref) => GeocodingService(
-      isCloudEnabled: ref.watch(cloudGeocodingEnabledProvider),
-      geoApifyClient: ref.watch(geoApifyClientProvider),
-    ));
+    Provider<GeocodingService>(
+      (Ref ref) => GeocodingService(
+        isCloudEnabled: ref.watch(cloudGeocodingEnabledProvider),
+        geoApifyClient: ref.watch(geoApifyClientProvider),
+      ),
+    );
 
 final Provider<BiometricService> biometricServiceProvider =
     Provider<BiometricService>((Ref ref) => const BiometricService());
@@ -589,8 +597,8 @@ final Provider<AppObserverService> appObserverServiceProvider =
 /// build; it holds no resources, so nothing needs disposing.
 final Provider<AdaptiveEngineOrchestrator> adaptiveEngineOrchestratorProvider =
     Provider<AdaptiveEngineOrchestrator>(
-  (Ref ref) => AdaptiveEngineOrchestrator(),
-);
+      (Ref ref) => AdaptiveEngineOrchestrator(),
+    );
 
 /// The activity gate: still/walking vs a confirmed road vehicle.
 ///
@@ -622,11 +630,9 @@ final Provider<MotionGate> motionGateProvider = Provider<MotionGate>((Ref ref) {
 /// AES-256 key for the adaptive-profile box, kept in the platform keystore.
 final Provider<AdaptiveProfileKeyStore> adaptiveProfileKeyStoreProvider =
     Provider<AdaptiveProfileKeyStore>(
-  (Ref ref) => const AdaptiveProfileKeyStore(
-    read: _readSecret,
-    write: _writeSecret,
-  ),
-);
+      (Ref ref) =>
+          const AdaptiveProfileKeyStore(read: _readSecret, write: _writeSecret),
+    );
 
 /// The learned per-device motion profile (vibration baselines, thresholds).
 ///
@@ -662,21 +668,22 @@ final Provider<SelfDiagnosticMonitor> selfDiagnosticMonitorProvider =
 /// settings read is *best-effort*: a container without a Hive box (widget tests,
 /// or a corrupt box) must still get a working guard with the safe defaults rather
 /// than throwing, because the guard is on the vault's critical path.
-final Provider<SessionGuard> sessionGuardProvider = Provider<SessionGuard>(
-  (Ref ref) {
-    final SettingsRepository? settings = _tryReadSettings(ref);
-    final SessionGuard guard = SessionGuard(
-      tokenStore: ref.watch(sessionTokenStoreProvider),
-      inactivityTimeout: Duration(
-        minutes: settings?.sessionTimeoutMinutes ??
-            SessionGuard.defaultInactivityTimeout.inMinutes,
-      ),
-      lockOnDeviceLock: settings?.isLockOnDeviceLockEnabled ?? true,
-    );
-    ref.onDispose(guard.dispose);
-    return guard;
-  },
-);
+final Provider<SessionGuard> sessionGuardProvider = Provider<SessionGuard>((
+  Ref ref,
+) {
+  final SettingsRepository? settings = _tryReadSettings(ref);
+  final SessionGuard guard = SessionGuard(
+    tokenStore: ref.watch(sessionTokenStoreProvider),
+    inactivityTimeout: Duration(
+      minutes:
+          settings?.sessionTimeoutMinutes ??
+          SessionGuard.defaultInactivityTimeout.inMinutes,
+    ),
+    lockOnDeviceLock: settings?.isLockOnDeviceLockEnabled ?? true,
+  );
+  ref.onDispose(guard.dispose);
+  return guard;
+});
 
 /// Reads [settingsRepositoryProvider], or `null` when it is unavailable.
 ///
@@ -700,10 +707,12 @@ class SessionTimeoutController extends Notifier<int> {
   int build() => ref.watch(settingsRepositoryProvider).sessionTimeoutMinutes;
 
   Future<void> setMinutes(int minutes) async {
-    await ref.read(settingsRepositoryProvider).setSessionTimeoutMinutes(minutes);
-    ref.read(sessionGuardProvider).setInactivityTimeout(
-          Duration(minutes: minutes),
-        );
+    await ref
+        .read(settingsRepositoryProvider)
+        .setSessionTimeoutMinutes(minutes);
+    ref
+        .read(sessionGuardProvider)
+        .setInactivityTimeout(Duration(minutes: minutes));
     state = minutes;
   }
 }
@@ -720,7 +729,8 @@ final NotifierProvider<SessionTimeoutController, int> sessionTimeoutProvider =
 /// effect without a restart.
 class LockOnDeviceLockController extends Notifier<bool> {
   @override
-  bool build() => ref.watch(settingsRepositoryProvider).isLockOnDeviceLockEnabled;
+  bool build() =>
+      ref.watch(settingsRepositoryProvider).isLockOnDeviceLockEnabled;
 
   Future<void> setEnabled(bool value) async {
     await ref
@@ -733,10 +743,9 @@ class LockOnDeviceLockController extends Notifier<bool> {
 
 /// Whether the vault locks the moment the device does.
 final NotifierProvider<LockOnDeviceLockController, bool>
-    lockOnDeviceLockProvider =
-    NotifierProvider<LockOnDeviceLockController, bool>(
-      LockOnDeviceLockController.new,
-    );
+lockOnDeviceLockProvider = NotifierProvider<LockOnDeviceLockController, bool>(
+  LockOnDeviceLockController.new,
+);
 
 /// Whether the biometric (encrypted) vault is offered.
 ///
@@ -749,9 +758,7 @@ class BiometricVaultEnabledController extends Notifier<bool> {
   bool build() => ref.watch(settingsRepositoryProvider).isBiometricVaultEnabled;
 
   Future<void> setEnabled(bool value) async {
-    await ref
-        .read(settingsRepositoryProvider)
-        .setBiometricVaultEnabled(value);
+    await ref.read(settingsRepositoryProvider).setBiometricVaultEnabled(value);
     state = value;
   }
 }
@@ -789,9 +796,9 @@ final Provider<DeviceLockDetector> deviceLockDetectorProvider =
 /// next transition.
 final StreamProvider<InteractionContext> interactionContextProvider =
     StreamProvider<InteractionContext>((Ref ref) {
-  final DeviceLockDetector detector = ref.watch(deviceLockDetectorProvider);
-  return _contextStream(detector);
-});
+      final DeviceLockDetector detector = ref.watch(deviceLockDetectorProvider);
+      return _contextStream(detector);
+    });
 
 Stream<InteractionContext> _contextStream(DeviceLockDetector detector) async* {
   yield detector.context;
@@ -800,9 +807,7 @@ Stream<InteractionContext> _contextStream(DeviceLockDetector detector) async* {
 
 /// Platform-keystore-backed store for the opaque session token.
 final Provider<SessionTokenStore> sessionTokenStoreProvider =
-    Provider<SessionTokenStore>(
-  (Ref ref) => const SecureSessionTokenStore(),
-);
+    Provider<SessionTokenStore>((Ref ref) => const SecureSessionTokenStore());
 
 /// Reads a secret from the platform keystore (adapter for the profile key).
 Future<String?> _readSecret(String key) =>
@@ -889,26 +894,21 @@ final Provider<GeminiClient> geminiClientProvider = Provider<GeminiClient>((
 
 /// Optional Geoapify client (only active when an API key is configured AND
 /// cloud AI is enabled in Settings). Falls back to native [package:geocoding].
-final Provider<GeoapifyClient> geoApifyClientProvider = Provider<GeoapifyClient>((
-  Ref ref,
-) {
-  final bool geocodingEnabled = ref.watch(cloudGeocodingEnabledProvider);
-  final String geoApiKey = AppConfig.geoApiKey;
+final Provider<GeoapifyClient> geoApifyClientProvider =
+    Provider<GeoapifyClient>((Ref ref) {
+      final bool geocodingEnabled = ref.watch(cloudGeocodingEnabledProvider);
+      final String geoApiKey = AppConfig.geoApiKey;
 
-  if (!geocodingEnabled || geoApiKey.isEmpty) {
-    // Return a client that immediately reports unconfigured.
-    // The caller checks `isConfigured` before making requests.
-    return GeoapifyClient(
-      apiKey: '',
-    );
-  }
+      if (!geocodingEnabled || geoApiKey.isEmpty) {
+        // Return a client that immediately reports unconfigured.
+        // The caller checks `isConfigured` before making requests.
+        return GeoapifyClient(apiKey: '');
+      }
 
-  final GeoapifyClient client = GeoapifyClient(
-    apiKey: geoApiKey,
-  );
-  ref.onDispose(() => client.close());
-  return client;
-});
+      final GeoapifyClient client = GeoapifyClient(apiKey: geoApiKey);
+      ref.onDispose(() => client.close());
+      return client;
+    });
 
 /// Facade combining the local engine with the optional cloud client.
 final Provider<AgentService> agentServiceProvider = Provider<AgentService>((
@@ -1004,10 +1004,9 @@ gpsTrackingControllerProvider =
 
 /// Whether AutoMotion is enabled (Settings → AutoMotion).
 final NotifierProvider<AutoMotionEnabledController, bool>
-autoMotionEnabledProvider =
-    NotifierProvider<AutoMotionEnabledController, bool>(
-      AutoMotionEnabledController.new,
-    );
+autoMotionEnabledProvider = NotifierProvider<AutoMotionEnabledController, bool>(
+  AutoMotionEnabledController.new,
+);
 
 /// Live AutoMotion dashboard state surfaced by the Home card.
 final NotifierProvider<AutoMotionController, AutoMotionState>
@@ -1071,9 +1070,7 @@ class PlacesNotifier extends AsyncNotifier<List<Place>> {
     // Single funnel for every add/edit save path: no names, notes or
     // coordinates are sent (see AnalyticsService's privacy note).
     unawaited(
-      ref
-          .read(analyticsServiceProvider)
-          .logEvent(AnalyticsEvents.placeSaved),
+      ref.read(analyticsServiceProvider).logEvent(AnalyticsEvents.placeSaved),
     );
     await _refresh();
   }
@@ -1371,8 +1368,8 @@ class SyncController extends Notifier<SyncState> {
         status: execution.hasConflicts
             ? SyncStatus.conflict
             : (outcome == SyncOutcome.skippedNotSignedIn
-                ? SyncStatus.skipped
-                : SyncStatus.success),
+                  ? SyncStatus.skipped
+                  : SyncStatus.success),
         outcome: outcome,
         conflicts: execution.merge?.conflicts ?? const <SyncConflict>[],
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
@@ -1463,14 +1460,17 @@ class SyncController extends Notifier<SyncState> {
     state = state.copyWith(status: SyncStatus.syncing, clearError: true);
     try {
       await _ensureSessionForDrive();
-      final SyncExecution execution =
-          await ref.read(syncRepositoryProvider).restore();
+      final SyncExecution execution = await ref
+          .read(syncRepositoryProvider)
+          .restore();
       health.log(
         HealthEventType.syncSucceeded,
         data: <String, Object?>{'kind': 'restore'},
       );
       state = SyncState(
-        status: execution.hasConflicts ? SyncStatus.conflict : SyncStatus.success,
+        status: execution.hasConflicts
+            ? SyncStatus.conflict
+            : SyncStatus.success,
         outcome: execution.hasConflicts
             ? SyncOutcome.conflictsDetected
             : SyncOutcome.restored,
@@ -1503,7 +1503,9 @@ class SyncController extends Notifier<SyncState> {
           .read(syncRepositoryProvider)
           .importRecoveryBackup(raw);
       state = SyncState(
-        status: execution.hasConflicts ? SyncStatus.conflict : SyncStatus.success,
+        status: execution.hasConflicts
+            ? SyncStatus.conflict
+            : SyncStatus.success,
         outcome: execution.outcome,
         conflicts: execution.merge?.conflicts ?? const <SyncConflict>[],
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
@@ -1532,15 +1534,18 @@ class SyncController extends Notifier<SyncState> {
     state = state.copyWith(status: SyncStatus.syncing, clearError: true);
     try {
       await _ensureSessionForDrive();
-      final SyncExecution execution =
-          await ref.read(syncRepositoryProvider).resolveConflict(
-                conflict,
-                choice,
-                resolve: (SyncConflict c, SyncResolution r) =>
-                    const SyncMerger().resolve(c, r),
-              );
+      final SyncExecution execution = await ref
+          .read(syncRepositoryProvider)
+          .resolveConflict(
+            conflict,
+            choice,
+            resolve: (SyncConflict c, SyncResolution r) =>
+                const SyncMerger().resolve(c, r),
+          );
       state = SyncState(
-        status: execution.hasConflicts ? SyncStatus.conflict : SyncStatus.success,
+        status: execution.hasConflicts
+            ? SyncStatus.conflict
+            : SyncStatus.success,
         outcome: execution.outcome,
         conflicts: execution.merge?.conflicts ?? const <SyncConflict>[],
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
@@ -1704,11 +1709,12 @@ class CloudAiController extends Notifier<bool> {
 /// Persists the Geoapify consent flag independently of Gemini consent.
 class CloudGeocodingController extends Notifier<bool> {
   @override
-  bool build() =>
-      ref.watch(settingsRepositoryProvider).isCloudGeocodingEnabled;
+  bool build() => ref.watch(settingsRepositoryProvider).isCloudGeocodingEnabled;
 
   Future<void> setEnabled(bool enabled) async {
-    await ref.read(settingsRepositoryProvider).setCloudGeocodingEnabled(enabled);
+    await ref
+        .read(settingsRepositoryProvider)
+        .setCloudGeocodingEnabled(enabled);
     state = enabled;
   }
 }
@@ -1735,8 +1741,9 @@ class PreferredNavAppController extends Notifier<PreferredNavApp> {
 /// runtime so widgets that need edition-specific UI can read it. Tests that
 /// exercise the work edition must override it explicitly (see
 /// `test/edition_separation_test.dart`).
-final Provider<AppEdition> appEditionProvider =
-    Provider<AppEdition>((Ref ref) => AppEdition.automotion);
+final Provider<AppEdition> appEditionProvider = Provider<AppEdition>(
+  (Ref ref) => AppEdition.automotion,
+);
 
 /// Persists the Smart Insights visibility toggle.
 class SmartInsightsController extends Notifier<bool> {
@@ -1953,11 +1960,11 @@ class GpsTrackingController extends Notifier<GpsTrackingState> {
         .read(adaptiveEngineOrchestratorProvider)
         .profiles
         .listen((EngineProfile profile) {
-      if (!ref.mounted) return;
-      final GpsTrackerService watched = ref.read(gpsTrackerProvider);
-      if (!watched.isTracking) return;
-      unawaited(queue.add(() => applyEngineProfile(watched, profile)));
-    });
+          if (!ref.mounted) return;
+          final GpsTrackerService watched = ref.read(gpsTrackerProvider);
+          if (!watched.isTracking) return;
+          unawaited(queue.add(() => applyEngineProfile(watched, profile)));
+        });
     ref.onDispose(engineProfiles.cancel);
     // The idle detector's verdict reaches the FSM through one shared bridge: a
     // parked device closes the position stream outright, and the accelerometer
@@ -1969,29 +1976,31 @@ class GpsTrackingController extends Notifier<GpsTrackingState> {
     // straight into `applySampling` (as this used to) would silently un-pause
     // an idle stream every time the classifier emitted, which is exactly the
     // background GPS drain the FSM exists to prevent.
-    ref.listen<SamplingProfile>(
-      adaptiveSamplingProvider,
-      (SamplingProfile? previous, SamplingProfile next) {
-        if (!ref.mounted || previous == next) return;
-        final GpsTrackerService watched = ref.read(gpsTrackerProvider);
-        if (!watched.isTracking) return;
-        ref.read(adaptiveEngineOrchestratorProvider).observe(
-              EngineEvidence(
-                trackingActive: true,
-                speedMps: watched.currentSpeedKmh / 3.6,
-                speedFresh: true,
-              ),
-            );
-        unawaited(
-          queue.add(
-            () => applyEngineProfile(
-              watched,
-              ref.read(adaptiveEngineOrchestratorProvider).profile,
+    ref.listen<SamplingProfile>(adaptiveSamplingProvider, (
+      SamplingProfile? previous,
+      SamplingProfile next,
+    ) {
+      if (!ref.mounted || previous == next) return;
+      final GpsTrackerService watched = ref.read(gpsTrackerProvider);
+      if (!watched.isTracking) return;
+      ref
+          .read(adaptiveEngineOrchestratorProvider)
+          .observe(
+            EngineEvidence(
+              trackingActive: true,
+              speedMps: watched.currentSpeedKmh / 3.6,
+              speedFresh: true,
             ),
+          );
+      unawaited(
+        queue.add(
+          () => applyEngineProfile(
+            watched,
+            ref.read(adaptiveEngineOrchestratorProvider).profile,
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
     // Start/stop is driven purely by the enabled flag and every action is
     // chained onto the shared queue. `build` re-runs on each toggle change, so
     // an on→off→on flick queues stop-then-start and the stop always finishes
@@ -2003,16 +2012,15 @@ class GpsTrackingController extends Notifier<GpsTrackingState> {
   /// Starts the tracker (called when the toggle turns on or the app opens).
   Future<void> start() async {
     if (!ref.read(automotionAvailableProvider)) return;
-    await ref.read(_gpsLifecycleQueueProvider).add(
-          () => _startNow(ref.read(gpsTrackerProvider)),
-        );
+    await ref
+        .read(_gpsLifecycleQueueProvider)
+        .add(() => _startNow(ref.read(gpsTrackerProvider)));
   }
 
   /// Stops the tracker and persists today's summary (toggle turned off).
-  Future<void> stop() =>
-      ref.read(_gpsLifecycleQueueProvider).add(
-        () => _stopNow(ref.read(gpsTrackerProvider)),
-      );
+  Future<void> stop() => ref
+      .read(_gpsLifecycleQueueProvider)
+      .add(() => _stopNow(ref.read(gpsTrackerProvider)));
 
   /// Reconciles the live tracker with [enabled]; runs on the serialized queue.
   Future<void> _applyEnabled(GpsTrackerService tracker, bool enabled) =>
@@ -2033,14 +2041,19 @@ class GpsTrackingController extends Notifier<GpsTrackingState> {
       locations: ref.read(locationServiceProvider),
     );
     if (!ref.mounted) return;
-    state = _snapshot(tracker, enabled: true, active: started)
-        .copyWith(unavailable: !started, failure: tracker.failure);
+    state = _snapshot(
+      tracker,
+      enabled: true,
+      active: started,
+    ).copyWith(unavailable: !started, failure: tracker.failure);
     if (started) {
       // Tell the FSM a trip is live *before* the stream is opened, so the
       // orchestrator's first profile is the one that shapes it. Without this the
       // FSM still believes nothing is tracking and answers `idleStandby` for a
       // trip that is actually running.
-      ref.read(adaptiveEngineOrchestratorProvider).observe(
+      ref
+          .read(adaptiveEngineOrchestratorProvider)
+          .observe(
             EngineEvidence(
               trackingActive: true,
               speedMps: tracker.currentSpeedKmh / 3.6,
@@ -2097,8 +2110,11 @@ class GpsTrackingController extends Notifier<GpsTrackingState> {
   /// the accelerometer hardware on for an idle toggle.
   Future<void> _syncAdaptiveStack() async {
     if (!ref.mounted) return;
-    await ref.read(adaptiveTrackingStackProvider).sync(
-          needed: ref.read(gpsTrackerProvider).isTracking ||
+    await ref
+        .read(adaptiveTrackingStackProvider)
+        .sync(
+          needed:
+              ref.read(gpsTrackerProvider).isTracking ||
               ref.read(autoMotionServiceProvider).isTracking,
           hub: ref.read(motionSensorHubProvider),
           classifier: ref.read(transportClassifierProvider),
@@ -2188,10 +2204,7 @@ Future<void> applyTrackingPowerMode(
 /// `GpsTrackerService._effectiveAccuracy`). A hardcoded `true` would hand out
 /// GPS-grade fixes to a parked phone — the "frequently checks your location"
 /// OS warning.
-Future<void> applyEngineProfile(
-  SamplingTarget tracker,
-  EngineProfile profile,
-) {
+Future<void> applyEngineProfile(SamplingTarget tracker, EngineProfile profile) {
   return tracker.applySampling(
     interval: profile.locationInterval,
     accuracy: profile.accuracy,
@@ -2236,6 +2249,7 @@ class AutoMotionState {
     this.walkDurationSeconds = 0,
     this.runDurationSeconds = 0,
     this.vehicleDurationSeconds = 0,
+    this.stepCount = 0,
   });
 
   /// Whether the AutoMotion toggle is currently on.
@@ -2266,6 +2280,9 @@ class AutoMotionState {
   final int runDurationSeconds;
   final int vehicleDurationSeconds;
 
+  /// Steps the hardware pedometer counted today (walk + run segments).
+  final int stepCount;
+
   AutoMotionState copyWith({
     bool? enabled,
     bool? active,
@@ -2280,6 +2297,7 @@ class AutoMotionState {
     int? walkDurationSeconds,
     int? runDurationSeconds,
     int? vehicleDurationSeconds,
+    int? stepCount,
   }) {
     return AutoMotionState(
       enabled: enabled ?? this.enabled,
@@ -2296,6 +2314,7 @@ class AutoMotionState {
       runDurationSeconds: runDurationSeconds ?? this.runDurationSeconds,
       vehicleDurationSeconds:
           vehicleDurationSeconds ?? this.vehicleDurationSeconds,
+      stepCount: stepCount ?? this.stepCount,
     );
   }
 }
@@ -2339,12 +2358,15 @@ class AutoMotionController extends Notifier<AutoMotionState> {
     // verdicts reach the adaptive sampling profile through the shared
     // [AdaptiveTrackingStack], which outlives this controller while either
     // tracker records.)
-    final TransportClassifier classifier =
-        ref.read(transportClassifierProvider);
-    final MotionBehaviorAnalyzer analyzer =
-        ref.read(motionBehaviorAnalyzerProvider);
-    final StreamSubscription<TransportMode> modes =
-        classifier.modes.listen((TransportMode mode) {
+    final TransportClassifier classifier = ref.read(
+      transportClassifierProvider,
+    );
+    final MotionBehaviorAnalyzer analyzer = ref.read(
+      motionBehaviorAnalyzerProvider,
+    );
+    final StreamSubscription<TransportMode> modes = classifier.modes.listen((
+      TransportMode mode,
+    ) {
       if (!ref.mounted) return;
       analyzer.observeTransport(mode);
       // **Evidence only — never an activity verdict.** The transport classifier
@@ -2376,39 +2398,41 @@ class AutoMotionController extends Notifier<AutoMotionState> {
         .read(adaptiveEngineOrchestratorProvider)
         .profiles
         .listen((EngineProfile profile) {
-      if (!ref.mounted) return;
-      final AutoMotionService watched = ref.read(autoMotionServiceProvider);
-      if (!watched.isTracking) return;
-      unawaited(queue.add(() => applyEngineProfile(watched, profile)));
-    });
+          if (!ref.mounted) return;
+          final AutoMotionService watched = ref.read(autoMotionServiceProvider);
+          if (!watched.isTracking) return;
+          unawaited(queue.add(() => applyEngineProfile(watched, profile)));
+        });
     ref.onDispose(engineProfiles.cancel);
     // The transport classifier's verdicts are *evidence* for the FSM, not a
     // separate authority over the stream (see the GPS controller for the full
     // rationale): applying them directly would un-pause an idle stream every
     // time the classifier emitted.
-    ref.listen<SamplingProfile>(
-      adaptiveSamplingProvider,
-      (SamplingProfile? previous, SamplingProfile next) {
-        if (!ref.mounted || previous == next) return;
-        final AutoMotionService watched = ref.read(autoMotionServiceProvider);
-        if (!watched.isTracking) return;
-        ref.read(adaptiveEngineOrchestratorProvider).observe(
-              EngineEvidence(
-                trackingActive: true,
-                speedMps: watched.currentSpeedKmh / 3.6,
-                speedFresh: true,
-              ),
-            );
-        unawaited(
-          queue.add(
-            () => applyEngineProfile(
-              watched,
-              ref.read(adaptiveEngineOrchestratorProvider).profile,
+    ref.listen<SamplingProfile>(adaptiveSamplingProvider, (
+      SamplingProfile? previous,
+      SamplingProfile next,
+    ) {
+      if (!ref.mounted || previous == next) return;
+      final AutoMotionService watched = ref.read(autoMotionServiceProvider);
+      if (!watched.isTracking) return;
+      ref
+          .read(adaptiveEngineOrchestratorProvider)
+          .observe(
+            EngineEvidence(
+              trackingActive: true,
+              speedMps: watched.currentSpeedKmh / 3.6,
+              speedFresh: true,
             ),
+          );
+      unawaited(
+        queue.add(
+          () => applyEngineProfile(
+            watched,
+            ref.read(adaptiveEngineOrchestratorProvider).profile,
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
     // Start/stop is driven purely by the enabled flag and every action is
     // chained onto the shared queue, so an on→off→on flick can no longer race
     // a stray stop against the next start on the one shared tracker.
@@ -2445,7 +2469,9 @@ class AutoMotionController extends Notifier<AutoMotionState> {
   void _onActivityState(ActivityState state) {
     if (!ref.mounted) return;
     final AutoMotionService tracker = ref.read(autoMotionServiceProvider);
-    ref.read(adaptiveEngineOrchestratorProvider).observe(
+    ref
+        .read(adaptiveEngineOrchestratorProvider)
+        .observe(
           EngineEvidence(
             trackingActive: tracker.isTracking,
             activityState: state,
@@ -2458,9 +2484,9 @@ class AutoMotionController extends Notifier<AutoMotionState> {
   /// Starts the tracker (called when the toggle turns on or the app opens).
   Future<void> start() async {
     if (!ref.read(automotionAvailableProvider)) return;
-    await ref.read(_autoMotionLifecycleQueueProvider).add(
-          () => _startNow(ref.read(autoMotionServiceProvider)),
-        );
+    await ref
+        .read(_autoMotionLifecycleQueueProvider)
+        .add(() => _startNow(ref.read(autoMotionServiceProvider)));
   }
 
   /// Reconciles the live tracker with [enabled]; runs on the serialized queue.
@@ -2502,7 +2528,9 @@ class AutoMotionController extends Notifier<AutoMotionState> {
       ref.read(mlClassifierIsolateProvider).clear();
       // Tell the FSM a trip is live before the stream is shaped, so its first
       // profile is the one applied (see the GPS controller's `_startNow`).
-      ref.read(adaptiveEngineOrchestratorProvider).observe(
+      ref
+          .read(adaptiveEngineOrchestratorProvider)
+          .observe(
             EngineEvidence(
               trackingActive: true,
               speedMps: tracker.currentSpeedKmh / 3.6,
@@ -2517,10 +2545,11 @@ class AutoMotionController extends Notifier<AutoMotionState> {
       await _startIntelligentTracking(tracker);
       if (!ref.mounted) return;
     }
-    state = _snapshot(tracker, enabled: true, active: started).copyWith(
-      unavailable: !started,
-      failure: tracker.failure,
-    );
+    state = _snapshot(
+      tracker,
+      enabled: true,
+      active: started,
+    ).copyWith(unavailable: !started, failure: tracker.failure);
     await _syncForegroundTracking();
   }
 
@@ -2533,8 +2562,9 @@ class AutoMotionController extends Notifier<AutoMotionState> {
   /// current profile so the stream opens at the right cadence from the first
   /// fix.
   Future<void> _startIntelligentTracking(AutoMotionService tracker) async {
-    final MotionBehaviorAnalyzer analyzer =
-        ref.read(motionBehaviorAnalyzerProvider);
+    final MotionBehaviorAnalyzer analyzer = ref.read(
+      motionBehaviorAnalyzerProvider,
+    );
     // Instantiate the events notifier before the first fix can arrive, so
     // maneuvers are captured even while the dashboard is closed.
     ref.read(drivingEventsProvider.notifier);
@@ -2567,8 +2597,9 @@ class AutoMotionController extends Notifier<AutoMotionState> {
   /// battery poll once neither tracker records any more. The detected events
   /// themselves stay on show until the next trip resets them.
   Future<void> _stopIntelligentTracking() async {
-    final MotionBehaviorAnalyzer analyzer =
-        ref.read(motionBehaviorAnalyzerProvider);
+    final MotionBehaviorAnalyzer analyzer = ref.read(
+      motionBehaviorAnalyzerProvider,
+    );
     await _gateStates?.cancel();
     _gateStates = null;
     await analyzer.stop();
@@ -2611,15 +2642,17 @@ class AutoMotionController extends Notifier<AutoMotionState> {
       ref.read(autoMotionServiceProvider),
       ref.read(foregroundTrackingServiceProvider),
     );
-
   }
 
   /// Runs the sensor-driven sampling stack for exactly as long as one of the
   /// two trackers is live (see [AdaptiveTrackingStack]).
   Future<void> _syncAdaptiveStack() async {
     if (!ref.mounted) return;
-    await ref.read(adaptiveTrackingStackProvider).sync(
-          needed: ref.read(gpsTrackerProvider).isTracking ||
+    await ref
+        .read(adaptiveTrackingStackProvider)
+        .sync(
+          needed:
+              ref.read(gpsTrackerProvider).isTracking ||
               ref.read(autoMotionServiceProvider).isTracking,
           hub: ref.read(motionSensorHubProvider),
           classifier: ref.read(transportClassifierProvider),
@@ -2650,6 +2683,7 @@ class AutoMotionController extends Notifier<AutoMotionState> {
       walkDurationSeconds: today?.walkDurationSeconds ?? 0,
       runDurationSeconds: today?.runDurationSeconds ?? 0,
       vehicleDurationSeconds: today?.vehicleDurationSeconds ?? 0,
+      stepCount: today?.stepCount ?? 0,
     );
   }
 }
@@ -2688,9 +2722,7 @@ final StreamProvider<int> autoMotionFixesProvider = StreamProvider<int>((
 final Provider<List<RouteMilestone>> routeMilestonesProvider =
     Provider<List<RouteMilestone>>((Ref ref) {
       ref.watch(autoMotionFixesProvider);
-      return detectMilestones(
-        ref.read(autoMotionServiceProvider).smoothedPath,
-      );
+      return detectMilestones(ref.read(autoMotionServiceProvider).smoothedPath);
     });
 
 /// Session-scoped reverse-geocode cache backing [routeMilestoneNamesProvider].
@@ -2756,21 +2788,22 @@ final Provider<MapController> routeMapControllerProvider =
 /// The route map's tile source. The default fetches OpenStreetMap raster
 /// tiles; tests override it so no test ever reaches the network (the offline
 /// fallback path is asserted through the same override).
-final Provider<TileProvider> routeTileProviderProvider =
-    Provider<TileProvider>((Ref ref) => NetworkTileProvider(
-          cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
-            maxCacheSize: 100 * 1024 * 1024,
-          ),
-        ));
+final Provider<TileProvider> routeTileProviderProvider = Provider<TileProvider>(
+  (Ref ref) => NetworkTileProvider(
+    cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
+      maxCacheSize: 100 * 1024 * 1024,
+    ),
+  ),
+);
 
 /// Detected maneuvers (hard braking / harsh acceleration from the speed
 /// timeline, plus classified turns and road-surface events) so far in the
 /// current trip, oldest-first — a mirror of the analyzer's own history.
 final NotifierProvider<DrivingEventsNotifier, List<DrivingEvent>>
-    drivingEventsProvider =
-        NotifierProvider<DrivingEventsNotifier, List<DrivingEvent>>(
-  DrivingEventsNotifier.new,
-);
+drivingEventsProvider =
+    NotifierProvider<DrivingEventsNotifier, List<DrivingEvent>>(
+      DrivingEventsNotifier.new,
+    );
 
 /// Bridges [MotionBehaviorAnalyzer.onEvent] into widget-friendly state.
 ///
@@ -2782,21 +2815,25 @@ final NotifierProvider<DrivingEventsNotifier, List<DrivingEvent>>
 class DrivingEventsNotifier extends Notifier<List<DrivingEvent>> {
   @override
   List<DrivingEvent> build() {
-    final MotionBehaviorAnalyzer analyzer =
-        ref.read(motionBehaviorAnalyzerProvider);
-    final StreamSubscription<DrivingEvent> detected =
-        analyzer.onEvent.listen((DrivingEvent event) {
+    final MotionBehaviorAnalyzer analyzer = ref.read(
+      motionBehaviorAnalyzerProvider,
+    );
+    final StreamSubscription<DrivingEvent> detected = analyzer.onEvent.listen((
+      DrivingEvent event,
+    ) {
       if (!ref.mounted) return;
       // The analyzer adds the event to its own list before emitting, so this
       // keeps one source of truth instead of appending twice.
-      ref.read(appHealthLoggerProvider).log(
-        HealthEventType.drivingManeuver,
-        data: <String, Object?>{
-          'maneuver': event.type.name,
-          'peak_mps2': event.peakMps2,
-          'duration_ms': event.duration.inMilliseconds,
-        },
-      );
+      ref
+          .read(appHealthLoggerProvider)
+          .log(
+            HealthEventType.drivingManeuver,
+            data: <String, Object?>{
+              'maneuver': event.type.name,
+              'peak_mps2': event.peakMps2,
+              'duration_ms': event.duration.inMilliseconds,
+            },
+          );
       state = List<DrivingEvent>.unmodifiable(analyzer.events);
     });
     ref.onDispose(detected.cancel);
@@ -2833,21 +2870,67 @@ final Provider<List<LocatedDrivingEvent>> locatedDrivingEventsProvider =
       );
     });
 
-/// The current trip's driving score, computed from its maneuver log and the
-/// distance recorded so far.
+/// Keeps the calm-driving recovery anchor for the current trip.
+///
+/// A harsh event starts the clock and marks the distance covered so far. Later
+/// fixes (which rebuild this notifier through [autoMotionFixesProvider]) add
+/// both time and distance to the calm window; the score only heals once both
+/// clearing [MotionTuning.calmRecoveryStart] have elapsed. No timer runs while
+/// the app is idle — recovery advances with real driving evidence.
+class DrivingScoreNotifier extends Notifier<MotionScore> {
+  int _signature = -1;
+  DateTime? _lastEventAt;
+  double _distanceAtLastEvent = 0;
+
+  @override
+  MotionScore build() {
+    ref.watch(autoMotionFixesProvider);
+    final List<DrivingEvent> events = ref.watch(drivingEventsProvider);
+    final double distanceKm = ref
+        .read(autoMotionServiceProvider)
+        .totalDistanceKm;
+
+    if (events.isEmpty) {
+      _signature = 0;
+      _lastEventAt = null;
+      _distanceAtLastEvent = 0;
+      return MotionScore.empty;
+    }
+
+    final DrivingEvent last = events.last;
+    final int signature = Object.hash(
+      events.length,
+      last.type,
+      last.peakMps2,
+      last.startedAt,
+      last.duration,
+    );
+    if (signature != _signature) {
+      _signature = signature;
+      _lastEventAt = last.startedAt;
+      _distanceAtLastEvent = distanceKm;
+    }
+
+    final MotionScore base = MotionScore.from(events, distanceKm: distanceKm);
+    final Duration calm = _lastEventAt == null
+        ? Duration.zero
+        : DateTime.now().difference(_lastEventAt!);
+    return base.withRecovery(
+      calm: calm,
+      calmDistanceKm: distanceKm - _distanceAtLastEvent,
+    );
+  }
+}
+
+/// The current trip's driving score: the statistical maneuver score plus the
+/// calm-driving credit earned since the last event.
 ///
 /// Presentation-only and entirely local: a score, a band and per-kind counts,
 /// with no coordinates and no identity (AGENT_SKILLS.md §5).
-final Provider<MotionScore> motionScoreProvider = Provider<MotionScore>((
-  Ref ref,
-) {
-  ref.watch(autoMotionFixesProvider);
-  final List<DrivingEvent> events = ref.watch(drivingEventsProvider);
-  return MotionScore.from(
-    events,
-    distanceKm: ref.read(autoMotionServiceProvider).totalDistanceKm,
-  );
-});
+final NotifierProvider<DrivingScoreNotifier, MotionScore> motionScoreProvider =
+    NotifierProvider<DrivingScoreNotifier, MotionScore>(
+      DrivingScoreNotifier.new,
+    );
 
 /// Live G-force estimate from current motion speed & acceleration.
 final Provider<double> currentGForceProvider = Provider<double>((Ref ref) {
@@ -2863,6 +2946,9 @@ final Provider<double> maxLateralGForceProvider = Provider<double>((Ref ref) {
   if (events.isEmpty) return 0.0;
   double maxPeak = 0.0;
   for (final DrivingEvent e in events) {
+    // Only a corner is lateral G. A hard brake or pothole can have a larger
+    // peak magnitude, but folding it into "Max Lat G" mislabels the readout.
+    if (e.type != DrivingEventType.sharpTurn) continue;
     if (e.peakMps2.abs() > maxPeak) {
       maxPeak = e.peakMps2.abs();
     }
@@ -2871,7 +2957,9 @@ final Provider<double> maxLateralGForceProvider = Provider<double>((Ref ref) {
 });
 
 /// Provides the computed EcoScoreModel for the current trip.
-final Provider<EcoScoreModel> ecoScoreModelProvider = Provider<EcoScoreModel>((Ref ref) {
+final Provider<EcoScoreModel> ecoScoreModelProvider = Provider<EcoScoreModel>((
+  Ref ref,
+) {
   final MotionScore motionScore = ref.watch(motionScoreProvider);
   final double currentG = ref.watch(currentGForceProvider);
   final double maxLatG = ref.watch(maxLateralGForceProvider);
@@ -2907,27 +2995,25 @@ class AutoMotionHistoryController extends Notifier<List<DailyGpsSummary>> {
 }
 
 /// 7-day aggregates computed in RAM from the auto_motion_box store.
-final Provider<AutoMotionAggregates> autoMotionAggregates7dProvider =
-    Provider<AutoMotionAggregates>((Ref ref) {
-  ref.watch(autoMotionFixesProvider);
-  final AutoMotionService tracker = ref.watch(autoMotionServiceProvider);
+final Provider<AutoMotionAggregates>
+autoMotionAggregates7dProvider = Provider<AutoMotionAggregates>((Ref ref) {
+  // The history controller re-reads the store on every accepted fix, so
+  // watching it is the dependency the old plain field reads only pretended to
+  // have. Pass today explicitly so the window is stable inside this rebuild.
+  ref.watch(autoMotionHistoryProvider);
   final AutoMotionDataSource store = ref.watch(autoMotionDataSourceProvider);
-  // Touch live totals so the aggregates refresh when today's numbers change.
-  tracker.totalDistanceKm;
-  tracker.maxSpeedKmh;
-  return store.last7Days();
+  return store.last7Days(endDate: DailyGpsSummary.dayOf(DateTime.now()));
 });
 
 /// 30-day aggregates computed in RAM from the auto_motion_box store.
 final Provider<AutoMotionAggregates> autoMotionAggregates30dProvider =
     Provider<AutoMotionAggregates>((Ref ref) {
-  ref.watch(autoMotionFixesProvider);
-  final AutoMotionService tracker = ref.watch(autoMotionServiceProvider);
-  final AutoMotionDataSource store = ref.watch(autoMotionDataSourceProvider);
-  tracker.totalDistanceKm;
-  tracker.maxSpeedKmh;
-  return store.last30Days();
-});
+      ref.watch(autoMotionHistoryProvider);
+      final AutoMotionDataSource store = ref.watch(
+        autoMotionDataSourceProvider,
+      );
+      return store.last30Days(endDate: DailyGpsSummary.dayOf(DateTime.now()));
+    });
 
 /// Today's measured motion, as the Smart Insights agent reports it.
 ///
@@ -2980,8 +3066,12 @@ class SelectedDateController extends Notifier<DateTime> {
     state = normalised.isAfter(today) ? today : normalised;
   }
 
-  /// Steps [days] days back (negative) or forward (positive).
-  void shiftDays(int days) => select(state.add(Duration(days: days)));
+  /// Steps [days] calendar days back (negative) or forward (positive).
+  ///
+  /// A 24-hour subtraction would land at 23:00/01:00 on a DST transition day
+  /// and select the wrong `yyyy-MM-dd` key.
+  void shiftDays(int days) =>
+      select(DateTime(state.year, state.month, state.day + days));
 
   /// Jumps back to today.
   void today() => select(DateTime.now());
@@ -3129,8 +3219,9 @@ final Provider<List<TripSegment>> motionHistoryProvider =
 /// In-memory only: the resolver caches names for the session, so naming a stop
 /// adds no Hive key and no schema.
 final NotifierProvider<StopoverNames, Map<DateTime, String?>>
-stopoverNamesProvider =
-    NotifierProvider<StopoverNames, Map<DateTime, String?>>(StopoverNames.new);
+stopoverNamesProvider = NotifierProvider<StopoverNames, Map<DateTime, String?>>(
+  StopoverNames.new,
+);
 
 /// Fills [stopoverNamesProvider] from [MilestoneNameResolver] and kicks off the
 /// lookups that are still missing (deduplicated, serialised, best-effort).
@@ -3154,10 +3245,7 @@ class StopoverNames extends Notifier<Map<DateTime, String?>> {
           if (!ref.mounted) return;
           // Re-read the *current* segments: the day may have grown while the
           // geocoder was answering.
-          state = _namesOf(
-            resolver,
-            _seedsOf(ref.read(motionHistoryProvider)),
-          );
+          state = _namesOf(resolver, _seedsOf(ref.read(motionHistoryProvider)));
         }),
       );
     }

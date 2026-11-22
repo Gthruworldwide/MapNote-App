@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'motion_tuning.dart';
+
 /// Verdict on one GPS gap: the straight-line displacement between the last
 /// accepted fix (point A) and the first accepted fix after an outage
 /// (point B), the average speed that displacement implies over the gap, and
@@ -52,7 +54,9 @@ class GapVerdict {
 /// observed, fixes just stopped arriving) is judged by the engine's ordinary
 /// bridging rules instead — silence alone is not evidence of travel.
 class GapRecoveryService {
-  const GapRecoveryService({this.maxPlausibleSpeedKmh = 160});
+  const GapRecoveryService({
+    this.maxPlausibleSpeedKmh = MotionTuning.maxPlausibleSpeedKmh,
+  });
 
   /// Highest average speed a gap crossing may imply and still be appended,
   /// in km/h: motorway travel plus margin. Anything faster is treated as a
@@ -63,12 +67,13 @@ class GapRecoveryService {
   /// Judges a gap from its elapsed time and pre-measured A→B crossing
   /// distance. The caller (the track engine) has already measured the
   /// crossing; this decides whether it is plausible travel.
-  GapVerdict judge({
-    required Duration gap,
-    required double crossingKm,
-  }) {
+  GapVerdict judge({required Duration gap, required double crossingKm}) {
     if (gap <= Duration.zero) {
-      return GapVerdict(crossingKm: crossingKm, impliedSpeedKmh: null, recoveredKm: 0);
+      return GapVerdict(
+        crossingKm: crossingKm,
+        impliedSpeedKmh: null,
+        recoveredKm: 0,
+      );
     }
     final double crossing = math.max(0, crossingKm);
     final double gapHours = gap.inMicroseconds / Duration.microsecondsPerHour;
@@ -115,28 +120,20 @@ class GapRecoveryService {
     );
   }
 
-  /// Great-circle distance between two WGS-84 points, in kilometres
-  /// (Haversine; Earth radius 6371.0088 km — the mean radius, same constant
-  /// the trackers' shared [DailyTrackEngine.distanceKmBetween] uses).
+  /// Great-circle distance between two WGS-84 points, in kilometres.
+  /// Delegates to the canonical [MotionMath.distanceKm] implementation so the
+  /// outage recovery and the live tracker never disagree about a metre.
   static double haversineKm(
     double lat1,
     double lon1,
     double lat2,
     double lon2,
-  ) {
-    const double earthRadiusKm = 6371.0088;
-    const double degreesToRadians = math.pi / 180;
-    final double phi1 = lat1 * degreesToRadians;
-    final double phi2 = lat2 * degreesToRadians;
-    final double deltaPhi = (lat2 - lat1) * degreesToRadians;
-    final double deltaLambda = (lon2 - lon1) * degreesToRadians;
-    final double a = math.sin(deltaPhi / 2) * math.sin(deltaPhi / 2) +
-        math.cos(phi1) *
-            math.cos(phi2) *
-            math.sin(deltaLambda / 2) *
-            math.sin(deltaLambda / 2);
-    return earthRadiusKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-  }
+  ) => MotionMath.distanceKm(
+    fromLat: lat1,
+    fromLon: lon1,
+    toLat: lat2,
+    toLon: lon2,
+  );
 
   /// Initial bearing from A to B in degrees clockwise from true north
   /// (0° = north, 90° = east). Standard spherical initial bearing formula.
@@ -152,7 +149,8 @@ class GapRecoveryService {
     final double phi2 = lat2 * degreesToRadians;
     final double deltaLambda = (lon2 - lon1) * degreesToRadians;
     final double y = math.sin(deltaLambda) * math.cos(phi2);
-    final double x = math.cos(phi1) * math.sin(phi2) -
+    final double x =
+        math.cos(phi1) * math.sin(phi2) -
         math.sin(phi1) * math.cos(phi2) * math.cos(deltaLambda);
     final double bearingRadians = math.atan2(y, x);
     final double bearingDegrees = bearingRadians * radiansToDegrees;

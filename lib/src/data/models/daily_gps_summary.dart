@@ -1,3 +1,4 @@
+import '../../services/motion_tuning.dart';
 import '../../services/polyline_smoother.dart';
 import 'track_point.dart';
 
@@ -200,28 +201,119 @@ class DailyGpsSummary {
     };
   }
 
-  factory DailyGpsSummary.fromMap(Map<String, dynamic> map) {
-    final DateTime date = _parseDay(map['date']) ??
-        dayOf(DateTime.now());
+  /// Restores a stored day.
+  ///
+  /// [fallbackDate] is supplied by the Hive store from the record's key, so a
+  /// malformed or missing `date` field can never silently move a corrupt record
+  /// onto today. Every numeric field is range-checked: a wrong-typed value or a
+  /// NaN/Infinity glitch degrades to zero (or `null` for optional geometry)
+  /// instead of poisoning the whole history and aggregate providers.
+  factory DailyGpsSummary.fromMap(
+    Map<String, dynamic> map, {
+    DateTime? fallbackDate,
+  }) {
+    final DateTime date =
+        _parseDay(map['date']) ?? fallbackDate ?? dayOf(DateTime.now());
     return DailyGpsSummary(
       date: date,
-      totalKm: (map['total_km'] as num?)?.toDouble() ?? 0,
-      maxSpeedKmh: (map['max_speed'] as num?)?.toDouble() ?? 0,
-      lastLatitude: (map['last_lat'] as num?)?.toDouble(),
-      lastLongitude: (map['last_lon'] as num?)?.toDouble(),
+      totalKm:
+          _finiteDouble(
+            map['total_km'],
+            max: MotionTuning.maxDailyDistanceKm,
+          ) ??
+          0,
+      maxSpeedKmh:
+          _finiteDouble(map['max_speed'], max: maxPlausibleSpeedKmh) ?? 0,
+      lastLatitude: _finiteDouble(
+        map['last_lat'],
+        min: -90,
+        max: 90,
+        clamp: false,
+      ),
+      lastLongitude: _finiteDouble(
+        map['last_lon'],
+        min: -180,
+        max: 180,
+        clamp: false,
+      ),
       lastFixAt: _parseInstant(map['last_fix_at']),
       path: _parsePath(map['path']),
       trackPoints: _parseTrackPoints(map['track_points']),
-      walkKm: (map['walk_km'] as num?)?.toDouble() ?? 0,
-      runKm: (map['run_km'] as num?)?.toDouble() ?? 0,
-      vehicleKm: (map['vehicle_km'] as num?)?.toDouble() ?? 0,
-      walkDurationSeconds: (map['walk_duration_s'] as num?)?.toInt() ?? 0,
-      runDurationSeconds: (map['run_duration_s'] as num?)?.toInt() ?? 0,
-      vehicleDurationSeconds: (map['vehicle_duration_s'] as num?)?.toInt() ?? 0,
+      walkKm:
+          _finiteDouble(map['walk_km'], max: MotionTuning.maxDailyDistanceKm) ??
+          0,
+      runKm:
+          _finiteDouble(map['run_km'], max: MotionTuning.maxDailyDistanceKm) ??
+          0,
+      vehicleKm:
+          _finiteDouble(
+            map['vehicle_km'],
+            max: MotionTuning.maxDailyDistanceKm,
+          ) ??
+          0,
+      walkDurationSeconds:
+          _finiteInt(
+            map['walk_duration_s'],
+            max: MotionTuning.maxDailyModeDurationSeconds,
+          ) ??
+          0,
+      runDurationSeconds:
+          _finiteInt(
+            map['run_duration_s'],
+            max: MotionTuning.maxDailyModeDurationSeconds,
+          ) ??
+          0,
+      vehicleDurationSeconds:
+          _finiteInt(
+            map['vehicle_duration_s'],
+            max: MotionTuning.maxDailyModeDurationSeconds,
+          ) ??
+          0,
       // Additive key: days written before the pedometer (or by a build without
       // a step sensor) parse back as `0` measured steps.
-      stepCount: (map['step_count'] as num?)?.toInt() ?? 0,
+      stepCount: _finiteInt(map['step_count']) ?? 0,
     );
+  }
+
+  /// Ceiling for a restored receiver speed (km/h). Faster readings are glitches.
+  static const double maxPlausibleSpeedKmh = MotionTuning.maxPlausibleSpeedKmh;
+
+  /// Parses a validated `yyyy-MM-dd` Hive key back into a local calendar day.
+  ///
+  /// `DateTime` silently normalises an out-of-range day (e.g. Feb 30 → Mar 2),
+  /// so the key is round-tripped before it is trusted.
+  static DateTime? parseDayKey(String key) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(key)) return null;
+    final List<String> parts = key.split('-');
+    final int year = int.parse(parts[0]);
+    final int month = int.parse(parts[1]);
+    final int day = int.parse(parts[2]);
+    final DateTime parsed = DateTime(year, month, day);
+    return dayKey(parsed) == key ? parsed : null;
+  }
+
+  static double? _finiteDouble(
+    Object? value, {
+    double min = 0,
+    double? max,
+    bool clamp = true,
+  }) {
+    if (value is! num || !value.isFinite) return null;
+    double result = value.toDouble();
+    if (result < min || (max != null && result > max)) {
+      if (!clamp) return null;
+      if (result < min) result = min;
+      if (max != null && result > max) result = max;
+    }
+    return result.isFinite ? result : null;
+  }
+
+  static int? _finiteInt(Object? value, {int min = 0, int? max}) {
+    if (value is! num || !value.isFinite) return null;
+    int result = value.toInt();
+    if (result < min) result = min;
+    if (max != null && result > max) result = max;
+    return result;
   }
 
   /// Rounds to 5 decimal places (~1.1 m at the equator).
@@ -235,18 +327,24 @@ class DailyGpsSummary {
     final List<RoutePoint> points = <RoutePoint>[];
     for (final Object? entry in value) {
       if (entry is! List || entry.length < 2) continue;
-      final Object? lat = entry[0];
-      final Object? lon = entry[1];
-      if (lat is! num || lon is! num) continue;
+      final double? lat = _finiteDouble(
+        entry[0],
+        min: -90,
+        max: 90,
+        clamp: false,
+      );
+      final double? lon = _finiteDouble(
+        entry[1],
+        min: -180,
+        max: 180,
+        clamp: false,
+      );
+      if (lat == null || lon == null) continue;
       points.add(
         RoutePoint(
-          latitude: lat.toDouble(),
-          longitude: lon.toDouble(),
-          at: entry.length > 2 && entry[2] is num
-              ? DateTime.fromMillisecondsSinceEpoch(
-                  (entry[2]! as num).toInt(),
-                )
-              : null,
+          latitude: lat,
+          longitude: lon,
+          at: _parseEpoch(entry.length > 2 ? entry[2] : null),
         ),
       );
     }
@@ -265,17 +363,45 @@ class DailyGpsSummary {
     return points;
   }
 
-  static DateTime? _parseInstant(Object? value) {    if (value is DateTime) return value;
-    if (value is String) return DateTime.tryParse(value);
-    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  // Epoch bounds keep a corrupt (or hand-edited) timestamp from throwing or
+  // placing a fix in a useless year: 2000-01-01 … 2100-01-01 UTC.
+  static const int _minEpochMs = 946684800000;
+  static const int _maxEpochMs = 4102444800000;
+
+  static DateTime? _parseEpoch(Object? value) {
+    if (value is! num || !value.isFinite) return null;
+    final int milliseconds = value.toInt();
+    if (milliseconds < _minEpochMs || milliseconds > _maxEpochMs) return null;
+    try {
+      return DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    } on RangeError {
+      return null;
+    }
+  }
+
+  static DateTime? _parseInstant(Object? value) {
+    if (value is DateTime) {
+      return value.year >= 2000 && value.year <= 2100 ? value : null;
+    }
+    if (value is String) {
+      final DateTime? parsed = DateTime.tryParse(value);
+      return parsed != null && parsed.year >= 2000 && parsed.year <= 2100
+          ? parsed
+          : null;
+    }
+    if (value is int) return _parseEpoch(value);
     return null;
   }
 
   static DateTime? _parseDay(Object? value) {
-    if (value is DateTime) return dayOf(value);
+    if (value is DateTime) {
+      return value.year >= 2000 && value.year <= 2100 ? dayOf(value) : null;
+    }
     if (value is String) {
       final DateTime? parsed = DateTime.tryParse(value);
-      if (parsed != null) return dayOf(parsed);
+      if (parsed != null && parsed.year >= 2000 && parsed.year <= 2100) {
+        return dayOf(parsed);
+      }
     }
     return null;
   }
@@ -299,20 +425,20 @@ class DailyGpsSummary {
 
   @override
   int get hashCode => Object.hash(
-        date,
-        totalKm,
-        maxSpeedKmh,
-        lastLatitude,
-        lastLongitude,
-        lastFixAt,
-        walkKm,
-        runKm,
-        vehicleKm,
-        walkDurationSeconds,
-        runDurationSeconds,
-        vehicleDurationSeconds,
-        stepCount,
-      );
+    date,
+    totalKm,
+    maxSpeedKmh,
+    lastLatitude,
+    lastLongitude,
+    lastFixAt,
+    walkKm,
+    runKm,
+    vehicleKm,
+    walkDurationSeconds,
+    runDurationSeconds,
+    vehicleDurationSeconds,
+    stepCount,
+  );
 
   @override
   String toString() =>
