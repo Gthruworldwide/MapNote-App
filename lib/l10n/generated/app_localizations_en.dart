@@ -954,11 +954,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Export your motion data and trip history';
 
   @override
+  String exportStarted(String format) {
+    return 'Export started ($format)';
+  }
+
+  @override
   String get deleteLocalData => 'Delete local data';
 
   @override
   String get deleteLocalDataConfirmation =>
       'This will remove all places and motion history from this device. Places in the encrypted vault will be preserved.';
+
+  @override
+  String get deleteLocalDataSuccess => 'Local data deleted';
 
   @override
   String get deleteCloudBackup => 'Delete cloud backup';
@@ -968,11 +976,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'This will remove your Google Drive backup. Local places will remain on this device.';
 
   @override
+  String get deleteCloudBackupPending => 'Cloud backup deletion pending';
+
+  @override
   String get disconnectGoogle => 'Disconnect Google';
 
   @override
   String get disconnectGoogleConfirmation =>
       'Sign out of Google account (does not delete local places)';
+
+  @override
+  String get disconnectGoogleSuccess => 'Google account disconnected';
 
   @override
   String get diagnostics => 'Diagnostics';

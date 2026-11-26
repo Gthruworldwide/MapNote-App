@@ -17,143 +17,144 @@ class PrivacyCenterScreen extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      // Ensure the scroll view has the proper surface background in light mode
-      // so cards, section headers, and buttons have full contrast.
-      child: ColoredBox(
-        color: scheme.surface,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _SectionHeader(
-              icon: Icons.security_outlined,
-              title: l10n.sectionPrivacyData,
-              subtitle: l10n.sectionPrivacyDataSubtitle,
-            ),
-            const SizedBox(height: 24),
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.sectionPrivacyData)),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ColoredBox(
+            color: scheme.surface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _SectionHeader(
+                  icon: Icons.security_outlined,
+                  title: l10n.sectionPrivacyData,
+                  subtitle: l10n.sectionPrivacyDataSubtitle,
+                ),
+                const SizedBox(height: 24),
 
-            // --- Location ---
-            _SettingTile(
-              leading: Icons.my_location_rounded,
-              title: l10n.locationPermissionTitle,
-              subtitle: l10n.locationPermissionMessage,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
+                // --- Location ---
+                _SettingTile(
+                  leading: Icons.my_location_rounded,
+                  title: l10n.locationPermissionTitle,
+                  subtitle: l10n.locationPermissionMessage,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {},
+                ),
+                const SizedBox(height: 8),
 
-            // --- Motion sensors ---
-            _SettingTile(
-              leading: Icons.directions_run_rounded,
-              title: l10n.smartAutoMotionTitle,
-              subtitle: l10n.smartAutoMotionSubtitle,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
+                // --- Motion sensors ---
+                _SettingTile(
+                  leading: Icons.directions_run_rounded,
+                  title: l10n.smartAutoMotionTitle,
+                  subtitle: l10n.smartAutoMotionSubtitle,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {},
+                ),
+                const SizedBox(height: 8),
 
-            // --- Contacts ---
-            _SettingTile(
-              leading: Icons.person_outlined,
-              title: l10n.sectionAccount,
-              subtitle: l10n.signInWithGoogle,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
+                // --- Contacts ---
+                _SettingTile(
+                  leading: Icons.person_outlined,
+                  title: l10n.sectionAccount,
+                  subtitle: l10n.signInWithGoogle,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {},
+                ),
+                const SizedBox(height: 8),
 
-            // --- Google Drive ---
-            _SettingTile(
-              leading: Icons.cloud_rounded,
-              title: l10n.sectionSync,
-              subtitle: l10n.syncNow,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
+                // --- Google Drive ---
+                _SettingTile(
+                  leading: Icons.cloud_rounded,
+                  title: l10n.sectionSync,
+                  subtitle: l10n.syncNow,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {},
+                ),
+                const SizedBox(height: 8),
 
-            // --- Cloud AI ---
-            _SettingTile(
-              leading: Icons.smart_toy_rounded,
-              title: l10n.smartInsightsCloudAi,
-              subtitle: l10n.smartInsightsCloudAiSubtitle,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
+                // --- Cloud AI ---
+                _SettingTile(
+                  leading: Icons.smart_toy_rounded,
+                  title: l10n.smartInsightsCloudAi,
+                  subtitle: l10n.smartInsightsCloudAiSubtitle,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {},
+                ),
+                const SizedBox(height: 8),
 
-            // --- Analytics ---
-            _SettingTile(
-              leading: Icons.remove_circle_outlined,
-              title: l10n.sectionSmartInsights,
-              subtitle: l10n.smartInsightsTitle,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
-            ),
-            const SizedBox(height: 24),
+                // --- Analytics ---
+                _SettingTile(
+                  leading: Icons.remove_circle_outlined,
+                  title: l10n.sectionSmartInsights,
+                  subtitle: l10n.smartInsightsTitle,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {},
+                ),
+                const SizedBox(height: 24),
 
-            // --- Actions ---
-            _SectionHeader(
-              icon: Icons.menu_book_outlined,
-              title: l10n.exportMotionData,
-              subtitle: 'Export your motion data and trip history',
-            ),
-            const SizedBox(height: 8),
-            _ActionButton(
-              icon: Icons.download_rounded,
-              title: l10n.exportFormatCsv,
-              onTap: () => _showExportDialog(context, ExportFormat.csv),
-            ),
-            const SizedBox(height: 4),
-            _ActionButton(
-              icon: Icons.insert_chart_rounded,
-              title: l10n.exportFormatJson,
-              onTap: () => _showExportDialog(context, ExportFormat.json),
-            ),
-            const SizedBox(height: 24),
+                // --- Actions ---
+                _SectionHeader(
+                  icon: Icons.menu_book_outlined,
+                  title: l10n.exportMotionData,
+                  subtitle: l10n.exportMotionDataSubtitle,
+                ),
+                const SizedBox(height: 8),
+                _ActionButton(
+                  icon: Icons.download_rounded,
+                  title: l10n.exportFormatCsv,
+                  onTap: () => _showExportDialog(context, ExportFormat.csv),
+                ),
+                const SizedBox(height: 4),
+                _ActionButton(
+                  icon: Icons.insert_chart_rounded,
+                  title: l10n.exportFormatJson,
+                  onTap: () => _showExportDialog(context, ExportFormat.json),
+                ),
+                const SizedBox(height: 24),
 
-            _SectionHeader(
-              icon: Icons.delete_outlined,
-              title: 'Delete local data',
-              subtitle: 'Remove all places and motion history from this device',
-            ),
-            const SizedBox(height: 8),
-            _DestructiveActionButton(
-              icon: Icons.remove_circle_rounded,
-              title: 'Delete local data',
-              onTap: () => _confirmDeleteLocalData(context),
-            ),
-            const SizedBox(height: 4),
+                _SectionHeader(
+                  icon: Icons.delete_outlined,
+                  title: l10n.deleteLocalData,
+                  subtitle: l10n.deleteLocalDataConfirmation,
+                ),
+                const SizedBox(height: 8),
+                _DestructiveActionButton(
+                  icon: Icons.remove_circle_rounded,
+                  title: l10n.deleteLocalData,
+                  onTap: () => _confirmDeleteLocalData(context),
+                ),
+                const SizedBox(height: 24),
 
-            _SectionHeader(
-              icon: Icons.cloud_off_outlined,
-              title: 'Delete cloud backup',
-              subtitle:
-                  'Remove your Google Drive backup (local places remain untouched)',
-            ),
-            const SizedBox(height: 8),
-            _DestructiveActionButton(
-              icon: Icons.remove_circle_rounded,
-              title: 'Delete cloud backup',
-              onTap: () => _confirmDeleteCloudBackup(context),
-            ),
-            const SizedBox(height: 4),
+                _SectionHeader(
+                  icon: Icons.cloud_off_outlined,
+                  title: l10n.deleteCloudBackup,
+                  subtitle: l10n.deleteCloudBackupConfirmation,
+                ),
+                const SizedBox(height: 8),
+                _DestructiveActionButton(
+                  icon: Icons.remove_circle_rounded,
+                  title: l10n.deleteCloudBackup,
+                  onTap: () => _confirmDeleteCloudBackup(context),
+                ),
+                const SizedBox(height: 24),
 
-            _SectionHeader(
-              icon: Icons.logout_outlined,
-              title: 'Disconnect Google',
-              subtitle:
-                  'Sign out of Google account (does not delete local places)',
+                _SectionHeader(
+                  icon: Icons.logout_outlined,
+                  title: l10n.disconnectGoogle,
+                  subtitle: l10n.disconnectGoogleConfirmation,
+                ),
+                const SizedBox(height: 8),
+                _ActionButton(
+                  icon: Icons.logout_rounded,
+                  title: l10n.disconnectGoogle,
+                  onTap: () => _confirmDisconnectGoogle(context),
+                ),
+                const SizedBox(height: 40),
+              ],
             ),
-            const SizedBox(height: 8),
-            _ActionButton(
-              icon: Icons.logout_rounded,
-              title: 'Disconnect Google',
-              onTap: () => _confirmDisconnectGoogle(context),
-            ),
-            const SizedBox(height: 40),
-          ],
+          ),
         ),
       ),
     );
@@ -164,26 +165,29 @@ class PrivacyCenterScreen extends StatelessWidget {
     BuildContext context,
     ExportFormat format,
   ) async {
-    final bool confirmed = await showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Export Data'),
-        content: Text(
-          'This will export ${format == ExportFormat.csv ? 'CSV' : 'JSON'} '
-          'containing your motion data and trip history. Continue?',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String formatLabel = format == ExportFormat.csv
+        ? l10n.exportFormatCsv
+        : l10n.exportFormatJson;
+    final bool confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(l10n.exportMotionData),
+            content: Text(l10n.exportMotionDataSubtitle),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(formatLabel),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Export'),
-          ),
-        ],
-      ),
-    );
+        ) ??
+        false;
 
     if (!confirmed) return;
 
@@ -197,9 +201,7 @@ class PrivacyCenterScreen extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Data export initiated (${format == ExportFormat.csv ? 'CSV' : 'JSON'}',
-          ),
+          content: Text(l10n.exportStarted(formatLabel)),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -208,26 +210,26 @@ class PrivacyCenterScreen extends StatelessWidget {
 
   /// Confirm deletion of all local data (places + motion history, preserving vault).
   Future<void> _confirmDeleteLocalData(BuildContext context) async {
-    final bool confirmed = await showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete All Local Data'),
-        content: const Text(
-          'This will remove all places and motion history from this device.\n'
-          'Places stored in the encrypted vault will be preserved.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(l10n.deleteLocalData),
+            content: Text(l10n.deleteLocalDataConfirmation),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.delete),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+        ) ??
+        false;
 
     if (!confirmed) return;
 
@@ -236,8 +238,8 @@ class PrivacyCenterScreen extends StatelessWidget {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Local data deleted'),
+        SnackBar(
+          content: Text(l10n.deleteLocalDataSuccess),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -246,26 +248,26 @@ class PrivacyCenterScreen extends StatelessWidget {
 
   /// Confirm deletion of the cloud backup (Google Drive).
   Future<void> _confirmDeleteCloudBackup(BuildContext context) async {
-    final bool confirmed = await showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Cloud Backup'),
-        content: const Text(
-          'This will remove your Google Drive backup.\n'
-          'Places stored locally will remain on this device.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(l10n.deleteCloudBackup),
+            content: Text(l10n.deleteCloudBackupConfirmation),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.delete),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+        ) ??
+        false;
 
     if (!confirmed) return;
 
@@ -274,8 +276,8 @@ class PrivacyCenterScreen extends StatelessWidget {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cloud backup deletion pending'),
+        SnackBar(
+          content: Text(l10n.deleteCloudBackupPending),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -284,26 +286,26 @@ class PrivacyCenterScreen extends StatelessWidget {
 
   /// Confirm disconnection of the Google account.
   Future<void> _confirmDisconnectGoogle(BuildContext context) async {
-    final bool confirmed = await showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Disconnect Google Account'),
-        content: const Text(
-          'This will sign you out of your Google account.\n'
-          'Your local places will remain on this device.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(l10n.disconnectGoogle),
+            content: Text(l10n.disconnectGoogleConfirmation),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.disconnectGoogle),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Disconnect'),
-          ),
-        ],
-      ),
-    );
+        ) ??
+        false;
 
     if (!confirmed) return;
 
@@ -312,8 +314,8 @@ class PrivacyCenterScreen extends StatelessWidget {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Google account disconnected'),
+        SnackBar(
+          content: Text(l10n.disconnectGoogleSuccess),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -436,14 +438,14 @@ class _DestructiveActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton.icon(
-      icon: Icon(icon, color: Theme.of(context).colorScheme.error),
-      label: Text(
-        title,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: Theme.of(context).colorScheme.error,
-        ),
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: scheme.error,
+        foregroundColor: scheme.onError,
       ),
+      icon: Icon(icon),
+      label: Text(title),
       onPressed: onTap,
     );
   }

@@ -25,6 +25,7 @@ import '../add_place/add_place_screen.dart';
 import '../admin/admin_approval_card.dart';
 import '../admin/admin_approval_screen.dart';
 import '../place_detail/place_detail_screen.dart';
+import '../../widgets/beta_badge.dart';
 import '../settings/settings_screen.dart';
 import 'widgets/auto_motion_card.dart';
 import 'widgets/location_status_chip.dart';
@@ -70,7 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Guards the one-time "sync on open" check for a cached session.
   bool _checkedInitialSession = false;
 
-/// Dynamic Island expansion state toggles.
+  /// Dynamic Island expansion state toggles.
   bool _isCompassExpanded = false;
 
   @override
@@ -330,7 +331,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 16),
                 // Option 1: Share via WhatsApp
                 ListTile(
-                  leading: const Icon(Icons.chat_outlined, color: AppColors.whatsapp),
+                  leading: const Icon(
+                    Icons.chat_outlined,
+                    color: AppColors.whatsapp,
+                  ),
                   title: Text(l10n.stationShareWhatsappDriver),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -424,7 +428,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.placesTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Flexible(child: Text(l10n.placesTitle)),
+            const SizedBox(width: 8),
+            const BetaBadge(),
+          ],
+        ),
         actions: <Widget>[
           IconButton(
             tooltip: l10n.addLocation,
@@ -516,7 +527,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   IconButton(
                     icon: const Icon(Icons.content_paste, size: 20),
                     onPressed: () async {
-                      final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
+                      final ClipboardData? data = await Clipboard.getData(
+                        Clipboard.kTextPlain,
+                      );
                       final String text = data?.text?.trim() ?? '';
                       if (text.isNotEmpty) {
                         _searchController.text = text;
@@ -541,15 +554,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const LocationStatusChip(),
         // Admin Approval card for managing pending station updates.
         // Shown only for the default admin user or when admin session is unlocked.
-        if (_showAdminApprovalCard(ref, l10n))
-          AdminApprovalCard(),
+        if (_showAdminApprovalCard(ref, l10n)) AdminApprovalCard(),
         // AutoMotion is a personal-app feature; Work Edition is a no-automation,
         // offline-first build, so the AutoMotion UI must never appear there while
         // staying intact for the personal app. Keep the card on screen while
         // AutoMotion is enabled, or while the day already has recorded motion,
         // so paused users can still see today's totals from the Paused badge.
         if (ref.watch(appEditionProvider) == AppEdition.automotion &&
-
             (ref.watch(autoMotionEnabledProvider) ||
                 ref.watch(autoMotionControllerProvider).totalKm > 0))
           const AutoMotionCard(),
@@ -564,8 +575,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// One scroll surface for the header and the saved places.
 
   /// Whether to show the Admin Approval card.
-  /// Shown only for the default admin user or when admin session is unlocked.
+  ///
+  /// Admin Approval is a Work Edition capability. It stays hidden in
+  /// AutoMotion and is shown only for the default admin user or when an
+  /// admin session is unlocked.
   bool _showAdminApprovalCard(WidgetRef ref, AppLocalizations l10n) {
+    if (ref.watch(appEditionProvider) != AppEdition.work) return false;
     final authUser = ref.read(authProvider).value;
     final isDefaultAdmin = authUser?.email == 'nader.adel7777@gmail.com';
     final isAdminSessionUnlocked = ref.watch(adminSession);
@@ -650,35 +665,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         // revealed through the explicit vault unlock flow.
         final List<Place> filtered = _query.isEmpty
             ? places.toList()
-            : places
-                  .where(
-                    (Place p) {
-                      if (p.isLocked) return false;
-                      // Tokenized search: split query into individual words
-                      final String normalizedQuery = ArabicNormalizer.normalize(_query);
-                      final List<String> queryTokens = normalizedQuery
-                          .split(RegExp(r'\s+'))
-                          .where((String t) => t.isNotEmpty)
-                          .toList();
+            : places.where((Place p) {
+                if (p.isLocked) return false;
+                // Tokenized search: split query into individual words
+                final String normalizedQuery = ArabicNormalizer.normalize(
+                  _query,
+                );
+                final List<String> queryTokens = normalizedQuery
+                    .split(RegExp(r'\s+'))
+                    .where((String t) => t.isNotEmpty)
+                    .toList();
 
-                      // If no tokens, match nothing
-                      if (queryTokens.isEmpty) return false;
+                // If no tokens, match nothing
+                if (queryTokens.isEmpty) return false;
 
-                      // Normalize station fields
-                      final String normalizedName = ArabicNormalizer.normalize(p.name);
-                      final String normalizedNotes = ArabicNormalizer.normalize(p.notes);
-                      final String normalizedPlusCode = ArabicNormalizer.normalize(p.plusCode);
-                      final String normalizedId = p.id.toLowerCase();
+                // Normalize station fields
+                final String normalizedName = ArabicNormalizer.normalize(
+                  p.name,
+                );
+                final String normalizedNotes = ArabicNormalizer.normalize(
+                  p.notes,
+                );
+                final String normalizedPlusCode = ArabicNormalizer.normalize(
+                  p.plusCode,
+                );
+                final String normalizedId = p.id.toLowerCase();
 
-                      // A station matches if ALL query tokens exist anywhere in the fields
-                      return queryTokens.every((String token) =>
-                          normalizedName.contains(token) ||
-                          normalizedNotes.contains(token) ||
-                          normalizedPlusCode.contains(token) ||
-                          normalizedId.contains(token));
-                    },
-                  )
-                  .toList();
+                // A station matches if ALL query tokens exist anywhere in the fields
+                return queryTokens.every(
+                  (String token) =>
+                      normalizedName.contains(token) ||
+                      normalizedNotes.contains(token) ||
+                      normalizedPlusCode.contains(token) ||
+                      normalizedId.contains(token),
+                );
+              }).toList();
 
         // If a location was parsed, sort by distance
         if (parsedLocation != null && filtered.isNotEmpty) {
@@ -780,7 +801,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   /// Opens the place in Google Maps.
-  Future<void> _openInGoogleMaps(BuildContext context, WidgetRef ref, AppLocalizations l10n, Place place) async {
+  Future<void> _openInGoogleMaps(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    Place place,
+  ) async {
     Haptics.light();
     final NavigationService nav = ref.read(navigationServiceProvider);
     await nav.openInGoogleMaps(place.latitude, place.longitude);
@@ -843,7 +869,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 /// provides the scrollable surface (and the pull-to-refresh gesture), so
 /// nesting another scrollable here would swallow the drag.
 class _MessageContent extends StatelessWidget {
-  const _MessageContent({required this.icon, required this.title, this.message});
+  const _MessageContent({
+    required this.icon,
+    required this.title,
+    this.message,
+  });
 
   final IconData icon;
   final String title;
@@ -868,11 +898,7 @@ class _MessageContent extends StatelessWidget {
                   color: theme.colorScheme.primary.withValues(alpha: 0.20),
                 ),
               ),
-              child: Icon(
-                icon,
-                size: 40,
-                color: theme.colorScheme.primary,
-              ),
+              child: Icon(icon, size: 40, color: theme.colorScheme.primary),
             ),
             const SizedBox(height: 20),
             Text(

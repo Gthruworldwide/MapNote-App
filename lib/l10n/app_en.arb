@@ -454,12 +454,23 @@
   "sectionAppLock": "App Lock",
   "sessionTimeoutMinutes": "{minutes, plural, =1{1 minute} other{{minutes} minutes}}",
   "exportMotionDataSubtitle": "Export your motion data and trip history",
+  "exportStarted": "Export started ({format})",
+  "@exportStarted": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "deleteLocalData": "Delete local data",
   "deleteLocalDataConfirmation": "This will remove all places and motion history from this device. Places in the encrypted vault will be preserved.",
+  "deleteLocalDataSuccess": "Local data deleted",
   "deleteCloudBackup": "Delete cloud backup",
   "deleteCloudBackupConfirmation": "This will remove your Google Drive backup. Local places will remain on this device.",
+  "deleteCloudBackupPending": "Cloud backup deletion pending",
   "disconnectGoogle": "Disconnect Google",
   "disconnectGoogleConfirmation": "Sign out of Google account (does not delete local places)",
+  "disconnectGoogleSuccess": "Google account disconnected",
   "diagnostics": "Diagnostics",
   "diagnosticsReport": "Copyable report with scrubbed PII",
   "@sessionTimeoutMinutes": {

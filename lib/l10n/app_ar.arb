@@ -388,12 +388,23 @@
   "sectionAppLock": "قفل التطبيق",
   "sessionTimeoutMinutes": "{minutes, plural, =1{دقيقة واحدة} =2{دقيقتان} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}",
   "exportMotionDataSubtitle": "تصدير بيانات الحركة والتاريخ",
+  "exportStarted": "تم بدء التصدير ({format})",
+  "@exportStarted": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "deleteLocalData": "حذف البيانات المحلية",
   "deleteLocalDataConfirmation": "سيتم إزالة جميع الأماكن وسجل الحركة من هذا الجهاز. الأماكن في الخزنة المشفرة ستحفظ.",
+  "deleteLocalDataSuccess": "تم حذف البيانات المحلية",
   "deleteCloudBackup": "حذف نسخة الاحتياطية السحابية",
   "deleteCloudBackupConfirmation": "سيتم إزالة نسخة الاحتياطية من جوجل درايف. ستبقى الأماكن المحلية على الجهاز.",
+  "deleteCloudBackupPending": "حذف النسخة الاحتياطية السحابية قيد التنفيذ",
   "disconnectGoogle": "فك ارتباط حساب جوجل",
   "disconnectGoogleConfirmation": "تسجيل الخروج من حساب جوجل (لا يحذف الأماكن المحلية)",
+  "disconnectGoogleSuccess": "تم فصل حساب جوجل",
   "diagnostics": "التشخيصات",
   "diagnosticsReport": "تقرير قابل للنسخ مع إزالة persönliche Daten",
   "@sessionTimeoutMinutes": {

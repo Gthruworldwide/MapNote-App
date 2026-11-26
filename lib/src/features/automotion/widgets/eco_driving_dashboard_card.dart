@@ -101,35 +101,49 @@ class EcoDrivingDashboardCard extends StatelessWidget {
               const SizedBox(height: 20),
               // Event metrics grid
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _MetricItem(
-                    icon: Icons.speed,
-                    label: l10n.harshAcceleration,
-                    value: '${ecoScore.harshAccelCount}x',
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: _MetricItem(
+                      icon: Icons.speed,
+                      label: l10n.harshAcceleration,
+                      value: '${ecoScore.harshAccelCount}x',
+                    ),
                   ),
-                  _MetricItem(
-                    icon: Icons.aod,
-                    label: l10n.harshBraking,
-                    value: '${ecoScore.harshBrakeCount}x',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricItem(
+                      icon: Icons.aod,
+                      label: l10n.harshBraking,
+                      value: '${ecoScore.harshBrakeCount}x',
+                    ),
                   ),
-                  _MetricItem(
-                    icon: Icons.turn_right_rounded,
-                    label: l10n.sharpTurn,
-                    value: '${ecoScore.sharpTurnCount}x',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricItem(
+                      icon: Icons.turn_right_rounded,
+                      label: l10n.sharpTurn,
+                      value: '${ecoScore.sharpTurnCount}x',
+                    ),
                   ),
-                  _MetricItem(
-                    icon: Icons.check_circle_outline,
-                    label: l10n.smoothness,
-                    value: '${ecoScore.smoothnessPercentage.toInt()}%',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricItem(
+                      icon: Icons.check_circle_outline,
+                      label: l10n.smoothness,
+                      value: '${ecoScore.smoothnessPercentage.toInt()}%',
+                    ),
                   ),
                 ],
               ),
               const Divider(height: 24),
               // Real-Time G-Force Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: <Widget>[
                   Text(
                     l10n.effectiveGForceReading(
                       ecoScore.currentGForce.toStringAsFixed(2),
@@ -139,6 +153,12 @@ class EcoDrivingDashboardCard extends StatelessWidget {
                       fontFeatures: const <FontFeature>[
                         FontFeature.tabularFigures(),
                       ],
+                    ),
+                  ),
+                  Text(
+                    '•',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                   Text(
@@ -190,11 +210,17 @@ class _MetricItem extends StatelessWidget {
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
         ),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontSize: 11,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
           ),
         ),
       ],

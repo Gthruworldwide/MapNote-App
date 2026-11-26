@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../widgets/beta_badge.dart';
 import '../../core/utils/date_formats.dart';
 import '../../data/local/auto_motion_data_source.dart';
 import '../../data/models/daily_gps_summary.dart';
@@ -15,7 +16,6 @@ import 'route_history_screen.dart';
 import 'widgets/auto_motion_export_sheet.dart';
 import 'widgets/driving_events_card.dart';
 import 'widgets/eco_driving_dashboard_card.dart';
-import 'widgets/motion_summary_sheet.dart';
 import 'widgets/trip_route_card.dart';
 
 /// The full AutoMotion dashboard, opened by tapping the Home status card.
@@ -47,7 +47,14 @@ class AutoMotionScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.autoMotionDashboardTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Flexible(child: Text(l10n.autoMotionDashboardTitle)),
+            const SizedBox(width: 8),
+            const BetaBadge(),
+          ],
+        ),
         actions: <Widget>[
           IconButton(
             tooltip: l10n.motionHistoryTitle,
@@ -73,8 +80,6 @@ class AutoMotionScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: <Widget>[
           _DriverModeCard(state: state),
-          const SizedBox(height: 16),
-          const MotionSummarySheet(),
           const SizedBox(height: 16),
           EcoDrivingDashboardCard(ecoScore: ref.watch(ecoScoreModelProvider)),
           const SizedBox(height: 16),

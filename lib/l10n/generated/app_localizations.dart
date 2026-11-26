@@ -1819,6 +1819,12 @@ abstract class AppLocalizations {
   /// **'Export your motion data and trip history'**
   String get exportMotionDataSubtitle;
 
+  /// No description provided for @exportStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Export started ({format})'**
+  String exportStarted(String format);
+
   /// No description provided for @deleteLocalData.
   ///
   /// In en, this message translates to:
@@ -1830,6 +1836,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This will remove all places and motion history from this device. Places in the encrypted vault will be preserved.'**
   String get deleteLocalDataConfirmation;
+
+  /// No description provided for @deleteLocalDataSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Local data deleted'**
+  String get deleteLocalDataSuccess;
 
   /// No description provided for @deleteCloudBackup.
   ///
@@ -1843,6 +1855,12 @@ abstract class AppLocalizations {
   /// **'This will remove your Google Drive backup. Local places will remain on this device.'**
   String get deleteCloudBackupConfirmation;
 
+  /// No description provided for @deleteCloudBackupPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud backup deletion pending'**
+  String get deleteCloudBackupPending;
+
   /// No description provided for @disconnectGoogle.
   ///
   /// In en, this message translates to:
@@ -1854,6 +1872,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out of Google account (does not delete local places)'**
   String get disconnectGoogleConfirmation;
+
+  /// No description provided for @disconnectGoogleSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Google account disconnected'**
+  String get disconnectGoogleSuccess;
 
   /// No description provided for @diagnostics.
   ///

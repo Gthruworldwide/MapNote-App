@@ -948,11 +948,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get exportMotionDataSubtitle => 'تصدير بيانات الحركة والتاريخ';
 
   @override
+  String exportStarted(String format) {
+    return 'تم بدء التصدير ($format)';
+  }
+
+  @override
   String get deleteLocalData => 'حذف البيانات المحلية';
 
   @override
   String get deleteLocalDataConfirmation =>
       'سيتم إزالة جميع الأماكن وسجل الحركة من هذا الجهاز. الأماكن في الخزنة المشفرة ستحفظ.';
+
+  @override
+  String get deleteLocalDataSuccess => 'تم حذف البيانات المحلية';
 
   @override
   String get deleteCloudBackup => 'حذف نسخة الاحتياطية السحابية';
@@ -962,11 +970,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيتم إزالة نسخة الاحتياطية من جوجل درايف. ستبقى الأماكن المحلية على الجهاز.';
 
   @override
+  String get deleteCloudBackupPending =>
+      'حذف النسخة الاحتياطية السحابية قيد التنفيذ';
+
+  @override
   String get disconnectGoogle => 'فك ارتباط حساب جوجل';
 
   @override
   String get disconnectGoogleConfirmation =>
       'تسجيل الخروج من حساب جوجل (لا يحذف الأماكن المحلية)';
+
+  @override
+  String get disconnectGoogleSuccess => 'تم فصل حساب جوجل';
 
   @override
   String get diagnostics => 'التشخيصات';
