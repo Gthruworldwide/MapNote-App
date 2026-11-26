@@ -309,6 +309,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncStatusConflict => 'تعارضات تحتاج قرارك';
 
   @override
+  String get syncBackupCorrupted =>
+      'ملف النسخة الاحتياطية السحابية تالف أو قديم.';
+
+  @override
+  String get syncBackupInvalid =>
+      'تعذرت قراءة النسخة الاحتياطية السحابية. يمكنك استبدالها بنسخة احتياطية جديدة من هذا الجهاز.';
+
+  @override
+  String get syncReplaceCloudBackup => 'استبدال النسخة';
+
+  @override
+  String get syncReplaceCloudBackupTitle =>
+      'استبدال النسخة الاحتياطية السحابية؟';
+
+  @override
+  String get syncReplaceCloudBackupMessage =>
+      'سيؤدي هذا إلى رفع الأماكن من هذا الجهاز واستبدال النسخة الاحتياطية التالفة أو القديمة في جوجل درايف. لن يتم حذف البيانات المحلية على هذا الجهاز.';
+
+  @override
+  String get syncCloudBackupReplaced =>
+      'تم استبدال النسخة الاحتياطية السحابية ببيانات هذا الجهاز';
+
+  @override
   String get syncConflictTitle => 'حل تعارضات المزامنة';
 
   @override

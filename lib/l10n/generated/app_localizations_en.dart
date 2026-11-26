@@ -308,6 +308,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncStatusConflict => 'Conflicts need your decision';
 
   @override
+  String get syncBackupCorrupted =>
+      'The cloud backup file is corrupted or outdated.';
+
+  @override
+  String get syncBackupInvalid =>
+      'The cloud backup could not be read. You can replace it with a fresh backup from this device.';
+
+  @override
+  String get syncReplaceCloudBackup => 'Replace backup';
+
+  @override
+  String get syncReplaceCloudBackupTitle => 'Replace cloud backup?';
+
+  @override
+  String get syncReplaceCloudBackupMessage =>
+      'This will upload the places from this device and replace the corrupted or outdated Google Drive backup. Local data on this device will not be deleted.';
+
+  @override
+  String get syncCloudBackupReplaced => 'Cloud backup replaced with local data';
+
+  @override
   String get syncConflictTitle => 'Resolve sync conflicts';
 
   @override

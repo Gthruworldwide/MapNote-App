@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../core/utils/date_formats.dart';
 import '../../core/utils/haptics.dart';
+import '../../data/models/backup_validator.dart';
 import '../../data/models/place.dart';
 import '../../data/remote/auth_service.dart';
 import '../../data/repositories/sync_repository.dart';
@@ -43,12 +44,9 @@ class AccountSettingsScreen extends ConsumerWidget {
                 : l10n.syncComplete,
           ),
         ),
-        SyncStatus.error => SnackBar(
-          content: Text(l10n.syncFailed(next.error ?? l10n.errorGeneric)),
-        ),
+        SyncStatus.error => _buildSyncErrorSnackBar(context, ref, l10n, next),
         SyncStatus.skipped => SnackBar(content: Text(l10n.syncSignInRequired)),
-        SyncStatus.conflict =>
-          SnackBar(content: Text(l10n.syncStatusConflict)),
+        SyncStatus.conflict => SnackBar(content: Text(l10n.syncStatusConflict)),
         _ => const SnackBar(content: SizedBox.shrink()),
       };
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -279,15 +277,99 @@ class AccountSettingsScreen extends ConsumerWidget {
     return switch (sync.status) {
       SyncStatus.syncing => l10n.syncInProgress,
       SyncStatus.success => switch (sync.outcome) {
-          SyncOutcome.restored => l10n.restoreComplete,
-          SyncOutcome.conflictsDetected => l10n.syncStatusConflict,
-          _ => l10n.syncComplete,
-        },
-      SyncStatus.error => l10n.syncStatusError,
+        SyncOutcome.restored => l10n.restoreComplete,
+        SyncOutcome.conflictsDetected => l10n.syncStatusConflict,
+        _ => l10n.syncComplete,
+      },
+      SyncStatus.error => _syncErrorMessage(l10n, sync),
       SyncStatus.skipped => l10n.syncSignInRequired,
       SyncStatus.conflict => l10n.syncStatusConflict,
       SyncStatus.idle => l10n.syncStatusIdle,
     };
+  }
+
+  SnackBar _buildSyncErrorSnackBar(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    SyncState sync,
+  ) {
+    final String message = _syncErrorMessage(l10n, sync);
+    final bool canReplace =
+        sync.errorCode == BackupValidationException.badChecksum;
+    if (!canReplace) {
+      return SnackBar(content: Text(message));
+    }
+    return SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      action: SnackBarAction(
+        label: l10n.syncReplaceCloudBackup,
+        onPressed: () => _confirmReplaceCloudBackup(context, ref, l10n),
+      ),
+    );
+  }
+
+  String _syncErrorMessage(AppLocalizations l10n, SyncState sync) {
+    return switch (sync.errorCode) {
+      BackupValidationException.badChecksum => l10n.syncBackupCorrupted,
+      BackupValidationException.unsupportedSchema ||
+      BackupValidationException.malformed ||
+      BackupValidationException.tooLarge ||
+      BackupValidationException.tooDeep ||
+      BackupValidationException.wrongRoot ||
+      BackupValidationException.unknownKey ||
+      BackupValidationException.wrongPlaces ||
+      BackupValidationException.tooManyPlaces ||
+      BackupValidationException.badId ||
+      BackupValidationException.duplicateId ||
+      BackupValidationException.badName ||
+      BackupValidationException.badNotes ||
+      BackupValidationException.badCoordinate ||
+      BackupValidationException.badTimestamp ||
+      BackupValidationException.badFlag ||
+      BackupValidationException.badPlusCode ||
+      BackupValidationException.badContact ||
+      BackupValidationException.badCategory ||
+      BackupValidationException.badManager ||
+      BackupValidationException.badRevision => l10n.syncBackupInvalid,
+      _ => l10n.syncFailed(l10n.errorGeneric),
+    };
+  }
+
+  Future<void> _confirmReplaceCloudBackup(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+  ) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(l10n.syncReplaceCloudBackupTitle),
+        content: Text(l10n.syncReplaceCloudBackupMessage),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.syncReplaceCloudBackup),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await ref
+        .read(syncControllerProvider.notifier)
+        .replaceCloudBackupWithLocal();
+    if (!context.mounted) return;
+    final SyncState latest = ref.read(syncControllerProvider);
+    if (latest.status == SyncStatus.success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.syncCloudBackupReplaced)));
+    }
   }
 
   Widget _buildPrivacyCard(
@@ -306,10 +388,7 @@ class AccountSettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEncryptedVaultCard(
-    BuildContext context,
-    AppLocalizations l10n,
-  ) {
+  Widget _buildEncryptedVaultCard(BuildContext context, AppLocalizations l10n) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       leading: const Icon(Icons.enhanced_encryption_outlined),
@@ -317,9 +396,7 @@ class AccountSettingsScreen extends ConsumerWidget {
       subtitle: Text(l10n.savedPlacesVaultSubtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const SavedPlacesVaultScreen(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const SavedPlacesVaultScreen()),
       ),
     );
   }

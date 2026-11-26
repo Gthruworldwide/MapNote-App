@@ -668,6 +668,42 @@ abstract class AppLocalizations {
   /// **'Conflicts need your decision'**
   String get syncStatusConflict;
 
+  /// No description provided for @syncBackupCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud backup file is corrupted or outdated.'**
+  String get syncBackupCorrupted;
+
+  /// No description provided for @syncBackupInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud backup could not be read. You can replace it with a fresh backup from this device.'**
+  String get syncBackupInvalid;
+
+  /// No description provided for @syncReplaceCloudBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace backup'**
+  String get syncReplaceCloudBackup;
+
+  /// No description provided for @syncReplaceCloudBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace cloud backup?'**
+  String get syncReplaceCloudBackupTitle;
+
+  /// No description provided for @syncReplaceCloudBackupMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will upload the places from this device and replace the corrupted or outdated Google Drive backup. Local data on this device will not be deleted.'**
+  String get syncReplaceCloudBackupMessage;
+
+  /// No description provided for @syncCloudBackupReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud backup replaced with local data'**
+  String get syncCloudBackupReplaced;
+
   /// No description provided for @syncConflictTitle.
   ///
   /// In en, this message translates to:

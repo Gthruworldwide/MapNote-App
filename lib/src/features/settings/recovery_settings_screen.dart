@@ -56,10 +56,7 @@ class _RecoverySettingsScreenState
             onPressed: _export,
           ),
           const Divider(height: 32),
-          Text(
-            l10n.recoveryImportTitle,
-            style: theme.textTheme.titleMedium,
-          ),
+          Text(l10n.recoveryImportTitle, style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
             l10n.recoveryImportMessage,
@@ -97,11 +94,13 @@ class _RecoverySettingsScreenState
     final AppLocalizations l10n = AppLocalizations.of(context);
     final PlaceRepository repository = ref.read(placeRepositoryProvider);
     final List<Place> places = await repository.getAllIncludingDeleted();
-    await Clipboard.setData(ClipboardData(text: BackupData(places: places).toRaw()));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.recoveryExportDone)),
+    await Clipboard.setData(
+      ClipboardData(text: BackupData(places: places).toRaw()),
     );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.recoveryExportDone)));
   }
 
   Future<void> _import() async {
@@ -112,17 +111,18 @@ class _RecoverySettingsScreenState
     final BackupEnvelope envelope;
     try {
       envelope = parseBackupEnvelope(raw);
-    } on BackupValidationException {
+    } on BackupValidationException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.recoveryImportInvalid)),
-      );
+      final String message = e.code == BackupValidationException.badChecksum
+          ? l10n.syncBackupCorrupted
+          : l10n.recoveryImportInvalid;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
-    await ref
-        .read(syncControllerProvider.notifier)
-        .importRecoveryBackup(raw);
+    await ref.read(syncControllerProvider.notifier).importRecoveryBackup(raw);
     if (!mounted) return;
 
     final SyncState sync = ref.read(syncControllerProvider);
@@ -136,11 +136,7 @@ class _RecoverySettingsScreenState
     }
     if (sync.status == SyncStatus.error) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          l10n.recoveryImported(envelope.places.length),
-        ),
-      ),
+      SnackBar(content: Text(l10n.recoveryImported(envelope.places.length))),
     );
   }
 }

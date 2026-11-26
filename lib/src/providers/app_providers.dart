@@ -16,6 +16,7 @@ import '../data/local/gps_daily_data_source.dart';
 import '../data/local/place_local_data_source.dart';
 import '../data/local/settings_repository.dart';
 import '../data/models/agent_insight.dart';
+import '../data/models/backup_validator.dart';
 import '../data/models/daily_gps_summary.dart';
 import '../data/models/daily_motion_summary.dart';
 import '../data/models/place.dart';
@@ -1303,6 +1304,7 @@ class SyncState {
     this.lastSynced,
     this.outcome,
     this.error,
+    this.errorCode,
     this.conflicts = const <SyncConflict>[],
   });
 
@@ -1310,23 +1312,33 @@ class SyncState {
   final DateTime? lastSynced;
   final SyncOutcome? outcome;
   final String? error;
+
+  /// Stable machine-readable error code (e.g. backup validation codes) used by
+  /// the UI to pick localized, actionable recovery messaging.
+  final String? errorCode;
   final List<SyncConflict> conflicts;
 
   bool get isSyncing => status == SyncStatus.syncing;
   bool get hasConflicts => conflicts.isNotEmpty;
+  bool get isBackupValidationError => errorCode != null;
 
   SyncState copyWith({
     SyncStatus? status,
     DateTime? lastSynced,
     SyncOutcome? outcome,
     bool clearError = false,
+    String? errorCode,
     List<SyncConflict>? conflicts,
   }) {
     return SyncState(
       status: status ?? this.status,
       lastSynced: lastSynced ?? this.lastSynced,
       outcome: outcome ?? this.outcome,
-      error: clearError ? null : error,
+      error: clearError ? null : (error ?? this.error), // ignore: unnecessary_this
+      errorCode: clearError
+          ? null
+          : (errorCode ??
+              this.errorCode), // ignore: unnecessary_this
       conflicts: conflicts ?? this.conflicts,
     );
   }
@@ -1384,6 +1396,7 @@ class SyncController extends Notifier<SyncState> {
       state = SyncState(
         status: SyncStatus.error,
         error: e.toString(),
+        errorCode: e is BackupValidationException ? e.code : null,
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
       );
     }
@@ -1487,6 +1500,7 @@ class SyncController extends Notifier<SyncState> {
       state = SyncState(
         status: SyncStatus.error,
         error: e.toString(),
+        errorCode: e is BackupValidationException ? e.code : null,
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
       );
     }
@@ -1519,6 +1533,7 @@ class SyncController extends Notifier<SyncState> {
       state = SyncState(
         status: SyncStatus.error,
         error: e.toString(),
+        errorCode: e is BackupValidationException ? e.code : null,
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
       );
     }
@@ -1559,10 +1574,49 @@ class SyncController extends Notifier<SyncState> {
       state = SyncState(
         status: SyncStatus.error,
         error: e.toString(),
+        errorCode: e is BackupValidationException ? e.code : null,
         lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
       );
     }
     await ref.read(placesProvider.notifier).reload();
+  }
+
+  /// Recovery path for a corrupted/outdated cloud backup: explicitly replace the
+  /// Drive file with a fresh backup from local data. User-initiated only.
+  Future<void> replaceCloudBackupWithLocal() async {
+    if (state.isSyncing) return;
+    final AppHealthLogger health = ref.read(appHealthLoggerProvider);
+    health.log(
+      HealthEventType.syncStarted,
+      data: <String, Object?>{'kind': 'replace_cloud_backup'},
+    );
+    state = state.copyWith(status: SyncStatus.syncing, clearError: true);
+    try {
+      await _ensureSessionForDrive();
+      await ref.read(syncRepositoryProvider).backupToDrive();
+      health.log(
+        HealthEventType.syncSucceeded,
+        data: <String, Object?>{'kind': 'replace_cloud_backup'},
+      );
+      state = SyncState(
+        status: SyncStatus.success,
+        outcome: SyncOutcome.uploaded,
+        lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
+      );
+    } catch (e) {
+      health.log(HealthEventType.syncFailed, message: e.toString());
+      AppLogger.log(
+        category: 'SYNC',
+        message: 'Replace cloud backup failed',
+        error: e,
+      );
+      state = SyncState(
+        status: SyncStatus.error,
+        error: e.toString(),
+        errorCode: e is BackupValidationException ? e.code : null,
+        lastSynced: ref.read(settingsRepositoryProvider).lastSynced,
+      );
+    }
   }
 }
 
