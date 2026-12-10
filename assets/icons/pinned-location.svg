@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pinned Location icon for MapNote - Electric Blue #145CFF primary -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <style>
+    .fill-primary { fill: #145CFF; }
+  </style>
+  <g class="icon-primary">
+    <!-- Map pin base -->
+    <path d="M12 2c5.52 0 10 4.48 10 10s-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2zM12 4l-2 4h4l2-4H12zm0 13l-2-4h4l2 4H12z"/>
+    <!-- Pin head -->
+    <circle cx="12" cy="6" r="3" fill="#145CFF"/>
+    <!-- Pin reflection/glow -->
+    <circle cx="15" cy="5" r="1.5" fill="#A3D8FF" opacity="0.4"/>
+  </g>
+</svg>

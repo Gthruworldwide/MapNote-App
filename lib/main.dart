@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -68,11 +69,16 @@ Future<void> main() async {
 
   // --- Offline-first storage -------------------------------------------------
   await Hive.initFlutter();
-  // The Work Edition never mounts the AutoMotion subsystem, so it does not even
-  // open the sensor-derived boxes. HiveDatabase falls back to settingsBox for
-  // callers that are never exercised in this edition.
-  final bool automotionEnabled =
-      EditionCapabilities.fromBuild().automotionEnabled;
+  // Determine the edition based on platform at build time.
+  //   - Android (this build): always AutoMotion — motion tracking, background
+  //     location, and the AutoMotion UI are enabled by default.
+  //   - Web and Desktop: default to Work Edition — no automation, no background
+  //     location, no AutoMotion UI. The Dart define MAPNOTE_EDITION is set by
+  //     the Gradle flavor (android) or left as default (web/desktop).
+  final bool isAndroid = !kIsWeb && Platform.isAndroid;
+  final AppEdition platformEdition =
+      isAndroid ? AppEdition.automotion : AppEdition.work;
+  final bool automotionEnabled = platformEdition == AppEdition.automotion;
   final HiveDatabase database = HiveDatabase(
     placesBox: await Hive.openBox<dynamic>(AppConfig.placesBoxName),
     settingsBox: await Hive.openBox<dynamic>(AppConfig.settingsBoxName),

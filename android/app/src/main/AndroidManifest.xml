@@ -28,7 +28,7 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
 
     <application
-        android:label="MapNote"
+        android:label="AutoMotion"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -76,7 +76,7 @@
             android:enabled="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher"
-            android:label="MapNote"
+            android:label="AutoMotion"
             android:targetActivity=".MainActivity">
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
@@ -92,7 +92,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_dark"
             android:roundIcon="@mipmap/ic_launcher_dark"
-            android:label="MapNote"
+            android:label="AutoMotion"
             android:targetActivity=".MainActivity">
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"

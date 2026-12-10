@@ -55,10 +55,14 @@ class PlaceCard extends StatelessWidget {
                     color: theme.colorScheme.primary.withValues(alpha: 0.20),
                   ),
                 ),
-                child: Icon(
-                  Icons.place_outlined,
-                  size: 22,
-                  color: theme.colorScheme.primary,
+                child: SvgPicture.asset(
+                  'assets/icons/fuel-station.svg',
+                  width: 22,
+                  height: 22,
+                  colorFilter: ColorFilter.mode(
+                    theme.colorScheme.primary,
+                    BlendMode.srcIn,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -147,7 +151,15 @@ class PlaceCard extends StatelessWidget {
                   ),
                   foregroundColor: theme.colorScheme.primary,
                 ),
-                icon: const Icon(Icons.directions, size: 20),
+                icon: SvgPicture.asset(
+                  'assets/icons/route-navigation.svg',
+                  width: 20,
+                  height: 20,
+                  colorFilter: ColorFilter.mode(
+                    theme.colorScheme.primary,
+                    BlendMode.srcIn,
+                  ),
+                ),
               ),
             ],
           ),

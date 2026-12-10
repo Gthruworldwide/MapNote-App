@@ -74,20 +74,11 @@ android {
         versionName = flutter.versionName
     }
 
-    // Two build-bound editions. The `work` flavour removes the AutoMotion-only
-    // permissions and the tracking foreground service through its own manifest
-    // source set; the Dart side derives the same boundary from MAPNOTE_EDITION.
+    // AutoMotion edition only — background location, motion tracking, and
+    // the AutoMotion UI are enabled by default. The `work` flavour has been
+    // removed; all release builds are AutoMotion edition.
     flavorDimensions += "edition"
     productFlavors {
-        // Both flavours keep the same application id so the existing Firebase
-        // app registration and Drive OAuth client continue to work. The
-        // edition is distinguished by its Dart define and its Android manifest
-        // source set, not by a second package registration.
-        create("work") {
-            dimension = "edition"
-            versionNameSuffix = "-work"
-            manifestPlaceholders["mapnoteEdition"] = "work"
-        }
         create("automotion") {
             dimension = "edition"
             versionNameSuffix = "-automotion"

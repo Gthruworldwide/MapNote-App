@@ -66,15 +66,15 @@ void main() {
     test('both build-bound flavours are declared on the edition dimension', () {
       final String gradle = _read(gradlePath);
       expect(gradle, contains('flavorDimensions += "edition"'));
-      expect(gradle, contains('create("work")'));
+      // Android now ships AutoMotion edition only; the `work` flavour has been
+      // removed from the Android productFlavors block.
       expect(gradle, contains('create("automotion")'));
-      expect(gradle, contains('versionNameSuffix = "-work"'));
       expect(gradle, contains('versionNameSuffix = "-automotion"'));
       expect(
         gradle,
         isNot(contains('applicationIdSuffix')),
         reason:
-            'both flavours must keep the application id so the Firebase app '
+            'the automotion flavour keeps the application id so the Firebase app '
             'and Drive OAuth client stay valid',
       );
     });
@@ -125,17 +125,12 @@ void main() {
       );
     });
 
-    test('work flavour declaratively maps to the work edition build define', () {
+    test('automotion flavour declaratively maps to the AutoMotion edition build define', () {
       // The CI matrix injects MAPNOTE_EDITION and builds the matching flavour;
       // the workflow test pins the matrix itself. Here we verify the two names
-      // agree so a typo cannot build a work APK with automotion capabilities.
+      // agree so a typo cannot build an AutoMotion APK with work capabilities.
       final String gradle = _read(gradlePath);
-      expect(gradle, contains('manifestPlaceholders["mapnoteEdition"] = "work"'));
-      expect(
-        gradle,
-        contains('manifestPlaceholders["mapnoteEdition"] = "automotion"'),
-      );
-      expect(AppConfig.parseEdition('work'), AppEdition.work);
+      expect(gradle, contains('manifestPlaceholders["mapnoteEdition"] = "automotion"'));
       expect(AppConfig.parseEdition('automotion'), AppEdition.automotion);
     });
   });

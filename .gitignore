@@ -69,6 +69,10 @@ key.properties
 # Local audit scratch space (pulled Hive boxes, device logs, build logs)
 /.scratch/
 
+# QA inspection screenshots and logs
+/qa-screenshots/
+/*.log
+
 auto_sync.bat
 
 # Flutter generated plugin registrants
