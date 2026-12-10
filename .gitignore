@@ -65,3 +65,8 @@ key.properties
 /.scratch/
 
 auto_sync.bat
+
+# Flutter generated plugin registrants
+**/generated_plugin_registrant.*
+**/generated_plugins.cmake
+**/GeneratedPluginRegistrant.*
