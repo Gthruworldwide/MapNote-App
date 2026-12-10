@@ -57,6 +57,11 @@ key.properties
 *.jks
 *.keystore
 
+# Firebase Android config — carries the project API key and OAuth client IDs
+# and is per-machine/per-project, so it is never tracked. Download it from
+# Firebase Console (project settings → your Android app) into android/app/.
+**/google-services.json
+
 # Dev-machine supervisor agent (tool/) — never commit keys or reports
 /tool/.env
 /tool/reports/
