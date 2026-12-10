@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../../data/models/place.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
@@ -41,133 +41,136 @@ class PlaceCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.20),
-                  ),
-                ),
-                child: SvgPicture.asset(
-                  'assets/icons/fuel-station.svg',
-                  width: 22,
-                  height: 22,
-                  colorFilter: ColorFilter.mode(
-                    theme.colorScheme.primary,
-                    BlendMode.srcIn,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        if (place.isPinned) ...<Widget>[
-                          Icon(
-                            Icons.push_pin,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                            semanticLabel: l10n.pinnedLabel,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        if (place.isLocked) ...<Widget>[
-                          Icon(
-                            Icons.lock,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                            semanticLabel: l10n.lockedLabel,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Expanded(
-                          child: masked
-                              ? const _LockMask(height: 20, widthFactor: 0.55)
-                              : Text(
-                                  place.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                        ),
-                      ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.20),
                     ),
-                    if (notes != null)
-                      masked
-                          ? const _LockMask(
-                              height: 14,
-                              widthFactor: 0.92,
-                              top: 3,
-                            )
-                          : Text(
-                              notes,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                    if (masked)
-                      const _LockMask(height: 14, widthFactor: 0.5, top: 3)
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  child: SvgPicture.asset(
+                    'assets/icons/fuel-station.svg',
+                    width: 22,
+                    height: 22,
+                    colorFilter: ColorFilter.mode(
+                      theme.colorScheme.primary,
+                      BlendMode.srcIn,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
                         children: <Widget>[
-                          Text(
-                            place.formattedCoordinates,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
+                          if (place.isPinned) ...<Widget>[
+                            SvgPicture.asset(
+                              'assets/icons/pinned-location.svg',
+                              width: 16,
+                              height: 16,
+                              colorFilter: ColorFilter.mode(
+                                theme.colorScheme.primary,
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          if (place.isLocked) ...<Widget>[
+                            Icon(
+                              Icons.lock,
+                              size: 16,
                               color: theme.colorScheme.primary,
+                              semanticLabel: l10n.lockedLabel,
                             ),
-                          ),
-                          Text(
-                            place.plusCode,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: masked
+                                ? const _LockMask(height: 20, widthFactor: 0.55)
+                                : Text(
+                                    place.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
                           ),
                         ],
                       ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.navigate,
-                onPressed: onNavigate,
-                style: IconButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary.withValues(
-                    alpha: 0.10,
+                      if (notes != null)
+                        masked
+                            ? const _LockMask(
+                                height: 14,
+                                widthFactor: 0.92,
+                                top: 3,
+                              )
+                            : Text(
+                                notes,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                      if (masked)
+                        const _LockMask(height: 14, widthFactor: 0.5, top: 3)
+                      else
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              place.formattedCoordinates,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            Text(
+                              place.plusCode,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
                   ),
-                  foregroundColor: theme.colorScheme.primary,
                 ),
-                icon: SvgPicture.asset(
-                  'assets/icons/route-navigation.svg',
-                  width: 20,
-                  height: 20,
-                  colorFilter: ColorFilter.mode(
-                    theme.colorScheme.primary,
-                    BlendMode.srcIn,
+                IconButton(
+                  tooltip: l10n.navigate,
+                  onPressed: onNavigate,
+                  style: IconButton.styleFrom(
+                    backgroundColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.10,
+                    ),
+                    foregroundColor: theme.colorScheme.primary,
+                  ),
+                  icon: SvgPicture.asset(
+                    'assets/icons/route-navigation.svg',
+                    width: 20,
+                    height: 20,
+                    colorFilter: ColorFilter.mode(
+                      theme.colorScheme.primary,
+                      BlendMode.srcIn,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),   // Card close
-    );   // GestureDetector close
-  }
+    ), // Card close
+  ); // GestureDetector close
 }
 
 /// A blurred-looking placeholder bar used to hide sensitive text while a place

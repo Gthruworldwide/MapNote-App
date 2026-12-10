@@ -463,12 +463,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               triggerMode: TooltipTriggerMode.manual,
               child: IconButton(
                 onPressed: _openOfflineCompass,
-                icon: Icon(
-                  _isCompassExpanded ? Icons.explore : Icons.explore_outlined,
+                icon: SvgPicture.asset(
+                  _isCompassExpanded ? 'assets/icons/compass.svg' : 'assets/icons/compass.svg',
+                  width: 28,
+                  height: 28,
+                  colorFilter: ColorFilter.mode(
+                    _isCompassExpanded
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurface,
+                    BlendMode.srcIn,
+                  ),
                   semanticLabel: l10n.compassTitle,
-                  color: _isCompassExpanded
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
                 ),
               ),
             ),
