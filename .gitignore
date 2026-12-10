@@ -63,3 +63,5 @@ key.properties
 
 # Local audit scratch space (pulled Hive boxes, device logs, build logs)
 /.scratch/
+
+auto_sync.bat
