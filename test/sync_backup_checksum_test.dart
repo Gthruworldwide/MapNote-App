@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -16,6 +17,7 @@ import 'package:routenote/src/data/repositories/place_repository.dart';
 import 'package:routenote/src/data/repositories/sync_repository.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/app_health_logger.dart';
+import 'package:routenote/src/services/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -99,6 +101,8 @@ class _ChecksumCorruptDrive implements DriveService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory tempDir;
   late Box<dynamic> placesBox;
   late Box<dynamic> settingsBox;
@@ -128,6 +132,17 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('sync_bad_checksum_');
+    // `SyncController` reports the simulated failure through `AppLogger`,
+    // which resolves `app_logs.txt` via `path_provider`. Without a handler the
+    // plugin channel throws and the logger prints
+    // "Failed to write log to file: ..." into the test output — noise that
+    // hides real failures. Pointing it at the per-test temp dir keeps the
+    // write successful, off the device, and cleaned up below.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (MethodCall call) async => tempDir.path,
+        );
     Hive.init(tempDir.path);
     placesBox = await Hive.openBox<dynamic>('bad_checksum_places');
     settingsBox = await Hive.openBox<dynamic>('bad_checksum_settings');
@@ -155,6 +170,15 @@ void main() {
 
   tearDown(() async {
     container.dispose();
+    // `AppLogger.log` is fire-and-forget: awaiting a read drains its serialised
+    // I/O chain, so no queued append can land after `tempDir` is deleted (which
+    // would print the very warning this handler exists to remove).
+    await AppLogger.readLogs();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          null,
+        );
     await placesBox.close();
     await settingsBox.close();
     await tempDir.delete(recursive: true);
