@@ -3,6 +3,41 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../data/models/place.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
+// A blurred-looking placeholder bar used to hide sensitive text while a place
+// is locked, instead of painting the real title / notes / coordinates.
+class _LockMask extends StatelessWidget {
+  const _LockMask({
+    required this.height,
+    required this.widthFactor,
+    this.top = 0,
+  });
+
+  final double height;
+  final double widthFactor;
+
+  /// Extra spacing above the bar so masked lines still feel line-height'd.
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: widthFactor,
+      child: Padding(
+        padding: EdgeInsets.only(top: top),
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            color: colors.onSurface.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(height / 3),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A single saved location shown in the home list.
 ///
 /// When [Place.isLocked] is true the title, notes and coordinates are replaced
@@ -166,41 +201,6 @@ class PlaceCard extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    ), // Card close
-  ); // GestureDetector close
-}
-
-/// A blurred-looking placeholder bar used to hide sensitive text while a place
-/// is locked, instead of painting the real title / notes / coordinates.
-class _LockMask extends StatelessWidget {
-  const _LockMask({
-    required this.height,
-    required this.widthFactor,
-    this.top = 0,
-  });
-
-  final double height;
-  final double widthFactor;
-
-  /// Extra spacing above the bar so masked lines still feel line-height'd.
-  final double top;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    return FractionallySizedBox(
-      alignment: Alignment.centerLeft,
-      widthFactor: widthFactor,
-      child: Padding(
-        padding: EdgeInsets.only(top: top),
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: colors.onSurface.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(height / 3),
           ),
         ),
       ),
