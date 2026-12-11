@@ -1,6 +1,7 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -91,12 +92,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
-  void _openAddPlace({
-    double? latitude,
-    double? longitude,
-    String? name,
-    LocationEntryMode? mode,
-  }) {
+  void _openAddPlace({double? latitude, double? longitude, String? name, LocationEntryMode? mode}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AddPlaceScreen(
@@ -456,8 +452,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
             // The tooltip uses a manual trigger so it never competes for the
             // long press (a default long-press tooltip would swallow it and the
-            // island would never expand). Hover on desktop/web still shows it,
-            // and the icon keeps the accessible label either way.
+            // island would never expand). Hover on desktop/web still shows it, and
+            // the icon keeps the accessible label either way.
             child: Tooltip(
               message: l10n.compassTitle,
               triggerMode: TooltipTriggerMode.manual,
@@ -560,7 +556,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         // staying intact for the personal app. Keep the card on screen while
         // AutoMotion is enabled, or while the day already has recorded motion,
         // so paused users can still see today's totals from the Paused badge.
-        if (ref.watch(appEditionProvider) == AppEdition.automotion &&
+        if (ref.watch(automotionAvailableProvider) &&
             (ref.watch(autoMotionEnabledProvider) ||
                 ref.watch(autoMotionControllerProvider).totalKm > 0))
           const AutoMotionCard(),
@@ -573,7 +569,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   /// One scroll surface for the header and the saved places.
-
+  ///
   /// Whether to show the Admin Approval card.
   ///
   /// Admin Approval is a Work Edition capability. It stays hidden in

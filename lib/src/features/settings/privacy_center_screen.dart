@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import 'location_settings_screen.dart';
 
 // Export format options for the privacy center screen.
 enum ExportFormat { csv, json }
@@ -40,7 +41,9 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.locationPermissionTitle,
                   subtitle: l10n.locationPermissionMessage,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LocationSettingsScreen()),
+                  ),
                 ),
                 const SizedBox(height: 8),
 
@@ -50,7 +53,9 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.smartAutoMotionTitle,
                   subtitle: l10n.smartAutoMotionSubtitle,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LocationSettingsScreen()),
+                  ),
                 ),
                 const SizedBox(height: 8),
 
@@ -169,25 +174,23 @@ class PrivacyCenterScreen extends StatelessWidget {
     final String formatLabel = format == ExportFormat.csv
         ? l10n.exportFormatCsv
         : l10n.exportFormatJson;
-    final bool confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(l10n.exportMotionData),
-            content: Text(l10n.exportMotionDataSubtitle),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(formatLabel),
-              ),
-            ],
+    final bool confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(l10n.exportMotionData),
+        content: Text(l10n.exportMotionDataSubtitle),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
           ),
-        ) ??
-        false;
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(formatLabel),
+          ),
+        ],
+      ),
+    ) ?? false;
 
     if (!confirmed) return;
 
@@ -211,25 +214,23 @@ class PrivacyCenterScreen extends StatelessWidget {
   /// Confirm deletion of all local data (places + motion history, preserving vault).
   Future<void> _confirmDeleteLocalData(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final bool confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(l10n.deleteLocalData),
-            content: Text(l10n.deleteLocalDataConfirmation),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.delete),
-              ),
-            ],
+    final bool confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(l10n.deleteLocalData),
+        content: Text(l10n.deleteLocalDataConfirmation),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
           ),
-        ) ??
-        false;
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    ) ?? false;
 
     if (!confirmed) return;
 
@@ -249,25 +250,23 @@ class PrivacyCenterScreen extends StatelessWidget {
   /// Confirm deletion of the cloud backup (Google Drive).
   Future<void> _confirmDeleteCloudBackup(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final bool confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(l10n.deleteCloudBackup),
-            content: Text(l10n.deleteCloudBackupConfirmation),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.delete),
-              ),
-            ],
+    final bool confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(l10n.deleteCloudBackup),
+        content: Text(l10n.deleteCloudBackupConfirmation),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
           ),
-        ) ??
-        false;
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    ) ?? false;
 
     if (!confirmed) return;
 
@@ -287,25 +286,23 @@ class PrivacyCenterScreen extends StatelessWidget {
   /// Confirm disconnection of the Google account.
   Future<void> _confirmDisconnectGoogle(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final bool confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(l10n.disconnectGoogle),
-            content: Text(l10n.disconnectGoogleConfirmation),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.disconnectGoogle),
-              ),
-            ],
+    final bool confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(l10n.disconnectGoogle),
+        content: Text(l10n.disconnectGoogleConfirmation),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
           ),
-        ) ??
-        false;
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.disconnectGoogle),
+          ),
+        ],
+      ),
+    ) ?? false;
 
     if (!confirmed) return;
 

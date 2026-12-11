@@ -661,6 +661,7 @@
   "sectionLocationTracking": "Location & Tracking",
   "aboutTitle": "About MapNote",
   "bousla": "Compass",
+  "compass": "Compass",
   "smartAutoMotionTitle": "Enable Smart AutoMotion",
   "smartAutoMotionSubtitle": "Fuses GPS and motion sensors to track distance & speed while saving battery",
   "compassTitle": "Compass",

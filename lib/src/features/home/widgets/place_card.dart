@@ -90,13 +90,15 @@ class PlaceCard extends StatelessWidget {
                       color: theme.colorScheme.primary.withValues(alpha: 0.20),
                     ),
                   ),
-                  child: SvgPicture.asset(
-                    'assets/icons/fuel-station.svg',
-                    width: 22,
-                    height: 22,
-                    colorFilter: ColorFilter.mode(
-                      theme.colorScheme.primary,
-                      BlendMode.srcIn,
+                  child: Center(
+                    child: SvgPicture.asset(
+                      'assets/icons/fuel-station.svg',
+                      width: 22,
+                      height: 22,
+                      colorFilter: ColorFilter.mode(
+                        theme.colorScheme.primary,
+                        BlendMode.srcIn,
+                      ),
                     ),
                   ),
                 ),

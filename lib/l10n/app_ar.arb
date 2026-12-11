@@ -548,6 +548,7 @@
   "mapPreview": "معاينة الخريطة",
   "enableLocationForRoute": "فعّل الموقع لرؤية المسافة",
   "bousla": "البوصلة",
+  "compass": "البوصلة",
   "compassTitle": "البوصلة",
   "smartAutoMotionTitle": "تفعيل تتبع AutoMotion الذكي",
   "smartAutoMotionSubtitle": "دمج الـ GPS وحساسات الحركة لتتبع المسافة والسرعة تلقائياً وتوفير البطارية",
