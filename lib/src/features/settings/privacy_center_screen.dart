@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import 'account_settings_screen.dart';
 import 'location_settings_screen.dart';
+import 'preferences_settings_screen.dart';
 
 // Export format options for the privacy center screen.
 enum ExportFormat { csv, json }
@@ -41,9 +43,7 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.locationPermissionTitle,
                   subtitle: l10n.locationPermissionMessage,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LocationSettingsScreen()),
-                  ),
+                  onTap: () => _push(context, const LocationSettingsScreen()),
                 ),
                 const SizedBox(height: 8),
 
@@ -53,9 +53,7 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.smartAutoMotionTitle,
                   subtitle: l10n.smartAutoMotionSubtitle,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LocationSettingsScreen()),
-                  ),
+                  onTap: () => _push(context, const LocationSettingsScreen()),
                 ),
                 const SizedBox(height: 8),
 
@@ -65,7 +63,7 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.sectionAccount,
                   subtitle: l10n.signInWithGoogle,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () => _push(context, const AccountSettingsScreen()),
                 ),
                 const SizedBox(height: 8),
 
@@ -75,7 +73,7 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.sectionSync,
                   subtitle: l10n.syncNow,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () => _push(context, const AccountSettingsScreen()),
                 ),
                 const SizedBox(height: 8),
 
@@ -85,7 +83,7 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.smartInsightsCloudAi,
                   subtitle: l10n.smartInsightsCloudAiSubtitle,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () => _push(context, const PreferencesSettingsScreen()),
                 ),
                 const SizedBox(height: 8),
 
@@ -95,7 +93,7 @@ class PrivacyCenterScreen extends StatelessWidget {
                   title: l10n.sectionSmartInsights,
                   subtitle: l10n.smartInsightsTitle,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () => _push(context, const PreferencesSettingsScreen()),
                 ),
                 const SizedBox(height: 24),
 
@@ -162,6 +160,14 @@ class PrivacyCenterScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// Opens a drill-down settings screen. Every chevroned tile must navigate:
+  /// an inert tile with a chevron reads as a broken row.
+  void _push(BuildContext context, Widget screen) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => screen),
     );
   }
 

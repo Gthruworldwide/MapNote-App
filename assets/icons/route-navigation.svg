@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Route Navigation icon for MapNote - Electric Blue #145CFF primary -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <style>
-    .fill-primary { fill: #145CFF; }
-  </style>
   <g class="icon-primary">
     <!-- Route path line -->
     <path d="M4 6h16c.55 0 1 .45 1 1v10c0 .55-.45 1-1 1H5c-.55 0-1-.45-1-1V7c0-.55.45-1 1-1zm5 12H7v-5h2v5h3v-2h2v5h2v-5h3v2h2z"/>

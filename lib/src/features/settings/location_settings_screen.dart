@@ -1,12 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 
-import '../../core/config/app_config.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../services/daily_track_engine.dart';
 import '../../services/location_service.dart';
+import '../../services/step_counter_service.dart';
 import '../../widgets/track_failure_text.dart';
 import 'settings_shared.dart';
 
@@ -21,7 +23,7 @@ class LocationSettingsScreen extends ConsumerWidget {
     final AsyncValue<LocationStatus> location = ref.watch(
       locationStatusProvider,
     );
-    final bool isWork = ref.watch(appEditionProvider) == AppEdition.work;
+    final bool automotionAvailable = ref.watch(automotionAvailableProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.sectionLocationTracking)),
@@ -34,7 +36,7 @@ class LocationSettingsScreen extends ConsumerWidget {
           ),
           // AutoMotion / GPS tracking is personal-app automation; Work Edition is
           // no-automation, so this section stays intact only in the personal app.
-          if (!isWork)
+          if (automotionAvailable)
             SettingsSection(
               title: l10n.autoMotionSection,
               child: _buildTrackingCard(context, ref, l10n),
@@ -139,10 +141,7 @@ class LocationSettingsScreen extends ConsumerWidget {
             title: Text(l10n.smartAutoMotionTitle),
             subtitle: Text(l10n.smartAutoMotionSubtitle),
             value: autoMotionEnabled || gpsEnabled,
-            onChanged: (bool value) async {
-              await ref.read(autoMotionEnabledProvider.notifier).setEnabled(value);
-              await ref.read(gpsTrackingEnabledProvider.notifier).setEnabled(value);
-            },
+            onChanged: (bool value) => _setTrackingEnabled(context, ref, value),
           ),
           if (autoMotionEnabled || gpsEnabled) ...<Widget>[
             const SizedBox(height: 12),
@@ -179,6 +178,41 @@ class LocationSettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// Persists the merged AutoMotion + GPS toggles. Turning the switch on is the
+  /// user gesture that may raise the OS permission dialogs: foreground location
+  /// first, then the motion / background grants the trackers need. Every
+  /// request is best-effort — a refusal leaves the toggle on and the tracking
+  /// card explains why tracking is unavailable.
+  Future<void> _setTrackingEnabled(
+    BuildContext context,
+    WidgetRef ref,
+    bool value,
+  ) async {
+    await ref.read(autoMotionEnabledProvider.notifier).setEnabled(value);
+    await ref.read(gpsTrackingEnabledProvider.notifier).setEnabled(value);
+    if (!value || !ref.read(automotionAvailableProvider)) return;
+
+    // Foreground location. geolocator owns this dialog and also routes the user
+    // to the OS screens when the grant is permanently denied.
+    await ref.read(locationStatusProvider.notifier).requestAccessFromUser();
+    if (!context.mounted) return;
+
+    // Android extras: body-activity for the step counter, plus background
+    // location and notifications for the foreground tracking service. All are
+    // declared in the manifest; a refusal is tolerated (tracking still runs
+    // while the app is visible, and the GPS bands stand in for steps).
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await requestActivityRecognitionPermission();
+    try {
+      await Permission.notification.request();
+      await Permission.locationAlways.request();
+    } catch (_) {
+      // permission_handler can be unavailable (tests, custom embedders): the
+      // toggle must keep working regardless.
+      return;
+    }
   }
 
   Future<void> _manageTrackingLocation(

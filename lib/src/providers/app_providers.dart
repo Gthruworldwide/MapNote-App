@@ -91,8 +91,19 @@ import '../services/transport_classifier.dart';
 /// Capabilities fixed at build time. This provider deliberately has no
 /// consumer overridable at runtime: a release binary's edition is part of its
 /// identity, not a preference.
+///
+/// Android is the AutoMotion edition only (the single `automotion` product
+/// flavour), so the platform itself grants the capability even when the build
+/// was launched without `--dart-define=MAPNOTE_EDITION=automotion`. Web and
+/// desktop keep the build-defined edition, which defaults to the fail-closed
+/// Work edition.
 final Provider<EditionCapabilities> editionCapabilitiesProvider =
-    Provider<EditionCapabilities>((Ref ref) => EditionCapabilities.fromBuild());
+    Provider<EditionCapabilities>((Ref ref) {
+  final bool onAndroid = !kIsWeb && Platform.isAndroid;
+  final AppEdition edition =
+      onAndroid ? AppEdition.automotion : AppConfig.appEdition;
+  return EditionCapabilities(edition);
+});
 
 /// Single derived gate used by startup, sensors and UI. Watching this is
 /// cheaper and clearer than re-deriving the edition in every consumer.
@@ -1785,18 +1796,18 @@ class PreferredNavAppController extends Notifier<PreferredNavApp> {
   }
 }
 
-/// Which product flavour is running. Overridden by each entrypoint's
-/// [ProviderScope] (`main.dart` → automotion, `main_work.dart` → work). The
-/// default is [AppEdition.automotion] so every existing test and the personal
-/// app keep their current behaviour without any override.
+/// Which product flavour is running. Derived from the same platform-aware
+/// [editionCapabilitiesProvider] the rest of the app reads, so the Admin
+/// Approval card and the Smart Insights choice can never disagree with the
+/// capability gate: Android is AutoMotion, Web/desktop is the build-defined
+/// edition (Work unless a dart define opts in).
 ///
 /// The enum itself is defined in `app_config.dart` (the single source of truth
 /// for build-time edition capabilities); this provider only exposes it at
 /// runtime so widgets that need edition-specific UI can read it. Tests that
-/// exercise the work edition must override it explicitly (see
-/// `test/edition_separation_test.dart`).
+/// exercise a specific edition override [editionCapabilitiesProvider].
 final Provider<AppEdition> appEditionProvider = Provider<AppEdition>(
-  (Ref ref) => AppEdition.automotion,
+  (Ref ref) => ref.watch(editionCapabilitiesProvider).edition,
 );
 
 /// Persists the Smart Insights visibility toggle.

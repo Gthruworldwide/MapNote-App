@@ -74,12 +74,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The app-bar compass action renders [Icons.explore_outlined] while the
-  /// Dynamic Island slot is collapsed and [Icons.explore] while it is open.
-  /// Targeting the icon avoids the indicator's own "Compass"-tooltipped refresh
-  /// button, which would make a tooltip finder ambiguous.
-  Finder appBarCompass() => find.byIcon(Icons.explore_outlined);
-  Finder appBarCompassExpanded() => find.byIcon(Icons.explore);
+  /// The app-bar compass action keeps the same SVG asset in both states, so the
+  /// state is carried by a [ValueKey] on the picture: `false` while the Dynamic
+  /// Island slot is collapsed, `true` while it is open. Targeting the key
+  /// avoids the indicator's own "Compass"-tooltipped refresh button, which would
+  /// make a tooltip finder ambiguous.
+  Finder appBarCompass() =>
+      find.byKey(const ValueKey<String>('compass-action-collapsed'));
+  Finder appBarCompassExpanded() =>
+      find.byKey(const ValueKey<String>('compass-action-expanded'));
 
   testWidgets(
     'the Dynamic Island slot and the compass sheet never run two Qibla '

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/models/place.dart';
@@ -459,12 +460,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               triggerMode: TooltipTriggerMode.manual,
               child: IconButton(
                 onPressed: _openOfflineCompass,
-                icon: Icon(
-                  _isCompassExpanded ? Icons.explore : Icons.explore_outlined,
-                  semanticLabel: l10n.compassTitle,
-                  color: _isCompassExpanded
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
+                icon: SvgPicture.asset(
+                  'assets/icons/compass.svg',
+                  // The glyph is the same asset in both states; the key and the
+                  // tint carry the collapsed/open distinction the old
+                  // explore_outlined/explore pair expressed.
+                  key: ValueKey<String>(
+                    _isCompassExpanded
+                        ? 'compass-action-expanded'
+                        : 'compass-action-collapsed',
+                  ),
+                  width: 22,
+                  height: 22,
+                  colorFilter: ColorFilter.mode(
+                    _isCompassExpanded
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                    BlendMode.srcIn,
+                  ),
+                  semanticsLabel: l10n.compassTitle,
                 ),
               ),
             ),

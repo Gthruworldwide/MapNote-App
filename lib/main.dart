@@ -69,15 +69,12 @@ Future<void> main() async {
 
   // --- Offline-first storage -------------------------------------------------
   await Hive.initFlutter();
-  // Determine the edition based on platform at build time.
-  //   - Android (this build): always AutoMotion — motion tracking, background
-  //     location, and the AutoMotion UI are enabled by default.
-  //   - Web and Desktop: default to Work Edition — no automation, no background
-  //     location, no AutoMotion UI. The Dart define MAPNOTE_EDITION is set by
-  //     the Gradle flavor (android) or left as default (web/desktop).
-  final bool isAndroid = !kIsWeb && Platform.isAndroid;
+  // Android ships the AutoMotion edition only, so the sensor-derived boxes are
+  // always opened there. Web and desktop stay on the build-defined edition,
+  // which defaults to the no-automation Work edition.
+  final bool onAndroid = !kIsWeb && Platform.isAndroid;
   final AppEdition platformEdition =
-      isAndroid ? AppEdition.automotion : AppEdition.work;
+      onAndroid ? AppEdition.automotion : AppConfig.appEdition;
   final bool automotionEnabled = platformEdition == AppEdition.automotion;
   final HiveDatabase database = HiveDatabase(
     placesBox: await Hive.openBox<dynamic>(AppConfig.placesBoxName),

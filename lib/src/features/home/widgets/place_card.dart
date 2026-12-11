@@ -118,6 +118,7 @@ class PlaceCard extends StatelessWidget {
                                 theme.colorScheme.primary,
                                 BlendMode.srcIn,
                               ),
+                              semanticsLabel: l10n.pinnedLabel,
                             ),
                             const SizedBox(width: 4),
                           ],

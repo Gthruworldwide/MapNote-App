@@ -7,6 +7,7 @@ import 'package:hive_ce/hive.dart';
 
 import 'package:routenote/app.dart';
 import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/core/config/app_config.dart';
 import 'package:routenote/src/core/config/preferred_nav_app.dart';
 import 'package:routenote/src/data/local/hive_database.dart';
 import 'package:routenote/src/data/remote/auth_service.dart';
@@ -66,6 +67,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // This test exercises the personal (AutoMotion) agent-insights card;
+          // the host VM defaults to the fail-closed work edition.
+          editionCapabilitiesProvider.overrideWithValue(
+            const EditionCapabilities(AppEdition.automotion),
+          ),
           hiveDatabaseProvider.overrideWithValue(database),
           authServiceProvider.overrideWithValue(_FakeAuthService()),
           // The agent health log must stay in-memory inside the FakeAsync zone.

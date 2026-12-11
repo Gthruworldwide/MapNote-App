@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Compass icon for MapNote - Electric Blue #145CFF primary, AMOLED dark variant -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <style>
-    .fill-primary { fill: #145CFF; }
-    .fill-primary-dark { fill: #00B8D4; }
-  </style>
   <g class="icon-primary">
     <!-- Compass needle -->
     <path d="M12 2c-3.87 0-7 3.13-7 7 0 .39-.03.78-.08 1.18l1.62 4.47L6 16l5.17-1.34L15 6.11l1.71 4.75 4.38-1.13L18 9l1.43 2.08 1.43-2.08L15 3.35l1.75-4.75L12 2zM12 4.5c-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5 2.5-1.12 2.5-2.5S13.38 4.5 12 4.5z"/>

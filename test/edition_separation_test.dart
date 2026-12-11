@@ -63,10 +63,10 @@ void main() {
     const String automotionManifest =
         'android/app/src/automotion/AndroidManifest.xml';
 
-    test('both build-bound flavours are declared on the edition dimension', () {
+    test('AutoMotion is the only build-bound Android flavour', () {
       final String gradle = _read(gradlePath);
       expect(gradle, contains('flavorDimensions += "edition"'));
-      // Android now ships AutoMotion edition only; the `work` flavour has been
+      // Android ships AutoMotion edition only; the `work` flavour has been
       // removed from the Android productFlavors block.
       expect(gradle, contains('create("automotion")'));
       expect(gradle, contains('versionNameSuffix = "-automotion"'));
@@ -127,8 +127,8 @@ void main() {
 
     test('automotion flavour declaratively maps to the AutoMotion edition build define', () {
       // The CI matrix injects MAPNOTE_EDITION and builds the matching flavour;
-      // the workflow test pins the matrix itself. Here we verify the two names
-      // agree so a typo cannot build an AutoMotion APK with work capabilities.
+      // the workflow test pins the matrix itself. Here we verify the name
+      // agrees so a typo cannot build an AutoMotion APK with work capabilities.
       final String gradle = _read(gradlePath);
       expect(gradle, contains('manifestPlaceholders["mapnoteEdition"] = "automotion"'));
       expect(AppConfig.parseEdition('automotion'), AppEdition.automotion);
@@ -159,8 +159,12 @@ void main() {
           hiveDatabaseProvider.overrideWithValue(database),
           authServiceProvider.overrideWithValue(_FakeAuthService()),
           appHealthLoggerProvider.overrideWithValue(AppHealthLogger(null)),
-          // This group deliberately exercises the work flavour; the provider's
-          // default exists for the long-standing AutoMotion test harnesses.
+          // This group deliberately exercises the work edition. The host test
+          // VM already derives `work`, but pin it so the gate under test can
+          // never depend on the machine's platform.
+          editionCapabilitiesProvider.overrideWithValue(
+            const EditionCapabilities(AppEdition.work),
+          ),
           appEditionProvider.overrideWithValue(AppEdition.work),
         ];
 

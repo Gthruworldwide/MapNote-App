@@ -74,9 +74,10 @@ android {
         versionName = flutter.versionName
     }
 
-    // AutoMotion edition only — background location, motion tracking, and
-    // the AutoMotion UI are enabled by default. The `work` flavour has been
-    // removed; all release builds are AutoMotion edition.
+    // AutoMotion edition only. Background location, motion tracking and the
+    // AutoMotion UI are part of every Android build; the `work` flavour has
+    // been removed. The application id stays the same so the existing Firebase
+    // app registration and Drive OAuth client continue to work.
     flavorDimensions += "edition"
     productFlavors {
         create("automotion") {

@@ -326,7 +326,9 @@ void main() {
     await pumpApp(tester);
     expect(analytics.names, isEmpty);
 
-    await tester.tap(find.byIcon(Icons.explore_outlined));
+    await tester.tap(
+      find.byKey(const ValueKey<String>('compass-action-collapsed')),
+    );
     await tester.pumpAndSettle();
 
     expect(analytics.names, <String>[AnalyticsEvents.qiblaCompassOpened]);
@@ -340,13 +342,17 @@ void main() {
       (WidgetTester tester) async {
     await pumpApp(tester);
 
-    await tester.longPress(find.byIcon(Icons.explore_outlined));
+    await tester.longPress(
+      find.byKey(const ValueKey<String>('compass-action-collapsed')),
+    );
     await tester.pumpAndSettle();
     expect(analytics.names, <String>[AnalyticsEvents.qiblaCompassOpened]);
 
     // Collapsing the island hides the compass, so it must not add a second
     // "opened" event to the funnel.
-    await tester.longPress(find.byIcon(Icons.explore));
+    await tester.longPress(
+      find.byKey(const ValueKey<String>('compass-action-expanded')),
+    );
     await tester.pumpAndSettle();
     expect(analytics.names, hasLength(1));
   });
