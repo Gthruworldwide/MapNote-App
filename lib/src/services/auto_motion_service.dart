@@ -6,6 +6,7 @@ import '../core/motion/stationary_idle_detector.dart';
 import '../data/local/auto_motion_data_source.dart';
 import 'daily_track_engine.dart';
 import 'dead_reckoning_service.dart';
+import 'foreground_tracking_service.dart';
 import 'fused_location_service.dart';
 import 'gap_recovery_service.dart';
 import 'location_hub.dart';
@@ -36,6 +37,14 @@ export 'daily_track_engine.dart' show TrackStartFailure;
 /// All measurement logic is shared with the GPS tracker through
 /// [DailyTrackEngine]; this façade keeps AutoMotion's own storage box and
 /// settings switch so the two features retain independent lifecycles.
+///
+/// It also **owns the transition into the background**: [start] brings the
+/// native [ForegroundTrackingService] up (`LocationTrackingService`, the
+/// `foregroundServiceType="location"` service declared in the manifest) and
+/// [stop] takes it back down. The service is shared with the daily GPS tracker,
+/// so the teardown consults [otherTrackerRecording] before stopping it — the
+/// binding lives here, next to the trip it protects, instead of only in the
+/// widget-layer controller that happens to call [start] today.
 class AutoMotionService implements SamplingTarget {
   AutoMotionService({
     required this.dailyStore,
@@ -47,6 +56,8 @@ class AutoMotionService implements SamplingTarget {
     StationaryIdleDetector? stationaryDetector,
     String Function()? activityHint,
     StepCounterService? stepCounter,
+    this._foreground,
+    this._otherTrackerRecording,
     this._fused,
     this._hub,
     Duration flushEvery = persistInterval,
@@ -77,6 +88,16 @@ class AutoMotionService implements SamplingTarget {
 
   /// Hardware pedometer bridge; `null` in tests and on devices without one.
   final StepCounterService? _stepCounter;
+
+  /// The Android foreground service that keeps this tracker alive while
+  /// MapNote is backgrounded; `null` in unit tests, which must not touch the
+  /// platform channel.
+  final ForegroundTrackingService? _foreground;
+
+  /// Whether the shared foreground service is still needed after this tracker
+  /// stops — true while the daily GPS tracker is recording (see
+  /// [syncTrackingForegroundService]). `null` means "nothing else records".
+  final bool Function()? _otherTrackerRecording;
 
   /// Stationary/idle detector used to throttle GPS during zero-motion periods.
   StationaryIdleDetector get stationaryDetector => _engine.stationaryDetector!;
@@ -232,6 +253,13 @@ class AutoMotionService implements SamplingTarget {
     // here would ask twice (two dialogs on a denial) and register the sensor
     // twice. Resume/post-grant reattachment goes through `refreshSensors()`.
     await _stepCounter?.start();
+    // A live session without the native foreground service can only record
+    // while MapNote is on screen: Android suspends a backgrounded app's
+    // location and sensor callbacks. Starting it is therefore part of the
+    // start contract, not something a caller must remember — the platform
+    // channel bounds every call, and a refusal leaves the in-app session
+    // running with `isRunning == false`, exactly as before.
+    await _foreground?.sync(needed: true);
     return true;
   }
 
@@ -244,6 +272,9 @@ class AutoMotionService implements SamplingTarget {
     await _releaseHub();
     await _engine.detach();
     _activeStatus = null;
+    // Only the last tracker out stops the shared foreground service: ending an
+    // AutoMotion trip must not freeze a daily GPS track that is still running.
+    await _foreground?.sync(needed: _otherTrackerRecording?.call() ?? false);
   }
 
   /// Records that GPS is (or has just been) unavailable — the OS provider was

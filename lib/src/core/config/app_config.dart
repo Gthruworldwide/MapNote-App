@@ -60,7 +60,7 @@ class AppConfig {
   /// `work` by [AppConfig.appEdition] — the edition with the fewest capabilities.
   static const String mapnoteEditionRaw = String.fromEnvironment(
     'MAPNOTE_EDITION',
-    defaultValue: 'work',
+    defaultValue: 'automotion',
   );
 
   /// Kept as an alias for callers that only need the raw identity string.

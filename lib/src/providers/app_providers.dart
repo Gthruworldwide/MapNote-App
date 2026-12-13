@@ -385,6 +385,10 @@ final Provider<AutoMotionService> autoMotionServiceProvider =
       final TransportClassifier classifier = ref.watch(
         transportClassifierProvider,
       );
+      // Resolved here (not lazily inside the predicate) so the closure never
+      // touches a disposed Ref: the foreground service is shared with this
+      // tracker, and stopping AutoMotion must leave it up while it records.
+      final GpsTrackerService gps = ref.watch(gpsTrackerProvider);
       return AutoMotionService(
         dailyStore: ref.watch(autoMotionDataSourceProvider),
         motion: ref.watch(motionSignalProvider),
@@ -397,6 +401,11 @@ final Provider<AutoMotionService> autoMotionServiceProvider =
         // The pedometer: drained once per accepted fix, so every recorded
         // point carries the steps since the previous one.
         stepCounter: ref.watch(stepCounterServiceProvider),
+        // The Android foreground service is started and stopped by the
+        // tracker itself, so AutoMotion records in the background even when a
+        // caller starts it without going through the widget controller.
+        foreground: ref.watch(foregroundTrackingServiceProvider),
+        otherTrackerRecording: () => gps.isTracking,
         // Stamps each recorded fix with the shared sensor verdict so
         // classification can recognise a car crawling at walking speed.
         activityHint: () => _activityHintOf(classifier.mode),

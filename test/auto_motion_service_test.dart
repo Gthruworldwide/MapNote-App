@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hive_ce/hive.dart';
@@ -10,6 +11,7 @@ import 'package:routenote/src/core/config/app_config.dart';
 import 'package:routenote/src/data/local/auto_motion_data_source.dart';
 import 'package:routenote/src/data/models/daily_gps_summary.dart';
 import 'package:routenote/src/services/auto_motion_service.dart';
+import 'package:routenote/src/services/foreground_tracking_service.dart';
 import 'package:routenote/src/services/location_service.dart';
 import 'package:routenote/src/services/motion_signal.dart';
 import 'package:routenote/src/services/step_counter_service.dart';
@@ -1035,6 +1037,78 @@ void main() {
 
         await service.stop();
         await controller.close();
+      },
+    );
+  });
+
+  group('foreground service binding', () {
+    const MethodChannel channel = MethodChannel(
+      ForegroundTrackingService.channelName,
+    );
+    final List<String> calls = <String>[];
+
+    setUpAll(TestWidgetsFlutterBinding.ensureInitialized);
+
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+        calls.add(call.method);
+        return true;
+      });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    test('a started trip starts LocationTrackingService on the channel', () async {
+      final AutoMotionService service = AutoMotionService(
+        dailyStore: await openStore('_foreground'),
+        foreground: ForegroundTrackingService(),
+      );
+      final StreamController<Position> fixes = StreamController<Position>();
+      addTearDown(fixes.close);
+
+      expect(await service.start(positions: fixes.stream), isTrue);
+
+      // `startForeground` is the method MainActivity.kt turns into
+      // startForegroundService(LocationTrackingService); the two permission
+      // requests precede it because Android 13/10 need them at runtime.
+      expect(calls, <String>[
+        'requestNotificationPermission',
+        'requestBackgroundLocationPermission',
+        'startForeground',
+      ]);
+
+      await service.stop();
+      expect(calls.last, 'stopForeground');
+    });
+
+    test(
+      'stopping AutoMotion keeps the service up while the GPS tracker runs',
+      () async {
+        bool gpsRecording = true;
+        final AutoMotionService service = AutoMotionService(
+          dailyStore: await openStore('_foreground_shared'),
+          foreground: ForegroundTrackingService(),
+          otherTrackerRecording: () => gpsRecording,
+        );
+        final StreamController<Position> fixes = StreamController<Position>();
+        addTearDown(fixes.close);
+        expect(await service.start(positions: fixes.stream), isTrue);
+        calls.clear();
+
+        // One tracker out, one still recording: the shared service must stay.
+        await service.stop();
+        expect(calls, isEmpty, reason: 'the daily GPS tracker still records');
+        expect(service.isTracking, isFalse);
+
+        // Last tracker out: now it stops.
+        gpsRecording = false;
+        await service.stop();
+        expect(calls, contains('stopForeground'));
       },
     );
   });
