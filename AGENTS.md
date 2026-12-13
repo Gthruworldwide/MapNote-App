@@ -16,3 +16,20 @@ finishing any task**.
 
 > When in doubt, [AGENT_SKILLS.md](AGENT_SKILLS.md) wins. Report per-area
 > pass/fail with evidence per the "Reporting" section there.
+
+## DESIGN.md — Design System Enforcement (MANDATORY)
+
+Before making **any** interface change under `lib/` — including colours, spacings, typography, card elevation, bottom-sheet animation, or map/telemetry HUD components — you **MUST**:
+
+1. Read `DESIGN.md` in the project root.
+2. Reference **only** the following centralized tokens; never hardcode hex colours (`Color(0x...)`, `Colors.white`/`Colors.black`), raw `fontSize`, or `EdgeInsets.only(left/right)`:
+   - **Colours**: `AppColors` (light/dark palette, motion accents, semantic tokens)
+   - **Radii**: `AppRadii` (card/sheet/input/row/pill radii)
+   - **Typography**: `Theme.of(context).textTheme` with `fontFamily: 'Manrope'`
+   - **Motion**: `AppMotion` (quick/standard/slow durations, `reduceMotion/30`)
+   - **Direction**: `EdgeInsetsDirectional` / `paddingDirectional`, `AlignmentDirectional` (`start`/`end`) — never `EdgeInsets.only(left/right)`
+   - **Strings**: `l10n.<key>` from `app_en.arb` + `app_ar.arb` — no raw `Text(...)` literals
+3. Verify your change against **Section 7 (Prohibited Patterns)** and **Section 8 (Quick Reference Cheat-Sheet)** of `DESIGN.md`. Any violation is a review failure.
+
+When in doubt, [DESIGN.md](DESIGN.md) wins. Report per-area pass/fail per the "Reporting" section of AGENT_SKILLS.md.
+
