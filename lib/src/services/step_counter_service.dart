@@ -91,6 +91,9 @@ Future<bool> requestActivityRecognitionPermission({
 ///   attributed to that session (app restart/reset safe).
 /// * [refresh] re-opens the feed after a permission grant without losing the
 ///   baseline.
+/// * [increments] publishes every positive delta as it happens, so a listener
+///   (the daily engine) can keep today's step total live even while walking
+///   indoors and no GPS fix is accepted.
 class StepCounterService {
   StepCounterService({
     StepCountSource? stepCounts,
@@ -110,6 +113,20 @@ class StepCounterService {
   int _lastRaw = 0;
   int _pending = 0;
   int _total = 0;
+
+  /// Positive step deltas as the hardware reports them.
+  ///
+  /// A counter reset emits nothing, so a listener accumulates exactly the steps
+  /// the device measured. [StepCounterService.dispose] closes it.
+  final StreamController<int> _increments =
+      StreamController<int>.broadcast();
+
+  /// Every positive step delta, in the order the hardware reported it.
+  ///
+  /// This is the live companion to [drain]: the engine subscribes to it so
+  /// steps taken **between** accepted fixes — indoors, where the filtered
+  /// position stream may stay silent for hours — still reach today's counter.
+  Stream<int> get increments => _increments.stream;
 
   /// Whether the service currently holds the hardware feed open.
   bool get isRunning => _running;
@@ -173,6 +190,7 @@ class StepCounterService {
     if (_disposed) return;
     _disposed = true;
     await stop();
+    if (!_increments.isClosed) await _increments.close();
   }
 
   Future<bool> _requestPermissionSafely() async {
@@ -205,6 +223,7 @@ class StepCounterService {
 
   void _onSample(int raw) {
     if (!_hasSample) {
+      // The first event is the boot baseline: never attributed to this session.
       _hasSample = true;
       _lastRaw = raw;
       return;
@@ -219,6 +238,10 @@ class StepCounterService {
     _lastRaw = raw;
     _pending += delta;
     _total += delta;
+    if (!_increments.isClosed) {
+      // Live delta: this is what lets the engine count steps with no fix.
+      _increments.add(delta);
+    }
   }
 }
 

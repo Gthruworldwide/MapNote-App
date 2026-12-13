@@ -160,6 +160,130 @@ void main() {
       await restartedCounter.dispose();
     });
   });
+
+  group('StepCounterService live increments', () {
+    test('emits positive deltas only — baseline and reset excluded', () async {
+      final StreamController<int> feed = StreamController<int>.broadcast();
+      addTearDown(feed.close);
+      final StepCounterService counter = StepCounterService(
+        stepCounts: () => feed.stream,
+        requestPermission: () async => true,
+      );
+      final List<int> deltas = <int>[];
+      final StreamSubscription<int> subscription = counter.increments.listen(
+        deltas.add,
+      );
+
+      await counter.start();
+      feed.add(5000); // boot baseline — never a delta
+      await pumpEventQueue();
+      feed.add(5007);
+      await pumpEventQueue();
+      feed.add(5010);
+      await pumpEventQueue();
+      feed.add(4000); // counter reset — rebase, never negative
+      await pumpEventQueue();
+      feed.add(4005);
+      await pumpEventQueue();
+
+      expect(deltas, <int>[7, 3, 5]);
+      expect(counter.totalSteps, 15);
+
+      await subscription.cancel();
+      await counter.dispose();
+    });
+
+    test('today\'s step counter grows with no accepted GPS fix', () async {
+      final _MemoryStore store = _MemoryStore();
+      final StreamController<int> feed = StreamController<int>.broadcast();
+      final StreamController<Position> positions =
+          StreamController<Position>.broadcast();
+      addTearDown(feed.close);
+      addTearDown(positions.close);
+
+      final StepCounterService counter = StepCounterService(
+        stepCounts: () => feed.stream,
+        requestPermission: () async => true,
+      );
+      final DailyTrackEngine engine = DailyTrackEngine(
+        store: store,
+        trackBreakdown: true,
+        takeSteps: counter.drain,
+        stepIncrements: counter.increments,
+        smoother: const PolylineSmoother(),
+      );
+      await engine.attach(positions.stream);
+      await counter.start();
+
+      feed.add(1000); // baseline
+      await pumpEventQueue();
+      feed.add(1030); // 30 steps indoors, no fix at all
+      await pumpEventQueue();
+      feed.add(1045); // 15 more
+      await pumpEventQueue();
+
+      expect(engine.dayPath, isEmpty, reason: 'no fix was accepted');
+      expect(engine.stepsToday, 45);
+
+      await engine.flush();
+      final DailyGpsSummary? saved = store.summaryFor(
+        DailyGpsSummary.dayOf(DateTime.now()),
+      );
+      expect(saved, isNotNull);
+      expect(saved!.stepCount, 45);
+      expect(saved.totalKm, 0);
+
+      // Detaching must release the feed: further steps belong to no session.
+      await engine.detach();
+      feed.add(1060);
+      await pumpEventQueue();
+      expect(engine.stepsToday, 45);
+
+      await counter.dispose();
+    });
+
+    test('stored steps re-seed the day on restart and are added to', () async {
+      final _MemoryStore store = _MemoryStore();
+      final DailyGpsSummary seeded = DailyGpsSummary(
+        date: DailyGpsSummary.dayOf(DateTime.now()),
+        totalKm: 0,
+        maxSpeedKmh: 0,
+        stepCount: 1200,
+      );
+      await store.save(seeded);
+
+      final StreamController<int> feed = StreamController<int>.broadcast();
+      final StreamController<Position> positions =
+          StreamController<Position>.broadcast();
+      addTearDown(feed.close);
+      addTearDown(positions.close);
+      final StepCounterService counter = StepCounterService(
+        stepCounts: () => feed.stream,
+        requestPermission: () async => true,
+      );
+      final DailyTrackEngine engine = DailyTrackEngine(
+        store: store,
+        trackBreakdown: true,
+        takeSteps: counter.drain,
+        stepIncrements: counter.increments,
+        smoother: const PolylineSmoother(),
+      );
+
+      await engine.resyncFromStore();
+      expect(engine.stepsToday, 1200);
+
+      await engine.attach(positions.stream);
+      await counter.start();
+      feed.add(5000); // baseline
+      await pumpEventQueue();
+      feed.add(5012);
+      await pumpEventQueue();
+
+      expect(engine.stepsToday, 1212);
+      await engine.detach();
+      await counter.dispose();
+    });
+  });
 }
 
 Position _fix(double lat, double lon, DateTime timestamp, {double speed = 0}) {

@@ -2748,7 +2748,13 @@ class AutoMotionController extends Notifier<AutoMotionState> {
       walkDurationSeconds: today?.walkDurationSeconds ?? 0,
       runDurationSeconds: today?.runDurationSeconds ?? 0,
       vehicleDurationSeconds: today?.vehicleDurationSeconds ?? 0,
-      stepCount: today?.stepCount ?? 0,
+      // While recording, read the engine's live step tally so a walk indoors
+      // (no accepted fix, so no fresh persisted summary yet) still moves the
+      // card; once stopped — or on a phone with no pedometer, where the live
+      // tally is always 0 — the persisted summary is the source.
+      stepCount: tracker.isTracking && tracker.countsLiveSteps
+          ? tracker.stepsToday
+          : today?.stepCount ?? 0,
     );
   }
 }

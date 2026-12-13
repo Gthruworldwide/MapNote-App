@@ -69,6 +69,7 @@ class DailyTrackEngine {
     this.stationaryDetector,
     this.activityHint,
     this.takeSteps,
+    this.stepIncrements,
     this.trackBreakdown = false,
   }) : _motion = motion ?? const NoMotionSignal(),
        _gapRecovery = gapRecovery ?? const GapRecoveryService(),
@@ -117,6 +118,15 @@ class DailyTrackEngine {
   /// pending, and they are attributed to the next accepted fix instead of
   /// being lost.
   final int? Function()? takeSteps;
+
+  /// Optional live feed of per-step increments from the hardware pedometer
+  /// (`StepCounterService.increments`).
+  ///
+  /// The engine folds every delta straight into today's step total, so walking
+  /// **indoors** — where no GPS fix is ever accepted — is still counted. `null`
+  /// (unit tests, the plain GPS tracker) keeps step counting fed only by the
+  /// per-fix [takeSteps] drain.
+  final Stream<int>? stepIncrements;
 
   /// Whether each persist also recomputes the day's three-category breakdown
   /// (walk / run / vehicle distance and duration) and stores it on the
@@ -224,6 +234,15 @@ class DailyTrackEngine {
   /// worth writing back).
   bool _dirty = false;
 
+  /// Hardware steps counted for the current day, including ones measured while
+  /// no fix was accepted (see [stepIncrements]). Re-seeded from the stored day
+  /// on restart and never reset except at a day rollover.
+  int _liveSteps = 0;
+
+  /// The live pedometer feed subscription opened by [attach] and cancelled by
+  /// [detach], so a stopped tracker can never keep counting steps.
+  StreamSubscription<int>? _stepSubscription;
+
   StreamSubscription<Position>? _subscription;
   bool _tracking = false;
 
@@ -259,6 +278,18 @@ class DailyTrackEngine {
   /// Speed of the most recent accepted fix, in km/h.
   double get currentSpeedKmh => _currentKmh;
 
+  /// Steps the pedometer counted today, including walking with no GPS fix.
+  ///
+  /// `0` when no live feed is wired (the plain GPS tracker has no pedometer);
+  /// with a feed, this is the authoritative day total [AutoMotionService]
+  /// surfaces and [_saveDay] persists.
+  int get stepsToday => stepIncrements == null ? 0 : _liveSteps;
+
+  /// Whether [stepsToday] is backed by a hardware feed, so readouts can prefer
+  /// it over the last persisted summary without ever dropping to `0` on a
+  /// device that simply has no pedometer.
+  bool get countsLiveSteps => stepIncrements != null;
+
   /// Raw accepted fixes recorded for the current day (unmodifiable snapshot;
   /// `[]` until the first fix of the day, or after a rollover).
   List<RoutePoint> get dayPath => List<RoutePoint>.unmodifiable(_dayPath);
@@ -293,6 +324,7 @@ class DailyTrackEngine {
     _dayKm = stored?.totalKm ?? 0;
     _dayMaxKmh = stored?.maxSpeedKmh ?? 0;
     _restoreLastPoint(stored);
+    _reseedSteps(stored);
     // A live in-memory path wins; otherwise the day's stored route resumes so
     // the dashboard never loses the morning's path across a restart.
     if (_dayPath.isEmpty) _dayPath = _pathOf(stored);
@@ -350,6 +382,7 @@ class DailyTrackEngine {
   }) async {
     _subscription = source.listen(recordPosition);
     _tracking = true;
+    _listenForSteps();
     _listenForProviderOutages(serviceStatus);
     try {
       await _motion.start();
@@ -379,6 +412,49 @@ class DailyTrackEngine {
     );
   }
 
+  /// Opens the live pedometer feed so steps accrue without an accepted fix.
+  ///
+  /// A missing feed (plain GPS tracker, unit tests) is a no-op; a feed that
+  /// errors (no sensor, permission refused) is ignored and the engine keeps its
+  /// per-fix fallback. Called from [attach], before the tracker starts the
+  /// hardware counter, so no early delta can be missed.
+  void _listenForSteps() {
+    unawaited(_cancelStepSubscription());
+    final Stream<int>? steps = stepIncrements;
+    if (steps == null) return;
+    _stepSubscription = steps.listen(
+      _onStepIncrement,
+      onError: (Object _, StackTrace _) {
+        // No sensor / permission refused: the day keeps whatever was measured.
+      },
+    );
+  }
+
+  Future<void> _cancelStepSubscription() async {
+    final StreamSubscription<int>? subscription = _stepSubscription;
+    _stepSubscription = null;
+    await subscription?.cancel();
+  }
+
+  /// Folds one measured step delta into today's total, even indoors.
+  ///
+  /// Marking dirty is what makes the periodic flush write the count while the
+  /// position stream is silent, and notifying repaints the dashboard without
+  /// waiting for the next fix.
+  void _onStepIncrement(int steps) {
+    if (steps <= 0) return;
+    _liveSteps += steps;
+    _dirty = true;
+    _notify();
+  }
+
+  /// Re-seeds the live step total from [stored] without ever lowering the
+  /// in-memory count: a mid-session resync must not lose steps already counted.
+  void _reseedSteps(DailyGpsSummary? stored) {
+    final int storedSteps = stored?.stepCount ?? 0;
+    if (storedSteps > _liveSteps) _liveSteps = storedSteps;
+  }
+
   /// Detaches the stream, releases the motion signal and persists the day.
   ///
   /// Tallies are kept in memory afterwards so readouts do not drop to zero; the
@@ -390,6 +466,7 @@ class DailyTrackEngine {
     _cancelTimers();
     await _subscription?.cancel();
     _subscription = null;
+    await _cancelStepSubscription();
     unawaited(_serviceStatusSubscription?.cancel());
     _serviceStatusSubscription = null;
     // A stopped session's outage window never carries over: the next session
@@ -478,6 +555,9 @@ class DailyTrackEngine {
       _dayKm = stored?.totalKm ?? 0;
       _dayMaxKmh = stored?.maxSpeedKmh ?? 0;
       _restoreLastPoint(stored);
+      // A new calendar day starts its own step tally; yesterday's count was
+      // captured by the persist above.
+      _liveSteps = stored?.stepCount ?? 0;
       // Yesterday's path was captured by the synchronous part of the persist
       // above; today's route starts fresh, resuming any earlier session's
       // stored path for this same day.
@@ -769,6 +849,7 @@ class DailyTrackEngine {
     _dayKm = stored?.totalKm ?? 0;
     _dayMaxKmh = stored?.maxSpeedKmh ?? 0;
     _restoreLastPoint(stored);
+    _liveSteps = stored?.stepCount ?? 0;
     // The finished day's path went to disk in the persist above (its summary
     // is built synchronously); the new day's route starts fresh.
     _dayPath = _pathOf(stored);
@@ -807,7 +888,10 @@ class DailyTrackEngine {
         walkDurationSeconds: breakdown.walkSeconds,
         runDurationSeconds: breakdown.runSeconds,
         vehicleDurationSeconds: breakdown.vehicleSeconds,
-        stepCount: breakdown.steps,
+        // With a live feed the day's steps are the hardware's own count,
+        // including indoor walking that produced no fix; without one they can
+        // only come from the per-fix track (the plain GPS tracker's path).
+        stepCount: stepIncrements != null ? _liveSteps : breakdown.steps,
       ),
     );
   }

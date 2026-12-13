@@ -29,6 +29,10 @@ export 'daily_track_engine.dart' show TrackStartFailure;
 /// without guessing from GPS speed, and it is what fills the persisted
 /// walk / run / vehicle breakdown (`DailyGpsSummary.walkKm` and friends).
 ///
+/// A second, live subscription to the pedometer's deltas keeps today's step
+/// total moving even when **no fix is accepted** (walking indoors): those steps
+/// have no coordinates, but they are still steps the hardware measured.
+///
 /// All measurement logic is shared with the GPS tracker through
 /// [DailyTrackEngine]; this façade keeps AutoMotion's own storage box and
 /// settings switch so the two features retain independent lifecycles.
@@ -60,6 +64,9 @@ class AutoMotionService implements SamplingTarget {
          activityHint: activityHint,
          // Drained once per accepted fix (single source of truth).
          takeSteps: stepCounter?.drain,
+         // Live deltas too, so walking indoors — with no accepted fix — still
+         // reaches today's step counter.
+         stepIncrements: stepCounter?.increments,
          // AutoMotion's dashboard, aggregates and export all read the
          // persisted three-category breakdown, so this tracker computes it.
          trackBreakdown: true,
@@ -141,6 +148,14 @@ class AutoMotionService implements SamplingTarget {
 
   /// Steps counted by the pedometer since this trip began (0 without one).
   int get stepsThisSession => _stepCounter?.totalSteps ?? 0;
+
+  /// Steps counted today by the hardware pedometer — including indoor walking
+  /// that produced no GPS fix (0 without a pedometer).
+  int get stepsToday => _engine.stepsToday;
+
+  /// Whether [stepsToday] reflects a live pedometer feed (a device with no
+  /// sensor keeps reading the persisted summary instead).
+  bool get countsLiveSteps => _engine.countsLiveSteps;
 
   /// Re-attaches hardware sensors after app resume/permission changes.
   ///

@@ -170,6 +170,12 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('routenote_automotion_');
     Hive.init(tempDir.path);
+    // Anchor the simulated fix clock to *noon today*. The helper advances it by
+    // two minutes per fix, so a suite that happened to start near midnight used
+    // to drift the fixes into the next calendar day and make the engine roll the
+    // day over mid-test, wiping the distance the test had just measured.
+    final DateTime now = DateTime.now();
+    _fixClock = DateTime(now.year, now.month, now.day, 12);
   });
 
   tearDown(() async {
@@ -321,7 +327,7 @@ void main() {
 
         controller.add(_fix(0, 0));
         controller.add(_fix(0.009, 0, speed: 10));
-        await Future<void>.delayed(Duration.zero); // let stream events land
+        await pumpEventQueue(); // let both stream events land
 
         expect(service.totalDistanceKm, closeTo(1.0, 0.05));
         await service.stop();
@@ -1022,7 +1028,7 @@ void main() {
         // The original subscription keeps feeding fixes undisturbed.
         controller.add(_fix(0, 0));
         controller.add(_fix(0.009, 0, speed: 10));
-        await Future<void>.delayed(Duration.zero);
+        await pumpEventQueue();
 
         expect(service.isTracking, isTrue);
         expect(service.totalDistanceKm, closeTo(1.0, 0.05));

@@ -142,7 +142,12 @@ void main() {
   final List<Box<dynamic>> openBoxes = <Box<dynamic>>[];
 
   setUp(() async {
-    _fixClock = DateTime.now();
+    // Anchor the fixture clock to noon today: [_nextFixTimestamp] advances it by
+    // two minutes per fix, so a suite that started near midnight used to drift
+    // the fixes into the next calendar day and make the engine roll the day over
+    // mid-test — wiping the distance the test had just measured.
+    final DateTime now = DateTime.now();
+    _fixClock = DateTime(now.year, now.month, now.day, 12);
     tempDir = await Directory.systemTemp.createTemp('routenote_gps_');
     Hive.init(tempDir.path);
   });
