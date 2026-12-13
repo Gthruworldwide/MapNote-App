@@ -7,7 +7,8 @@
 # chosen, so its fixes would never reach the commit.
 #
 # Installed via: git config core.hooksPath scripts/hooks
-
+#
+# Additional gate: prohibit root-clutter files (see AGENTS.md "Repository Hygiene")
 set -u
 
 if ! command -v flutter >/dev/null 2>&1; then
@@ -16,18 +17,54 @@ if ! command -v flutter >/dev/null 2>&1; then
   exit 1
 fi
 
-# Only analyze when Dart sources are actually staged.
+# Only analyze when Dart sources are staged.
 if ! git diff --cached --name-only --diff-filter=ACM -- '*.dart' | grep -q .; then
   exit 0
+fi
+
+# --- New: Root clutter prohibition (AGENTS.md "Repository Hygiene") ---
+# These patterns must NOT appear among staged new files in the project root.
+PROHIBITED_PATTERNS=(
+  "*_REPORT.md"
+  "*_SUMMARY.md"
+  "*_COMPLETE*.md"
+  "FINAL_*.md"
+  "AGENT_*.md"
+  "*.txt"
+)
+
+# Build a list of staged new files in the project root (no subdirectory prefix)
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=A | head -n 100)
+
+if [ -n "$STAGED_FILES" ]; then
+  echo "🔍 pre-commit: checking for prohibited root clutter files..."
+  FAILURES=0
+  for PATTERN in "${PROHIBITED_PATTERNS[@]}"; do
+    # Check if any staged file matches the pattern (simple glob test)
+    MATCHED=$(echo "$STAGED_FILES" | grep -E "$PATTERN" || true)
+    if [ -n "$MATCHED" ]; then
+      echo "❌ pre-commit: prohibited file pattern detected: $PATTERN"
+      echo "   These files are not allowed in the project root per AGENTS.md."
+      echo "   Move them to docs/archive/ or post in chat instead."
+      FAILURES=$((FAILURES + 1))
+    fi
+  done
+  if [ "$FAILURES" -gt 0 ]; then
+    echo ""
+    echo "❌ pre-commit: commit blocked due to root clutter violations."
+    echo "   Fix the violations above and retry, or bypass with: git commit --no-verify"
+    exit 1
+  fi
 fi
 
 echo "🔍 pre-commit: flutter analyze lib test"
 if ! flutter analyze lib test; then
   echo "" >&2
   echo "❌ Analyze failed — commit blocked." >&2
-  echo "   Fix the issues above and retry, or bypass with: git commit --no-verify" >&2
+  echo "   Fix the issues above and retry, or bypass with: git commit --no-verify"
   exit 1
 fi
 
 echo "✅ Analyze clean."
+echo "✅ pre-commit: clutter check passed."
 exit 0
