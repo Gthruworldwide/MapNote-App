@@ -1312,6 +1312,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get bousla => 'البوصلة';
 
   @override
+  String get compass => 'البوصلة';
+
+  @override
   String get smartAutoMotionTitle => 'تفعيل تتبع AutoMotion الذكي';
 
   @override

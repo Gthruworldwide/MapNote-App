@@ -1316,6 +1316,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bousla => 'Compass';
 
   @override
+  String get compass => 'Compass';
+
+  @override
   String get smartAutoMotionTitle => 'Enable Smart AutoMotion';
 
   @override

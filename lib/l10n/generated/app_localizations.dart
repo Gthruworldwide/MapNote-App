@@ -2422,6 +2422,12 @@ abstract class AppLocalizations {
   /// **'Compass'**
   String get bousla;
 
+  /// No description provided for @compass.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass'**
+  String get compass;
+
   /// No description provided for @smartAutoMotionTitle.
   ///
   /// In en, this message translates to:
