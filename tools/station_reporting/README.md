@@ -31,3 +31,9 @@ These tools are **project-independent utilities** for station data management. T
 ## Output
 
 Generates Excel reports with station metadata, coordinate validation, manager assignment (automatic/suggested), and coverage statistics.
+
+### Script Details
+
+- `station_report.py` — Generates full station report from Excel input
+- `station_audit.py` — Validates and audits existing station data
+- `matcher.py` — Matches station names to manager databases
