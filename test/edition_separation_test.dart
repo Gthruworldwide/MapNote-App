@@ -21,20 +21,6 @@ import 'package:routenote/src/services/app_health_logger.dart';
 
 String _read(String path) => File(path).readAsStringSync();
 
-/// True when [tag] has a node in [manifest] that both names [name] and carries
-/// `tools:node="remove"` — the marker that makes manifest merger drop the node
-/// inherited from the main source set.
-bool _removesManifestNode(String manifest, String tag, String name) {
-  final RegExp element = RegExp('<$tag\\b[^>]*?/>', dotAll: true);
-  for (final Match match in element.allMatches(manifest)) {
-    final String chunk = match.group(0)!;
-    if (chunk.contains(name) && chunk.contains('tools:node="remove"')) {
-      return true;
-    }
-  }
-  return false;
-}
-
 class _FakeAuthService implements AuthService {
   @override
   AuthUser? get currentUser => null;
@@ -56,54 +42,35 @@ class _FakeAuthService implements AuthService {
 }
 
 void main() {
-  group('Android product-flavour separation', () {
+  group('Android single-edition build', () {
     const String gradlePath = 'android/app/build.gradle.kts';
     const String mainManifest = 'android/app/src/main/AndroidManifest.xml';
-    const String workManifest = 'android/app/src/work/AndroidManifest.xml';
-    const String automotionManifest =
-        'android/app/src/automotion/AndroidManifest.xml';
 
-    test('AutoMotion is the only build-bound Android flavour', () {
+    test('no product flavour is declared, so plain Flutter commands build', () {
       final String gradle = _read(gradlePath);
-      expect(gradle, contains('flavorDimensions += "edition"'));
-      // Android ships AutoMotion edition only; the `work` flavour has been
-      // removed from the Android productFlavors block.
-      expect(gradle, contains('create("automotion")'));
-      expect(gradle, contains('versionNameSuffix = "-automotion"'));
+      expect(gradle, isNot(contains('flavorDimensions')));
+      expect(gradle, isNot(contains('productFlavors')));
+      expect(
+        gradle,
+        isNot(contains('versionNameSuffix')),
+        reason: 'a single build has no flavour to suffix the version name with',
+      );
       expect(
         gradle,
         isNot(contains('applicationIdSuffix')),
-        reason:
-            'the automotion flavour keeps the application id so the Firebase app '
-            'and Drive OAuth client stay valid',
+        reason: 'a single build must keep one application id',
       );
     });
 
-    test('work manifest removes every vehicle-only permission and service', () {
-      final String work = _read(workManifest);
-      const List<String> vehicleNodes = <String>[
-        'android.permission.ACCESS_BACKGROUND_LOCATION',
-        'android.permission.ACTIVITY_RECOGNITION',
-        'android.permission.FOREGROUND_SERVICE',
-        'android.permission.FOREGROUND_SERVICE_LOCATION',
-      ];
-      for (final String permission in vehicleNodes) {
-        expect(
-          _removesManifestNode(work, 'uses-permission', permission),
-          isTrue,
-          reason: 'work must not request $permission',
-        );
-      }
-      expect(
-        _removesManifestNode(work, 'service', '.LocationTrackingService'),
-        isTrue,
-        reason: 'work must not ship the automotive tracking foreground service',
-      );
+    test('the application id is unchanged so updates keep on-device data', () {
+      final String gradle = _read(gradlePath);
+      expect(gradle, contains('applicationId = "com.routenote.routenote"'));
     });
 
-    test('the removed nodes really come from the main source set', () {
-      // A `tools:node="remove"` for something the main manifest never declares
-      // would be a no-op, so pin the main declarations as well.
+    test('the main source set declares every vehicle capability', () {
+      // There is no flavour manifest left to strip or re-add these nodes: the
+      // permissions and the automotive tracking service live in `src/main` and
+      // ship in the single APK.
       final String main = _read(mainManifest);
       for (final String permission in <String>[
         'android.permission.ACCESS_BACKGROUND_LOCATION',
@@ -116,22 +83,14 @@ void main() {
       expect(main, contains('android:name=".LocationTrackingService"'));
     });
 
-    test('automotion manifest keeps the main source-set permissions', () {
-      final String automotion = _read(automotionManifest);
-      expect(
-        automotion,
-        isNot(contains('tools:node="remove"')),
-        reason: 'automotion must not strip any vehicle capability',
-      );
-    });
-
-    test('automotion flavour declaratively maps to the AutoMotion edition build define', () {
-      // The CI matrix injects MAPNOTE_EDITION and builds the matching flavour;
-      // the workflow test pins the matrix itself. Here we verify the name
-      // agrees so a typo cannot build an AutoMotion APK with work capabilities.
-      final String gradle = _read(gradlePath);
-      expect(gradle, contains('manifestPlaceholders["mapnoteEdition"] = "automotion"'));
+    test('the AutoMotion edition define still parses and fails closed', () {
       expect(AppConfig.parseEdition('automotion'), AppEdition.automotion);
+      expect(AppConfig.parseEdition('work'), AppEdition.work);
+      expect(
+        AppConfig.parseEdition('unknown'),
+        AppEdition.work,
+        reason: 'an unknown build string must never grant AutoMotion privileges',
+      );
     });
   });
 

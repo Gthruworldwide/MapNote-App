@@ -47,25 +47,23 @@ on:
 
 jobs:
   build:
-    name: Build release APK (${{ matrix.edition }})
+    name: Build release APK
     # The distributed binary is the one this job analyzes, tests and hashes;
     # the distribute job refuses to upload an artifact whose digest changed.
-    # The digest travels with the artifact because a matrix job's outputs are
-    # overwritten by each of its instances.
+    # The digest travels with the artifact so the distribute job does not have
+    # to rebuild it.
     # Pinned, never `ubuntu-latest`. The `ubuntu-latest` label is migrating to
     # Ubuntu 26.04 through November 2026, which changes the default JDK, Docker
     # (28 -> 29) and preinstalled runtime patch versions under a workflow that
     # did not change — a silent, moving target. See
     # https://github.com/actions/runner-images/issues/14748
     runs-on: ubuntu-24.04
-    # One build/distribution lane per build-bound edition. Work never receives
-    # the AutoMotion-only permissions because its flavour manifest removes them.
-    strategy:
-      fail-fast: false
-      matrix:
-        edition: [work, automotion]
+    # Android ships the AutoMotion edition only, so there is no product flavour
+    # to select and exactly one APK to build and distribute. MAPNOTE_EDITION
+    # still travels as a Dart define because the non-Android launch points read
+    # it.
     env:
-      MAPNOTE_EDITION: ${{ matrix.edition }}
+      MAPNOTE_EDITION: automotion
     steps:
       - name: Check out
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -99,7 +97,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: >
           flutter build apk --release
-          --flavor "$MAPNOTE_EDITION"
           --dart-define="GEMINI_API_KEY=$GEMINI_API_KEY"
           --dart-define="MAPNOTE_EDITION=$MAPNOTE_EDITION"
 
@@ -107,7 +104,7 @@ jobs:
         id: digest
         shell: bash
         run: |
-          sha="$(sha256sum "build/app/outputs/flutter-apk/app-$MAPNOTE_EDITION-release.apk" | cut -d' ' -f1)"
+          sha="$(sha256sum "build/app/outputs/flutter-apk/app-release.apk" | cut -d' ' -f1)"
           printf '%s\n' "$sha" > apk.sha256
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
 
@@ -116,23 +113,22 @@ jobs:
       - name: Upload release APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-apk-${{ matrix.edition }}
+          name: release-apk
           path: |
-            build/app/outputs/flutter-apk/app-${{ matrix.edition }}-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
             apk.sha256
           retention-days: 1
           if-no-files-found: error
 
   distribute:
-    name: Distribute ${{ matrix.edition }} to testers
+    name: Distribute to testers
     needs: build
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        edition: [work, automotion]
+    # Package id of the single Android edition; the digest check and the
+    # distribution call below name the APK directly rather than through a
+    # flavour placeholder.
     env:
-      MAPNOTE_EDITION: ${{ matrix.edition }}
+      MAPNOTE_EDITION: automotion
     steps:
       # Nothing here needs the repository, Java or Flutter — the artifact is the
       # only input besides the two secrets — so this job skips all of that and
@@ -140,14 +136,14 @@ jobs:
       - name: Download release APK
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          name: release-apk-${{ matrix.edition }}
+          name: release-apk
           path: build/app/outputs/flutter-apk
 
       - name: Verify distributed APK digest
         shell: bash
         run: |
           expected="$(tr -d '[:space:]' < build/app/outputs/flutter-apk/apk.sha256)"
-          actual="$(sha256sum "build/app/outputs/flutter-apk/app-$MAPNOTE_EDITION-release.apk" | cut -d' ' -f1)"
+          actual="$(sha256sum "build/app/outputs/flutter-apk/app-release.apk" | cut -d' ' -f1)"
           if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
             echo "::error::APK digest does not match the analyzed build."
             exit 1
@@ -216,7 +212,7 @@ jobs:
           # and the app id via `--app`. Flags verified against firebase-tools.
           args: >-
             appdistribution:distribute
-            build/app/outputs/flutter-apk/app-${{ matrix.edition }}-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
             --app ${{ env.FIREBASE_APP_ID }}
             --groups testers
             --release-notes ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}

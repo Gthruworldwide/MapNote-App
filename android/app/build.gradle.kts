@@ -74,18 +74,14 @@ android {
         versionName = flutter.versionName
     }
 
-    // AutoMotion edition only. Background location, motion tracking and the
-    // AutoMotion UI are part of every Android build; the `work` flavour has
-    // been removed. The application id stays the same so the existing Firebase
-    // app registration and Drive OAuth client continue to work.
-    flavorDimensions += "edition"
-    productFlavors {
-        create("automotion") {
-            dimension = "edition"
-            versionNameSuffix = "-automotion"
-            manifestPlaceholders["mapnoteEdition"] = "automotion"
-        }
-    }
+    // No product flavours. Android ships the AutoMotion edition and nothing
+    // else, so a single flavour dimension had no choice to make — it only
+    // forced every command to pass `--flavor`. Background location, motion
+    // tracking and the AutoMotion UI are declared once in `src/main`, and a
+    // plain `flutter run` / `flutter build apk --release` builds them.
+    // The application id stays `com.routenote.routenote` so the existing
+    // Firebase app registration, Drive OAuth client and on-device Hive data
+    // keep working across updates.
 
     signingConfigs {
         // `maybeCreate` keeps this idempotent: AGP may already expose a

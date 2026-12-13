@@ -22,16 +22,21 @@ void _assertPinnedActions(String workflow, String name) {
   );
 }
 
-void _assertEditionMatrix(String workflow, String name) {
+void _assertSingleEditionBuild(String workflow, String name) {
   expect(
     workflow,
-    contains('edition: [work, automotion]'),
-    reason: '$name must build both build-bound editions',
+    contains('MAPNOTE_EDITION: automotion'),
+    reason: '$name must pin the edition to the one Android build that ships',
   );
   expect(
     workflow,
-    contains('MAPNOTE_EDITION: \${{ matrix.edition }}'),
-    reason: '$name must inject the edition from the build matrix',
+    isNot(contains('matrix.edition')),
+    reason: '$name must not reference a flavour matrix that no longer exists',
+  );
+  expect(
+    workflow,
+    isNot(contains(r'--flavor')),
+    reason: '$name must build the single APK without a --flavor flag',
   );
 }
 
@@ -94,8 +99,7 @@ void main() {
       );
       expect(workflow, contains('retention-days: 1'));
       expect(workflow, contains('if-no-files-found: error'));
-      _assertEditionMatrix(workflow, 'android-release.yml');
-      expect(workflow, contains(r'--flavor "$MAPNOTE_EDITION"'));
+      _assertSingleEditionBuild(workflow, 'android-release.yml');
       expect(
         workflow,
         contains(r'--dart-define="MAPNOTE_EDITION=$MAPNOTE_EDITION"'),
@@ -103,7 +107,7 @@ void main() {
       expect(workflow, isNot(contains('APP_EDITION')));
       expect(
         workflow,
-        contains(r'build/app/outputs/flutter-apk/app-${{ matrix.edition }}-release.apk'),
+        contains('build/app/outputs/flutter-apk/app-release.apk'),
       );
       _assertNoDirectSecretShellExpansion(workflow, 'android-release.yml');
       _assertPinnedActions(workflow, 'android-release.yml');
@@ -120,8 +124,7 @@ void main() {
       expect(workflow, contains('if-no-files-found: error'));
       expect(workflow, contains("type == \"service_account\""));
       expect(workflow, contains('FIREBASE_SERVICE_ACCOUNT_KEY'));
-      _assertEditionMatrix(workflow, 'firebase-distribution.yml');
-      expect(workflow, contains(r'--flavor "$MAPNOTE_EDITION"'));
+      _assertSingleEditionBuild(workflow, 'firebase-distribution.yml');
       expect(
         workflow,
         contains(r'--dart-define="MAPNOTE_EDITION=$MAPNOTE_EDITION"'),
@@ -132,7 +135,7 @@ void main() {
       expect(workflow, contains('apk.sha256'));
       expect(
         workflow,
-        contains(r'build/app/outputs/flutter-apk/app-${{ matrix.edition }}-release.apk'),
+        contains('build/app/outputs/flutter-apk/app-release.apk'),
       );
       expect(workflow, isNot(contains('needs.build.outputs.apk_sha256')));
       _assertNoDirectSecretShellExpansion(workflow, 'firebase-distribution.yml');

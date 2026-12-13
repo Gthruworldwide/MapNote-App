@@ -5,7 +5,7 @@
 param(
   [Parameter(Mandatory=$false)]
   [ValidateSet('work', 'automotion')]
-  [string]$Edition = 'work'
+  [string]$Edition = 'automotion'
 )
 
 if ($Edition -notin 'work', 'automotion') {
@@ -35,9 +35,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "✅ All tests passed successfully." -ForegroundColor Green
 
-# Step 3: Release APK Build with edition flavor
-Write-Host "`n[3/5] Building Release APK (flutter build apk --release --flavor $Edition --dart-define=MAPNOTE_EDITION=$Edition)..." -ForegroundColor Yellow
-flutter build apk --release --flavor $Edition --dart-define=MAPNOTE_EDITION=$Edition
+# Step 3: Release APK Build. Android ships a single edition, so there is no
+# product flavour any more; -Edition only selects the MAPNOTE_EDITION define.
+Write-Host "`n[3/5] Building Release APK (flutter build apk --release --dart-define=MAPNOTE_EDITION=$Edition)..." -ForegroundColor Yellow
+flutter build apk --release --dart-define=MAPNOTE_EDITION=$Edition
 if ($LASTEXITCODE -ne 0) {
     Write-Host "❌ APK Build failed!" -ForegroundColor Red
     exit 1
@@ -55,7 +56,7 @@ Write-Host "✅ Connected Device Found." -ForegroundColor Green
 
 # Step 5: Install and Launch App
 Write-Host "`n[5/5] Installing APK and Launching App on Device..." -ForegroundColor Yellow
-$apkPath = "build\app\outputs\flutter-apk\app-release-$Edition.apk"
+$apkPath = "build\app\outputs\flutter-apk\app-release.apk"
 adb install -r $apkPath
 if ($LASTEXITCODE -ne 0) {
     Write-Host "❌ ADB Installation failed!" -ForegroundColor Red
