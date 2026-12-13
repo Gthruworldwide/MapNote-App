@@ -80,7 +80,12 @@ auto_sync.bat
 *_out.txt
 errors*.txt
 test_output*.txt
+test_persistence*.txt
 verify_*.txt
+BUILD_ISSUE_NOTE.txt
+SCRIPT_RUN_RESULT.md
+summary.txt
+orig.dart
 
 # Widget preview auxiliary folder
 .widget_preview/

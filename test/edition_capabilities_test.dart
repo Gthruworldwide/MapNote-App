@@ -12,18 +12,18 @@ import 'package:routenote/src/providers/app_providers.dart';
 
 void main() {
   group('build-bound edition identity', () {
-    test('the default build is work with every AutoMotion capability off', () {
+    test('the default build is automotion with every AutoMotion capability on', () {
       final EditionCapabilities capabilities = EditionCapabilities.fromBuild();
 
-      expect(capabilities.edition, AppEdition.work);
-      expect(capabilities.isAutomotion, isFalse);
-      expect(capabilities.automotionEnabled, isFalse);
-      expect(capabilities.backgroundLocationEnabled, isFalse);
-      expect(capabilities.activityRecognitionEnabled, isFalse);
-      expect(capabilities.motionSensorsEnabled, isFalse);
-      expect(capabilities.automotiveForegroundServiceEnabled, isFalse);
-      expect(capabilities.automotionUiEnabled, isFalse);
-      expect(capabilities.allowAdminUi, isTrue);
+      expect(capabilities.edition, AppEdition.automotion);
+      expect(capabilities.isAutomotion, isTrue);
+      expect(capabilities.automotionEnabled, isTrue);
+      expect(capabilities.backgroundLocationEnabled, isTrue);
+      expect(capabilities.activityRecognitionEnabled, isTrue);
+      expect(capabilities.motionSensorsEnabled, isTrue);
+      expect(capabilities.automotiveForegroundServiceEnabled, isTrue);
+      expect(capabilities.automotionUiEnabled, isTrue);
+      expect(capabilities.allowAdminUi, isFalse);
       expect(capabilities.allowFirebaseStationAdmin, isFalse);
     });
 

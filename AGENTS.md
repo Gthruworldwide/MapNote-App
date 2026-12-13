@@ -33,3 +33,23 @@ Before making **any** interface change under `lib/` — including colours, spaci
 
 When in doubt, [DESIGN.md](DESIGN.md) wins. Report per-area pass/fail per the "Reporting" section of AGENT_SKILLS.md.
 
+## Repository Hygiene (NO Root Clutter)
+
+To keep the project root clean and avoid build-analyzer noise, the following rules are **mandatory** for all contributors:
+
+- **Prohibited file patterns in project root (`D:\MapNote-AutoMotion\`)**:
+  - No report files: `*_REPORT.md`, `*_SUMMARY.md`, `*_COMPLETE*.md`, `FINAL_*.md`, `AGENT_*.md`
+  - No text log files: `*.txt`
+  - All such files must either be posted in chat response only, or placed inside `docs/archive/` when explicitly requested.
+- **Temporary test output files**:
+  - Never write test output, persistence results, or verification logs in the project root.
+  - These must be written to the system temporary folder (`$TEMP` on Windows, `/tmp` on macOS/Linux), never inside the project directory.
+- **Pre-commit enforcement**:
+  - Before committing, ensure no new files with the above prohibited names/patterns are staged.
+  - The pre-commit hook (see `scripts/hooks/pre-commit`) will reject any attempt to commit such files from the root.
+- **Designated folders for documentation**:
+  - Agent reports and final summaries belong in `docs/archive/`.
+  - The project root should only contain: `README.md`, `AGENTS.md`, `AGENT_SKILLS.md`, `DESIGN.md`, `ARCHITECTURE.md`, and `project_roadmap.md`.
+
+When in doubt, [DESIGN.md](DESIGN.md) wins. Report per-area pass/fail per the "Reporting" section of AGENT_SKILLS.md.
+

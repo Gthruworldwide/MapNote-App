@@ -76,14 +76,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Work Edition hides AutoMotion and shows work insights', (
+  testWidgets('AutoMotion edition shows AutoMotion card and SmartInsightsCard', (
     WidgetTester tester,
   ) async {
-    await pumpHome(tester, edition: AppEdition.work);
+    await pumpHome(tester, edition: AppEdition.automotion);
 
-    expect(find.byType(AutoMotionCard), findsNothing);
-    expect(find.byType(SmartInsightsWidget), findsOneWidget);
-    expect(find.byType(SmartInsightsCard), findsNothing);
+    expect(find.byType(AutoMotionCard), findsOneWidget);
+    expect(find.byType(SmartInsightsWidget), findsNothing);
+    expect(find.byType(SmartInsightsCard), findsOneWidget);
     expect(find.text('Smart Insights'), findsOneWidget);
   });
 
