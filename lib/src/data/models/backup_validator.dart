@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../core/config/app_config.dart';
 import 'backup_data.dart';
 import 'place.dart';
+import '../../../domain/science/behavioral_models.dart';
 import 'station_manager.dart';
 
 /// Opaque validation failure for a downloaded backup.
@@ -243,10 +244,7 @@ BackupEnvelope parseBackupEnvelope(
         deletedAt: _readOptionalTimestamp(record['deletedAt'], maxTimestamp),
         hasDriveThru: _readOptionalFlag(record['hasDriveThru']),
         speedLimitZone: _readOptionalSpeedLimit(record['speedLimitZone']),
-        category: _readOptionalString(
-          record['category'],
-          BackupValidationException.badCategory,
-        ),
+        category: _readCategory(record['category']),
         contactId: _readOptionalString(
           record['contactId'],
           BackupValidationException.badContact,
@@ -407,6 +405,17 @@ String? _readOptionalString(Object? value, String code) {
     throw BackupValidationException(code);
   }
   return value;
+}
+
+PlaceCategory _readCategory(Object? value) {
+  if (value == null) return PlaceCategory.general;
+  if (value is! String) return PlaceCategory.general;
+  // Try to match the legacy string to a PlaceCategory enum value
+  final resolved = PlaceCategory.values.firstWhere(
+    (e) => e.toString().split('.').last == value,
+    orElse: () => PlaceCategory.general,
+  );
+  return resolved;
 }
 
 int? _readOptionalSpeedLimit(Object? value) {

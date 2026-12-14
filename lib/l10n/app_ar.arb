@@ -1060,5 +1060,41 @@
     "placeholders": {
       "distance": { "type": "String" }
     }
+  },
+  "forgottenGemTitle": "كنز مفضل",
+  "forgottenGemBody": "«{placeName}» من أماكنك المميزة، وبقى لك {days} يوم مزرتوش.",
+  "@forgottenGemBody": {
+    "placeholders": {
+      "placeName": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "explorationRadiusTitle": "نطاق الاستكشاف",
+  "explorationRadiusBody": "نطاق تحركاتك وأماكنك متوزع في دائرة نصف قطرها {radiusKm} كم.",
+  "@explorationRadiusBody": {
+    "placeholders": {
+      "radiusKm": {
+        "type": "String"
+      }
+    }
+  },
+  "movementPaceTitle": "إيقاع الحركة",
+  "movementPaceBody": "اليوم {activePercent}% من حركتك ({activeKm} كم) كانت نشاط بدني، بإجمالي {steps} خطوة.",
+  "@movementPaceBody": {
+    "placeholders": {
+      "activePercent": {
+        "type": "int"
+      },
+      "activeKm": {
+        "type": "String"
+      },
+      "steps": {
+        "type": "int"
+      }
+    }
   }
 }

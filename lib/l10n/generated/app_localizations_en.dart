@@ -2150,4 +2150,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String nearbyStationDistance(String distance) {
     return ' - $distance km';
   }
+
+  @override
+  String get forgottenGemTitle => 'Forgotten Gem';
+
+  @override
+  String forgottenGemBody(String placeName, int days) {
+    return '\"$placeName\" is one of your favorite spots, and you haven\'t visited in $days days.';
+  }
+
+  @override
+  String get explorationRadiusTitle => 'Exploration Radius';
+
+  @override
+  String explorationRadiusBody(String radiusKm) {
+    return 'Your spatial footprint spans a radius of $radiusKm km.';
+  }
+
+  @override
+  String get movementPaceTitle => 'Movement Pace';
+
+  @override
+  String movementPaceBody(int activePercent, String activeKm, int steps) {
+    return 'Today $activePercent% of your movement ($activeKm km) was active mobility ($steps steps).';
+  }
 }

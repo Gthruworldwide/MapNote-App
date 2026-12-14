@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../data/models/agent_insight.dart';
 import '../data/models/place.dart';
+import '../../domain/science/science.dart';
 import 'app_health_logger.dart';
 
 /// Anonymised snapshot of everything the agent reasons about.
@@ -107,6 +108,9 @@ class LocalInsightEngine {
   /// How much measured motion makes today worth summarising. Below this the
   /// card stays quiet: a few metres of walking to the shop is not news.
   static const double motionSummaryMinKm = 1;
+
+  /// Pure domain engine for behavioral place insights (no I/O, no network).
+  static const ScientificInsightEngine _scienceEngine = ScientificInsightEngine();
 
   List<AgentInsight> analyze(AgentContext context) {
     final List<AgentInsight> insights = <AgentInsight>[];
@@ -233,6 +237,9 @@ class LocalInsightEngine {
       );
     }
 
+    // 1. Append personal science insights (forgotten gem, exploration radius, movement pace)
+    _appendPersonalScienceInsights(context, insights);
+
     insights.sort((AgentInsight a, AgentInsight b) {
       final int bySeverity = _sortValue(a).compareTo(_sortValue(b));
       return bySeverity != 0 ? bySeverity : a.id.compareTo(b.id);
@@ -282,6 +289,111 @@ class LocalInsightEngine {
       AgentInsightSeverity.info => 2,
     };
     return severity;
+  }
+
+  /// Append personal-science insights (forgotten gem, exploration radius, movement pace)
+  /// calculated from the pure `ScientificInsightEngine`. These are pure, offline,
+  /// and fully compatible with the existing rule-based insight pipeline.
+  static void _appendPersonalScienceInsights(
+    AgentContext context,
+    List<AgentInsight> insights,
+  ) {
+    // Only add science insights when there are enough places to analyze:
+    // a single place with minimal data would generate spurious nostalgia insights.
+    if (context.places.length < 2) return;
+
+    // Only add science insights when motion summary is active:
+    // the card stays quiet below motionSummaryMinKm.
+    if (context.motion.totalKm < motionSummaryMinKm) return;
+
+    final DateTime now = context._now;
+
+    // --- 1. Map places to behavioral inputs for the science engine ---
+    final List<PlaceBehaviorInput> behaviorInputs = context.places
+        .map(
+          (Place p) => PlaceBehaviorInput(
+            placeId: p.id,
+            title: p.name,
+            notes: p.notes,
+            latitude: p.latitude,
+            longitude: p.longitude,
+            visitCount: p.isPinned ? 5 : 2,
+            averageDwellTime: Duration(
+              minutes: p.notes.trim().length > 40 ? 75 : 35,
+            ),
+            lastVisitedAt: p.timestamp,
+            explicitVibe: p.vibe ?? (p.isPinned ? PlaceVibe.positive : null),
+            currentCategory: p.category,
+            isCategoryLocked: p.isCategoryLocked,
+          ),
+        )
+        .toList();
+
+    // --- 2. Ebbinghaus Spatial Nostalgia (Forgotten high-value place) ---
+    PlaceBehaviorInput? bestGem;
+    double bestGemScore = 0.0;
+    for (final PlaceBehaviorInput item in behaviorInputs) {
+      final double score = _scienceEngine.computeRevisitNostalgiaScore(item, now);
+      if (score > bestGemScore) {
+        bestGemScore = score;
+        bestGem = item;
+      }
+    }
+    if (bestGem != null && bestGemScore >= 0.45) {
+      final int days = now.difference(bestGem.lastVisitedAt).inDays;
+      insights.add(
+        AgentInsight(
+          id: 'forgotten-gem-${bestGem.placeId}',
+          kind: AgentInsightKind.forgottenGem,
+          severity: AgentInsightSeverity.suggestion,
+          params: <String, Object?>{
+            'placeId': bestGem.placeId,
+            'placeName': bestGem.title,
+            'days': days,
+          },
+        ),
+      );
+    }
+
+    // --- 3. Radius of Gyration (Spatial Exploration Footprint) ---
+    final List<({double lat, double lng})> coords = context.places
+        .map((Place p) => (lat: p.latitude, lng: p.longitude))
+        .toList();
+    final double rgKm = _scienceEngine.computeRadiusOfGyrationKm(coords);
+    if (rgKm >= 5.0) {
+      insights.add(
+        AgentInsight(
+          id: 'exploration-radius',
+          kind: AgentInsightKind.explorationRadius,
+          severity: AgentInsightSeverity.info,
+          params: <String, Object?>{
+            'radiusKm': double.parse(rgKm.toStringAsFixed(1)),
+          },
+        ),
+      );
+    }
+
+    // --- 4. Active Mobility Pace Ratio (from MotionSnapshot) ---
+    if (!context.motion.isEmpty && context.motion.totalKm >= 1.0) {
+      final double activeKm =
+          context.motion.walkingKm + context.motion.runningKm;
+      final int activePercent =
+          ((activeKm / context.motion.totalKm) * 100).round();
+      if (activePercent >= 25) {
+        insights.add(
+          AgentInsight(
+            id: 'movement-pace',
+            kind: AgentInsightKind.movementPace,
+            severity: AgentInsightSeverity.info,
+            params: <String, Object?>{
+              'activePercent': activePercent,
+              'activeKm': double.parse(activeKm.toStringAsFixed(1)),
+              'steps': context.motion.steps,
+            },
+          ),
+        );
+      }
+    }
   }
 
   static double _distanceMeters(Place a, Place b) {

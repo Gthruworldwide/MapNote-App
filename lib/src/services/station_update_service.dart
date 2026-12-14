@@ -29,8 +29,8 @@ class StationUpdateService {
     final String newPhone = updatedPlace.phoneNumber ?? '—';
     final String oldDisplay = originalPlace.displayName ?? '—';
     final String newDisplay = updatedPlace.displayName ?? '—';
-    final String oldCategory = originalPlace.category ?? '—';
-    final String newCategory = updatedPlace.category ?? '—';
+    final String oldCategory = originalPlace.category.toString().split('.').last;
+    final String newCategory = updatedPlace.category.toString().split('.').last;
     final bool oldDriveThru = originalPlace.hasDriveThru ?? false;
     final bool newDriveThru = updatedPlace.hasDriveThru ?? false;
     final int? oldSpeed = originalPlace.speedLimitZone;

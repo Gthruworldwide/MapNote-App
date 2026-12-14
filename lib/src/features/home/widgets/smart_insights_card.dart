@@ -260,6 +260,27 @@ class _InsightTile extends ConsumerWidget {
                 km('vehicleKm'),
               ),
       );
+    case AgentInsightKind.forgottenGem:
+      final String placeName = insight.params['placeName'] as String;
+      final int days = _int(insight, 'days', 0);
+      return (
+        title: l10n.forgottenGemTitle,
+        body: l10n.forgottenGemBody(placeName, days),
+      );
+    case AgentInsightKind.explorationRadius:
+      final double radiusKm = _double(insight, 'radiusKm', 0.0);
+      return (
+        title: l10n.explorationRadiusTitle,
+        body: l10n.explorationRadiusBody(radiusKm.toStringAsFixed(1)),
+      );
+    case AgentInsightKind.movementPace:
+      final int activePercent = _int(insight, 'activePercent', 0);
+      final double activeKm = _double(insight, 'activeKm', 0.0);
+      final int steps = _int(insight, 'steps', 0);
+      return (
+        title: l10n.movementPaceTitle,
+        body: l10n.movementPaceBody(activePercent, activeKm.toStringAsFixed(1), steps),
+      );
   }
 }
 

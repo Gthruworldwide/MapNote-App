@@ -2155,4 +2155,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String nearbyStationDistance(String distance) {
     return ' - $distance كم';
   }
+
+  @override
+  String get forgottenGemTitle => 'كنز مفضل';
+
+  @override
+  String forgottenGemBody(String placeName, int days) {
+    return '«$placeName» من أماكنك المميزة، وبقى لك $days يوم مزرتوش.';
+  }
+
+  @override
+  String get explorationRadiusTitle => 'نطاق الاستكشاف';
+
+  @override
+  String explorationRadiusBody(String radiusKm) {
+    return 'نطاق تحركاتك وأماكنك متوزع في دائرة نصف قطرها $radiusKm كم.';
+  }
+
+  @override
+  String get movementPaceTitle => 'إيقاع الحركة';
+
+  @override
+  String movementPaceBody(int activePercent, String activeKm, int steps) {
+    return 'اليوم $activePercent% من حركتك ($activeKm كم) كانت نشاط بدني، بإجمالي $steps خطوة.';
+  }
 }

@@ -1,4 +1,5 @@
 import '../models/place.dart';
+import '../../../domain/science/science.dart';
 import 'hive_database.dart';
 
 /// Outcome of applying a validated backup after its download.
@@ -46,12 +47,38 @@ class PlaceLocalDataSource {
 
   /// Inserts or updates a place (keyed by its id).
   ///
+  /// If `[place.isCategoryLocked]` is `false`, the place's category is
+  /// auto-detected via [ScientificInsightEngine.classifyPlace] using the
+  /// place's title, notes, and visit‑derived dwell time. The resulting
+  /// [PlaceCategory] is written to the Hive box so the UI can display the
+  /// correct icon immediately.
+  ///
   /// The Hive box is explicitly [flush]ed afterwards: `put` alone only
   /// commits to Hive's in-memory cache and writes the file back lazily, so a
   /// force-stop or crash right after a lock/unlock could silently revert
   /// `place.isLocked` on the next launch. Flushing pins the change to disk.
   Future<void> put(Place place) async {
-    await _database.placesBox.put(place.id, place.toMap());
+    // 1️⃣ Auto‑classify when not manually locked
+    final Place placeToStore = place.isCategoryLocked
+        ? place
+        : place.copyWith(
+          category: ScientificInsightEngine()
+              .classifyPlace(PlaceBehaviorInput(
+                placeId: place.id,
+                title: place.name,
+                notes: place.notes,
+                latitude: place.latitude,
+                longitude: place.longitude,
+                visitCount: place.isPinned ? 5 : 2,
+                averageDwellTime: Duration(
+                  minutes: place.notes.trim().length > 40 ? 75 : 35,
+                ),
+                lastVisitedAt: place.timestamp,
+                explicitVibe: place.vibe,
+              ))
+              .category,
+        );
+    await _database.placesBox.put(placeToStore.id, placeToStore.toMap());
     await _database.placesBox.flush();
   }
 

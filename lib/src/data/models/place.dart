@@ -1,4 +1,5 @@
 import '../../core/utils/plus_code.dart';
+import '../../../domain/science/behavioral_models.dart';
 import 'station_manager.dart';
 
 /// A saved location. This is the core domain entity of MapNote.
@@ -38,7 +39,9 @@ class Place {
     this.phoneNumber,
     this.hasDriveThru,
     this.speedLimitZone,
-    this.category,
+    this.category = PlaceCategory.general,
+    this.isCategoryLocked = false,
+    this.vibe,
     this.isDefault,
     this.isCustom,
     this.managers = const <StationManager>[],
@@ -93,9 +96,19 @@ class Place {
   /// Used for motion analytics and speed-based filtering.
   final int? speedLimitZone;
 
-  /// Category classification for the place (e.g., 'gas_station', 'restaurant', 'home').
-  /// Enables grouped filtering and localized labels.
-  final String? category;
+  /// Category classification for the place (e.g., restaurant, cafe, work, home).
+  /// Auto-detected via [ScientificInsightEngine.classifyPlace], or manually
+  /// locked by the user. Persists across app restarts and sync cycles.
+  final PlaceCategory category;
+
+  /// True when the user has manually overridden the category icon. When `true`,
+  /// the category will never be re-computed automatically and remains fixed
+  /// until the user taps "Reset to Auto".
+  final bool isCategoryLocked;
+
+  /// Lightweight, optional 1-Tap Vibe signal (positive / neutral / negative).
+  /// Feeds the behavioral satisfaction score and nostalgia engine.
+  final PlaceVibe? vibe;
 
   /// Lightweight contact association metadata stored locally in Hive.
   /// When non-null, this place has a linked contact from the system address book.
@@ -166,7 +179,9 @@ class Place {
     bool clearDeletedAt = false,
     bool? hasDriveThru,
     int? speedLimitZone,
-    String? category,
+    PlaceCategory? category,
+    bool? isCategoryLocked,
+    PlaceVibe? vibe,
     String? contactId,
     String? displayName,
     String? phoneNumber,
@@ -191,6 +206,8 @@ class Place {
       hasDriveThru: hasDriveThru ?? this.hasDriveThru,
       speedLimitZone: speedLimitZone ?? this.speedLimitZone,
       category: category ?? this.category,
+      isCategoryLocked: isCategoryLocked ?? this.isCategoryLocked,
+      vibe: vibe ?? this.vibe,
       contactId: contactId ?? this.contactId,
       displayName: displayName ?? this.displayName,
       phoneNumber: phoneNumber ?? this.phoneNumber,
@@ -231,7 +248,10 @@ class Place {
       'deletedAt': deletedAt?.toUtc().toIso8601String(),
       'hasDriveThru': hasDriveThru,
       'speedLimitZone': speedLimitZone,
-      'category': category,
+      // Backward-compatible: old String category -> map to enum default
+      'category': category.toString().split('.').last,
+      'isCategoryLocked': isCategoryLocked,
+      'vibe': vibe?.weight.toString().split('.').last,
       'contactId': contactId,
       'displayName': displayName,
       'phoneNumber': phoneNumber,
@@ -253,6 +273,24 @@ class Place {
   };
 
   factory Place.fromMap(Map<String, dynamic> map) {
+    // Backward-compatible: old String category -> map to enum
+    final String? rawCategory = map['category']?.toString();
+    final PlaceCategory resolvedCategory =
+        rawCategory != null && rawCategory.isNotEmpty
+            ? PlaceCategory.values.firstWhere(
+              (e) => e.toString().split('.').last == rawCategory,
+              orElse: () => PlaceCategory.general,
+            )
+            : PlaceCategory.general;
+
+    // Backward-compatible: old vibe weight string -> enum
+    final PlaceVibe? resolvedVibe = map['vibe'] != null
+        ? PlaceVibe.values.firstWhere(
+          (e) => e.weight.toString().split('.').last == map['vibe'].toString(),
+          orElse: () => PlaceVibe.neutral,
+        )
+        : null;
+
     return Place(
       id: map['id']?.toString() ?? '',
       name: map['name']?.toString() ?? '',
@@ -273,7 +311,11 @@ class Place {
       speedLimitZone: map['speedLimitZone'] != null
           ? _toInt(map['speedLimitZone'])
           : null,
-      category: map['category']?.toString(),
+      category: resolvedCategory,
+      isCategoryLocked: map['isCategoryLocked'] != null
+          ? map['isCategoryLocked'] == true
+          : false,
+      vibe: resolvedVibe,
       contactId: map['contactId']?.toString(),
       displayName: map['displayName']?.toString(),
       phoneNumber: map['phoneNumber']?.toString(),
@@ -371,6 +413,8 @@ class Place {
       other.hasDriveThru == hasDriveThru &&
       other.speedLimitZone == speedLimitZone &&
       other.category == category &&
+      other.isCategoryLocked == isCategoryLocked &&
+      other.vibe == vibe &&
       other.isDefault == isDefault &&
       other.isCustom == isCustom &&
       other.contactId == contactId &&
@@ -406,7 +450,8 @@ class Place {
     hasDriveThru,
     speedLimitZone,
     category,
-    isDefault,
+    isCategoryLocked,
+    vibe,
     Object.hash(
       isCustom,
       contactId,
@@ -420,6 +465,6 @@ class Place {
   String toString() =>
       'Place($id, $name, $latitude, $longitude, '
       'pinned: $isPinned, hidden: $isHidden, locked: $isLocked, vaulted: $isVaulted, '
-      'rev: $syncVersion, deleted: $isDeleted, contactId: $contactId, '
+      'rev: $syncVersion, deleted: $isDeleted, category: $category, locked: $isCategoryLocked, contactId: $contactId, '
       'displayName: $displayName, managers: $managers)';
 }

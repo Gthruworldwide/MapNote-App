@@ -1092,5 +1092,41 @@
     "placeholders": {
       "distance": { "type": "String" }
     }
+  },
+  "forgottenGemTitle": "Forgotten Gem",
+  "forgottenGemBody": "\"{placeName}\" is one of your favorite spots, and you haven't visited in {days} days.",
+  "@forgottenGemBody": {
+    "placeholders": {
+      "placeName": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "explorationRadiusTitle": "Exploration Radius",
+  "explorationRadiusBody": "Your spatial footprint spans a radius of {radiusKm} km.",
+  "@explorationRadiusBody": {
+    "placeholders": {
+      "radiusKm": {
+        "type": "String"
+      }
+    }
+  },
+  "movementPaceTitle": "Movement Pace",
+  "movementPaceBody": "Today {activePercent}% of your movement ({activeKm} km) was active mobility ({steps} steps).",
+  "@movementPaceBody": {
+    "placeholders": {
+      "activePercent": {
+        "type": "int"
+      },
+      "activeKm": {
+        "type": "String"
+      },
+      "steps": {
+        "type": "int"
+      }
+    }
   }
 }

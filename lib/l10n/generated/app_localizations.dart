@@ -3799,6 +3799,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **' - {distance} km'**
   String nearbyStationDistance(String distance);
+
+  /// No description provided for @forgottenGemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgotten Gem'**
+  String get forgottenGemTitle;
+
+  /// No description provided for @forgottenGemBody.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{placeName}\" is one of your favorite spots, and you haven\'t visited in {days} days.'**
+  String forgottenGemBody(String placeName, int days);
+
+  /// No description provided for @explorationRadiusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exploration Radius'**
+  String get explorationRadiusTitle;
+
+  /// No description provided for @explorationRadiusBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your spatial footprint spans a radius of {radiusKm} km.'**
+  String explorationRadiusBody(String radiusKm);
+
+  /// No description provided for @movementPaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Movement Pace'**
+  String get movementPaceTitle;
+
+  /// No description provided for @movementPaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {activePercent}% of your movement ({activeKm} km) was active mobility ({steps} steps).'**
+  String movementPaceBody(int activePercent, String activeKm, int steps);
 }
 
 class _AppLocalizationsDelegate
