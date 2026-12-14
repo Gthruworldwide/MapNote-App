@@ -29,8 +29,17 @@ jobs:
           flutter-version: '3.x'
           channel: 'stable'
 
-      - name: Install dependencies & Build
+      - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate localization files
+        run: flutter gen-l10n
+
+      - name: Analyze
+        run: flutter analyze lib test
+
+      - name: Test
+        run: flutter test
 
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0

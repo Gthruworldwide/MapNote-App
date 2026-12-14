@@ -23,12 +23,10 @@ import '../../src/features/saved_places/domain/repositories/vault_repository.dar
 ///   downstream caches can purge stale state immediately.
 class SafePlacesGatewayImpl implements SafePlacesGateway {
   SafePlacesGatewayImpl({
-    required VaultRepository vaultRepository,
-    required DeviceLockDetector lockDetector,
-    required AuthSessionState authState,
-  })  : _vaultRepository = vaultRepository,
-        _lockDetector = lockDetector,
-        _authState = authState {
+    required this._vaultRepository,
+    required this._lockDetector,
+    required this._authState,
+  }) {
     _initSubscriptions();
   }
 
@@ -120,7 +118,7 @@ class SafePlacesGatewayImpl implements SafePlacesGateway {
   String _maskedLabel(Place place) {
     // Use the display name if available; otherwise a concise ID‑based label.
     final name = place.name;
-    return name?.isNotEmpty == true ? name! : 'Place ${place.id.substring(0, 8)}';
+    return name.isNotEmpty ? name : 'Place ${place.id.substring(0, 8)}';
   }
 
   // === Lock‑state subscription ==========================================

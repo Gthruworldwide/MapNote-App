@@ -346,6 +346,7 @@ class LocalInsightEngine {
           id: 'forgotten-gem-${bestGem.placeId}',
           kind: AgentInsightKind.forgottenGem,
           severity: AgentInsightSeverity.suggestion,
+          relatedPlaceId: bestGem.placeId,
           params: <String, Object?>{
             'placeId': bestGem.placeId,
             'placeName': bestGem.title,

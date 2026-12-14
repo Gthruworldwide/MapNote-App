@@ -629,18 +629,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get zeroCoordinatesNotice => 'التصدير لا يحتوي على إحداثيات موقع.';
 
   @override
-  String tileCacheSize(String size) {
-    return 'ذاكرة الخرائط: $size';
-  }
-
-  @override
   String get clearTileCache => 'مسح ذاكرة الخرائط';
 
   @override
-  String get preloadOfflineMaps => 'تحميل خرائط الأماكن مسبقًا';
+  String get clearTileCacheSubtitle =>
+      'يزيل بلاطات الخرائط المحمّلة. أماكنك المحفوظة لا تتأثر أبداً.';
 
   @override
-  String get offlineMapDownloaded => 'تم تحميل الخرائط دون اتصال';
+  String get tileCacheCleared => 'تم مسح ذاكرة الخرائط المؤقتة';
 
   @override
   String get smartBatterySaver => 'موفر البطارية الذكي';
@@ -1010,7 +1006,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get diagnostics => 'التشخيصات';
 
   @override
-  String get diagnosticsReport => 'تقرير قابل للنسخ مع إزالة persönliche Daten';
+  String get diagnosticsReport =>
+      'تقرير تشخيصي قابل للنسخ مع إزالة البيانات الشخصية';
 
   @override
   String get hiddenVault => 'الخزنة المخفية';
@@ -1249,10 +1246,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get categoryHome => 'المنزل';
 
   @override
-  String get categorySchool => 'الدراسة';
-
-  @override
-  String get categoryPersonal => 'شخصي';
+  String get categoryGeneral => 'عام';
 
   @override
   String get plusCodeDetected => 'تم رصد رمز Plus في الحافظة';
@@ -1921,6 +1915,48 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get roleStaff => 'موظف';
+
+  @override
+  String get vibePositive => 'إيجابي';
+
+  @override
+  String get vibeNeutral => 'محايد';
+
+  @override
+  String get vibeNegative => 'سلبي';
+
+  @override
+  String get selectCategory => 'اختر التصنيف';
+
+  @override
+  String get categoryAuto => 'تلقائي';
+
+  @override
+  String get categoryAutoDetected => 'يُكتشف تلقائياً — اضغط للتغيير';
+
+  @override
+  String get categoryLocked => 'مقفل';
+
+  @override
+  String get categoryRestaurant => 'مطعم';
+
+  @override
+  String get categoryCafe => 'مقهى';
+
+  @override
+  String get categoryShopping => 'تسوق';
+
+  @override
+  String get categoryFitnessHealth => 'اللياقة والصحة';
+
+  @override
+  String get categoryOutdoorsTravel => 'الخارج والتنقل';
+
+  @override
+  String get vibeTitle => 'الانطباع';
+
+  @override
+  String get textSize => 'حجم الخط';
 
   @override
   String workInsightsStations(int count) {

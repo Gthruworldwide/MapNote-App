@@ -1244,29 +1244,23 @@ abstract class AppLocalizations {
   /// **'Export contains no location coordinates.'**
   String get zeroCoordinatesNotice;
 
-  /// No description provided for @tileCacheSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Tile cache: {size}'**
-  String tileCacheSize(String size);
-
   /// No description provided for @clearTileCache.
   ///
   /// In en, this message translates to:
   /// **'Clear tile cache'**
   String get clearTileCache;
 
-  /// No description provided for @preloadOfflineMaps.
+  /// No description provided for @clearTileCacheSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Pre-load saved places maps'**
-  String get preloadOfflineMaps;
+  /// **'Removes downloaded map tiles. Saved places are never affected.'**
+  String get clearTileCacheSubtitle;
 
-  /// No description provided for @offlineMapDownloaded.
+  /// No description provided for @tileCacheCleared.
   ///
   /// In en, this message translates to:
-  /// **'Offline maps downloaded'**
-  String get offlineMapDownloaded;
+  /// **'Tile cache cleared'**
+  String get tileCacheCleared;
 
   /// No description provided for @smartBatterySaver.
   ///
@@ -2308,17 +2302,11 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get categoryHome;
 
-  /// No description provided for @categorySchool.
+  /// No description provided for @categoryGeneral.
   ///
   /// In en, this message translates to:
-  /// **'School'**
-  String get categorySchool;
-
-  /// No description provided for @categoryPersonal.
-  ///
-  /// In en, this message translates to:
-  /// **'Personal'**
-  String get categoryPersonal;
+  /// **'General'**
+  String get categoryGeneral;
 
   /// No description provided for @plusCodeDetected.
   ///
@@ -3513,6 +3501,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Staff'**
   String get roleStaff;
+
+  /// No description provided for @vibePositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Positive'**
+  String get vibePositive;
+
+  /// No description provided for @vibeNeutral.
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral'**
+  String get vibeNeutral;
+
+  /// No description provided for @vibeNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'Negative'**
+  String get vibeNegative;
+
+  /// No description provided for @selectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Category'**
+  String get selectCategory;
+
+  /// No description provided for @categoryAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get categoryAuto;
+
+  /// No description provided for @categoryAutoDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected automatically — tap to change'**
+  String get categoryAutoDetected;
+
+  /// No description provided for @categoryLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get categoryLocked;
+
+  /// No description provided for @categoryRestaurant.
+  ///
+  /// In en, this message translates to:
+  /// **'Restaurant'**
+  String get categoryRestaurant;
+
+  /// No description provided for @categoryCafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Café'**
+  String get categoryCafe;
+
+  /// No description provided for @categoryShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping'**
+  String get categoryShopping;
+
+  /// No description provided for @categoryFitnessHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness & Health'**
+  String get categoryFitnessHealth;
+
+  /// No description provided for @categoryOutdoorsTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Outdoors & Travel'**
+  String get categoryOutdoorsTravel;
+
+  /// No description provided for @vibeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibe'**
+  String get vibeTitle;
+
+  /// No description provided for @textSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get textSize;
 
   /// No description provided for @workInsightsStations.
   ///

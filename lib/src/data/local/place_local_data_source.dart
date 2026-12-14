@@ -62,22 +62,10 @@ class PlaceLocalDataSource {
     final Place placeToStore = place.isCategoryLocked
         ? place
         : place.copyWith(
-          category: ScientificInsightEngine()
-              .classifyPlace(PlaceBehaviorInput(
-                placeId: place.id,
-                title: place.name,
-                notes: place.notes,
-                latitude: place.latitude,
-                longitude: place.longitude,
-                visitCount: place.isPinned ? 5 : 2,
-                averageDwellTime: Duration(
-                  minutes: place.notes.trim().length > 40 ? 75 : 35,
-                ),
-                lastVisitedAt: place.timestamp,
-                explicitVibe: place.vibe,
-              ))
-              .category,
-        );
+            category: ScientificInsightEngine()
+                .classifyPlace(place.behaviorInput)
+                .category,
+          );
     await _database.placesBox.put(placeToStore.id, placeToStore.toMap());
     await _database.placesBox.flush();
   }

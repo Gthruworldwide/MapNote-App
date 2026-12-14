@@ -1,24 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/date_formats.dart';
-import '../../core/utils/haptics.dart';
-import '../../data/models/place.dart';
-import '../../data/models/station_manager.dart';
-import '../admin/admin_approval_screen.dart';
-import '../../../l10n/generated/app_localizations.dart';
-import '../../providers/app_providers.dart';
-import '../../services/lock_gate.dart';
-import '../add_place/add_place_screen.dart';
-import '../saved_places/domain/usecases/unlock_vault.dart';
-import '../saved_places/presentation/providers/saved_places_providers.dart';
-import '../../features/home/widgets/nearby_stations_card.dart';
-import 'widgets/modern_contact_dialog.dart';
-import 'widgets/route_preview_card.dart';
+import 'package:routenote/src/core/theme/app_theme.dart';
+import 'package:routenote/src/core/utils/date_formats.dart';
+import 'package:routenote/src/core/utils/haptics.dart';
+import 'package:routenote/src/data/models/place.dart';
+import 'package:routenote/src/data/models/station_manager.dart';
+import 'package:routenote/domain/science/behavioral_models.dart';
+import 'package:routenote/domain/science/scientific_insight_engine.dart';
+import 'package:routenote/src/features/admin/admin_approval_screen.dart';
+import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/providers/app_providers.dart';
+import 'package:routenote/src/services/lock_gate.dart';
+import 'package:routenote/src/features/add_place/add_place_screen.dart';
+import 'package:routenote/src/features/places/widgets/category_icon_badge.dart';
+import 'package:routenote/src/features/places/widgets/category_picker_sheet.dart';
+import 'package:routenote/src/features/places/widgets/vibe_chip_selector.dart';
+import 'package:routenote/src/features/saved_places/domain/usecases/unlock_vault.dart';
+import 'package:routenote/src/features/saved_places/presentation/providers/saved_places_providers.dart';
+import 'package:routenote/src/features/home/widgets/nearby_stations_card.dart';
+import 'package:routenote/src/features/place_detail/widgets/modern_contact_dialog.dart';
+import 'package:routenote/src/features/place_detail/widgets/route_preview_card.dart';
 
 /// Shows a saved location with navigation, copy, edit and delete actions.
 class PlaceDetailScreen extends ConsumerWidget {
@@ -165,6 +171,8 @@ class PlaceDetailScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
+        _CategoryAndVibeCard(place: place),
+        const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: () => _navigate(context, ref, l10n, place),
           icon: const Icon(Icons.directions),
@@ -196,6 +204,12 @@ class PlaceDetailScreen extends ConsumerWidget {
           icon: const Icon(Icons.chat_outlined),
           label: Text(l10n.stationShareWhatsappDriver),
           style: OutlinedButton.styleFrom(foregroundColor: AppColors.whatsapp),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => _pinToHomeScreen(context, ref, l10n, place),
+          icon: const Icon(Icons.add_to_home_screen_outlined),
+          label: _PillLabel(text: l10n.addToHomeScreen),
         ),
         const SizedBox(height: 32),
         if (ref.watch(biometricVaultEnabledProvider)) ...<Widget>[
@@ -667,6 +681,35 @@ class PlaceDetailScreen extends ConsumerWidget {
     if (context.mounted) navigator.pop();
   }
 
+  /// Asks Android to pin a launcher shortcut for this place.
+  ///
+  /// Locked places are refused by the service itself: the launcher label would
+  /// disclose masked content before any unlock prompt.
+  Future<void> _pinToHomeScreen(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    Place place,
+  ) async {
+    Haptics.light();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.shortcutUnsupported)));
+      return;
+    }
+
+    final bool pinned = await ref
+        .read(homeShortcutServiceProvider)
+        .pinToHomeScreen(place);
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(pinned ? l10n.shortcutRequested : l10n.shortcutUnavailable),
+      ),
+    );
+  }
+
   /// Submits a station update proposal to the admin channel.
   Future<void> _submitStationUpdate(
     BuildContext context,
@@ -726,6 +769,105 @@ class _MissingPlace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(child: Text(l10n.errorGeneric));
+}
+
+/// The editable hybrid category badge plus the 1-Tap Vibe selector.
+///
+/// Both controls persist immediately through [PlacesNotifier] so the change is
+/// never lost by navigating away without saving.
+class _CategoryAndVibeCard extends ConsumerWidget {
+  const _CategoryAndVibeCard({required this.place});
+
+  final Place place;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final bool locked = place.isCategoryLocked;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(
+                  Icons.category_outlined,
+                  size: 20,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.selectCategory,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                CategoryIconBadge(
+                  category: place.category,
+                  isLocked: locked,
+                  onTap: () => _pickCategory(context, ref),
+                ),
+                const SizedBox(width: 8),
+                if (!locked)
+                  Expanded(
+                    child: Text(
+                      l10n.categoryAutoDetected,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(l10n.vibeTitle, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 10),
+            VibeChipSelector(
+              vibe: place.vibe,
+              onChanged: (PlaceVibe? vibe) =>
+                  ref.read(placesProvider.notifier).setVibe(place.id, vibe),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickCategory(BuildContext context, WidgetRef ref) async {
+    // The "Auto" row shows what the classifier would pick right now, using the
+    // same [Place.behaviorInput] the persistence layer uses.
+    final PlaceCategory autoDetected = const ScientificInsightEngine()
+        .classifyPlace(place.copyWith(isCategoryLocked: false).behaviorInput)
+        .category;
+
+    final CategoryPickerResult? result = await showCategoryPickerSheet(
+      context: context,
+      currentCategory: place.category,
+      autoCategory: autoDetected,
+      isCategoryLocked: place.isCategoryLocked,
+    );
+    if (result == null) return;
+    Haptics.light();
+    await ref
+        .read(placesProvider.notifier)
+        .setCategory(
+          place.id,
+          result.category,
+          locked: result.isLocked,
+        );
+  }
 }
 
 /// A pill-button label that shrinks to fit rather than clipping or overflowing

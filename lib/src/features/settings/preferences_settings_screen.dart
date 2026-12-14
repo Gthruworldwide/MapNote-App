@@ -5,6 +5,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../automotion/widgets/auto_motion_export_sheet.dart';
 import '../../core/config/app_config.dart';
 import '../../core/config/preferred_nav_app.dart';
+import '../../data/local/settings_repository.dart';
 import '../../providers/app_providers.dart';
 import 'settings_shared.dart';
 
@@ -155,6 +156,37 @@ class PreferencesSettingsScreen extends ConsumerWidget {
             ],
           ),
           const Divider(height: 24),
+          Row(
+            children: <Widget>[
+              const Icon(Icons.format_size, size: 20),
+              const SizedBox(width: 12),
+              Text(l10n.textSize, style: theme.textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final (FontScalePreset, String) option in <(
+                FontScalePreset,
+                String,
+              )>[
+                (FontScalePreset.small, l10n.fontScaleSmall),
+                (FontScalePreset.standard, l10n.fontScaleStandard),
+                (FontScalePreset.large, l10n.fontScaleLarge),
+                (FontScalePreset.extraLarge, l10n.fontScaleExtraLarge),
+              ])
+                ChoiceChip(
+                  label: Text(option.$2),
+                  selected: ref.watch(fontScaleProvider) == option.$1,
+                  onSelected: (_) => ref
+                      .read(fontScaleProvider.notifier)
+                      .setFontScale(option.$1),
+                ),
+            ],
+          ),
+          const Divider(height: 24),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.vibration),
@@ -189,42 +221,34 @@ class PreferencesSettingsScreen extends ConsumerWidget {
           const Divider(height: 24),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.storage_outlined),
-            title: Text(l10n.tileCacheSize('0 MB')),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.delete_sweep_outlined),
             title: Text(l10n.clearTileCache),
+            subtitle: Text(l10n.clearTileCacheSubtitle),
             onTap: () => showDialog<void>(
               context: context,
               builder: (BuildContext ctx) => AlertDialog(
                 title: Text(l10n.clearTileCache),
-                content: Text(l10n.clearTileCache),
+                content: Text(l10n.clearTileCacheSubtitle),
                 actions: <Widget>[
                   TextButton(
                     onPressed: () => Navigator.of(ctx).pop(),
                     child: Text(l10n.cancel),
                   ),
                   FilledButton(
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.of(ctx).pop();
+                      await ref
+                          .read(offlineTileCacheStrategyProvider)
+                          .clearCache();
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.clearTileCache)),
+                        SnackBar(content: Text(l10n.tileCacheCleared)),
                       );
                     },
                     child: Text(l10n.delete),
                   ),
                 ],
               ),
-            ),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.download_outlined),
-            title: Text(l10n.preloadOfflineMaps),
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.offlineMapDownloaded)),
             ),
           ),
         ],

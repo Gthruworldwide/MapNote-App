@@ -630,18 +630,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Export contains no location coordinates.';
 
   @override
-  String tileCacheSize(String size) {
-    return 'Tile cache: $size';
-  }
-
-  @override
   String get clearTileCache => 'Clear tile cache';
 
   @override
-  String get preloadOfflineMaps => 'Pre-load saved places maps';
+  String get clearTileCacheSubtitle =>
+      'Removes downloaded map tiles. Saved places are never affected.';
 
   @override
-  String get offlineMapDownloaded => 'Offline maps downloaded';
+  String get tileCacheCleared => 'Tile cache cleared';
 
   @override
   String get smartBatterySaver => 'Smart battery saver';
@@ -1253,10 +1249,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryHome => 'Home';
 
   @override
-  String get categorySchool => 'School';
-
-  @override
-  String get categoryPersonal => 'Personal';
+  String get categoryGeneral => 'General';
 
   @override
   String get plusCodeDetected => 'Plus Code detected in the clipboard';
@@ -1930,6 +1923,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roleStaff => 'Staff';
+
+  @override
+  String get vibePositive => 'Positive';
+
+  @override
+  String get vibeNeutral => 'Neutral';
+
+  @override
+  String get vibeNegative => 'Negative';
+
+  @override
+  String get selectCategory => 'Select Category';
+
+  @override
+  String get categoryAuto => 'Auto';
+
+  @override
+  String get categoryAutoDetected => 'Detected automatically — tap to change';
+
+  @override
+  String get categoryLocked => 'Locked';
+
+  @override
+  String get categoryRestaurant => 'Restaurant';
+
+  @override
+  String get categoryCafe => 'Café';
+
+  @override
+  String get categoryShopping => 'Shopping';
+
+  @override
+  String get categoryFitnessHealth => 'Fitness & Health';
+
+  @override
+  String get categoryOutdoorsTravel => 'Outdoors & Travel';
+
+  @override
+  String get vibeTitle => 'Vibe';
+
+  @override
+  String get textSize => 'Text size';
 
   @override
   String workInsightsStations(int count) {

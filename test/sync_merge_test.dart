@@ -10,6 +10,7 @@ import 'package:routenote/src/data/local/settings_repository.dart';
 import 'package:routenote/src/data/models/backup_data.dart';
 import 'package:routenote/src/data/models/backup_validator.dart';
 import 'package:routenote/src/data/models/place.dart';
+import 'package:routenote/domain/science/behavioral_models.dart';
 import 'package:routenote/src/data/models/station_manager.dart';
 import 'package:routenote/src/data/remote/auth_service.dart';
 import 'package:routenote/src/data/remote/drive_service.dart';
@@ -255,7 +256,7 @@ void main() {
         latitude: 30.0444,
         longitude: 31.2357,
         timestamp: _t,
-        category: 'gas_station',
+        category: PlaceCategory.general,
         contactId: 'contact-7',
         displayName: 'Pipe from picker',
         phoneNumber: '+201234567890',
@@ -274,7 +275,7 @@ void main() {
 
       final BackupEnvelope envelope = parseBackupEnvelope(raw);
       final Place back = envelope.places.single;
-      expect(back.category, 'gas_station');
+      expect(back.category, PlaceCategory.general);
       expect(back.contactId, 'contact-7');
       expect(back.displayName, 'Pipe from picker');
       expect(back.phoneNumber, '+201234567890');

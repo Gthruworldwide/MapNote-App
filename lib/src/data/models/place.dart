@@ -177,6 +177,7 @@ class Place {
     DateTime? deletedAt,
     bool clearUpdatedAt = false,
     bool clearDeletedAt = false,
+    bool clearVibe = false,
     bool? hasDriveThru,
     int? speedLimitZone,
     PlaceCategory? category,
@@ -207,7 +208,7 @@ class Place {
       speedLimitZone: speedLimitZone ?? this.speedLimitZone,
       category: category ?? this.category,
       isCategoryLocked: isCategoryLocked ?? this.isCategoryLocked,
-      vibe: vibe ?? this.vibe,
+      vibe: clearVibe ? null : (vibe ?? this.vibe),
       contactId: contactId ?? this.contactId,
       displayName: displayName ?? this.displayName,
       phoneNumber: phoneNumber ?? this.phoneNumber,
@@ -231,6 +232,45 @@ class Place {
   String get mapsLink =>
       'https://www.google.com/maps/search/?api=1&query=$latitude,$longitude';
 
+  /// Matches the current vibe encoding (the enum name).
+  static PlaceVibe? _vibeFromName(String raw) {
+    for (final PlaceVibe vibe in PlaceVibe.values) {
+      if (vibe.name == raw) return vibe;
+    }
+    return null;
+  }
+
+  /// Matches the legacy vibe encoding (the numeric weight).
+  static PlaceVibe? _vibeFromWeight(String raw) {
+    final double? weight = double.tryParse(raw);
+    if (weight == null) return null;
+    for (final PlaceVibe vibe in PlaceVibe.values) {
+      if ((vibe.weight - weight).abs() < 0.01) return vibe;
+    }
+    return null;
+  }
+
+  /// The behavioural input the hybrid category classifier consumes.
+  ///
+  /// Kept on the model so the persistence layer
+  /// (`PlaceLocalDataSource.put`) and the UI auto-detect previews run the
+  /// *exact* same heuristic instead of drifting apart.
+  PlaceBehaviorInput get behaviorInput => PlaceBehaviorInput(
+    placeId: id,
+    title: name,
+    notes: notes,
+    latitude: latitude,
+    longitude: longitude,
+    visitCount: isPinned ? 5 : 2,
+    averageDwellTime: Duration(
+      minutes: notes.trim().length > 40 ? 75 : 35,
+    ),
+    lastVisitedAt: timestamp,
+    currentCategory: category,
+    isCategoryLocked: isCategoryLocked,
+    explicitVibe: vibe,
+  );
+
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'id': id,
@@ -251,7 +291,9 @@ class Place {
       // Backward-compatible: old String category -> map to enum default
       'category': category.toString().split('.').last,
       'isCategoryLocked': isCategoryLocked,
-      'vibe': vibe?.weight.toString().split('.').last,
+      // The enum name, not the numeric weight: `0.0` and `1.0` both end in
+      // `0` when split on `.`, which made the old encoding ambiguous.
+      'vibe': vibe?.name,
       'contactId': contactId,
       'displayName': displayName,
       'phoneNumber': phoneNumber,
@@ -283,13 +325,15 @@ class Place {
             )
             : PlaceCategory.general;
 
-    // Backward-compatible: old vibe weight string -> enum
-    final PlaceVibe? resolvedVibe = map['vibe'] != null
-        ? PlaceVibe.values.firstWhere(
-          (e) => e.weight.toString().split('.').last == map['vibe'].toString(),
-          orElse: () => PlaceVibe.neutral,
-        )
-        : null;
+    // Backward-compatible: the enum name is current, the numeric weight
+    // (`1.0` / `0.5` / `0.0`) is what older rows stored.
+    PlaceVibe? resolvedVibe;
+    final Object? rawVibe = map['vibe'];
+    if (rawVibe != null) {
+      final String vibeText = rawVibe.toString();
+      resolvedVibe = _vibeFromName(vibeText) ?? _vibeFromWeight(vibeText);
+      resolvedVibe ??= PlaceVibe.neutral;
+    }
 
     return Place(
       id: map['id']?.toString() ?? '',

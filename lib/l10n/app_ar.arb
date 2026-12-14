@@ -222,17 +222,9 @@
   "exportFormatCsv": "CSV",
   "exportFormatJson": "JSON",
   "zeroCoordinatesNotice": "التصدير لا يحتوي على إحداثيات موقع.",
-  "tileCacheSize": "ذاكرة الخرائط: {size}",
-  "@tileCacheSize": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
   "clearTileCache": "مسح ذاكرة الخرائط",
-  "preloadOfflineMaps": "تحميل خرائط الأماكن مسبقًا",
-  "offlineMapDownloaded": "تم تحميل الخرائط دون اتصال",
+  "clearTileCacheSubtitle": "يزيل بلاطات الخرائط المحمّلة. أماكنك المحفوظة لا تتأثر أبداً.",
+  "tileCacheCleared": "تم مسح ذاكرة الخرائط المؤقتة",
   "smartBatterySaver": "موفر البطارية الذكي",
   "smartBatterySaverDesc": "تقليل تحديثات GPS عند الثبات.",
   "stationaryModeActive": "وضع الثبات نشط",
@@ -412,7 +404,7 @@
   "disconnectGoogleConfirmation": "تسجيل الخروج من حساب جوجل (لا يحذف الأماكن المحلية)",
   "disconnectGoogleSuccess": "تم فصل حساب جوجل",
   "diagnostics": "التشخيصات",
-  "diagnosticsReport": "تقرير قابل للنسخ مع إزالة persönliche Daten",
+  "diagnosticsReport": "تقرير تشخيصي قابل للنسخ مع إزالة البيانات الشخصية",
   "@sessionTimeoutMinutes": {
     "placeholders": {
       "minutes": {
@@ -513,8 +505,7 @@
   "aiSmartPasteTooltip": "اللصق الذكي",
   "categoryWork": "العمل",
   "categoryHome": "المنزل",
-  "categorySchool": "الدراسة",
-  "categoryPersonal": "شخصي",
+  "categoryGeneral": "عام",
   "plusCodeDetected": "تم رصد رمز Plus في الحافظة",
   "plusCodeImport": "استيراد",
   "plusCodeInvalid": "أدخل رمز Plus صالحًا",
@@ -943,6 +934,20 @@
   "roleSupervisor": "مشرف",
   "roleSupport": "دعم",
   "roleStaff": "موظف",
+  "vibePositive": "إيجابي",
+  "vibeNeutral": "محايد",
+  "vibeNegative": "سلبي",
+  "selectCategory": "اختر التصنيف",
+  "categoryAuto": "تلقائي",
+  "categoryAutoDetected": "يُكتشف تلقائياً — اضغط للتغيير",
+  "categoryLocked": "مقفل",
+  "categoryRestaurant": "مطعم",
+  "categoryCafe": "مقهى",
+  "categoryShopping": "تسوق",
+  "categoryFitnessHealth": "اللياقة والصحة",
+  "categoryOutdoorsTravel": "الخارج والتنقل",
+  "vibeTitle": "الانطباع",
+  "textSize": "حجم الخط",
   "workInsightsStations": "{count, plural, =0{لا توجد محطات} =1{محطة واحدة} =2{محطتان} few{{count} محطات} many{{count} محطة} other{{count} محطة}}",
   "@workInsightsStations": {
     "placeholders": {

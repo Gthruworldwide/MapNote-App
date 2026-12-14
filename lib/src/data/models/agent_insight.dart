@@ -81,6 +81,7 @@ class AgentInsight {
     this.customTitle,
     this.customBody,
     this.action = AgentInsightAction.none,
+    this.relatedPlaceId,
   });
 
   /// Stable identifier used to persist dismissals across launches.
@@ -101,6 +102,10 @@ class AgentInsight {
 
   final AgentInsightAction action;
 
+  /// For the personal-science kinds that name a place (currently
+  /// forgottenGem), the id of the place the insight is about.
+  final String? relatedPlaceId;
+
   /// Whether this insight carries its own display text (cloud generated).
   bool get isCustom => kind == AgentInsightKind.custom;
 
@@ -112,6 +117,7 @@ class AgentInsight {
     String? customTitle,
     String? customBody,
     AgentInsightAction? action,
+    String? relatedPlaceId,
   }) {
     return AgentInsight(
       id: id ?? this.id,
@@ -121,6 +127,7 @@ class AgentInsight {
       customTitle: customTitle ?? this.customTitle,
       customBody: customBody ?? this.customBody,
       action: action ?? this.action,
+      relatedPlaceId: relatedPlaceId ?? this.relatedPlaceId,
     );
   }
 

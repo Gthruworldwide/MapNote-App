@@ -27,6 +27,7 @@ import '../data/remote/drive_service.dart';
 import '../data/remote/google_auth_service.dart';
 import '../data/repositories/place_repository.dart';
 import '../data/repositories/sync_repository.dart';
+import '../../domain/science/behavioral_models.dart';
 import '../data/services/sync_merge.dart';
 import '../features/motion_analytics/data/ml_classifier_isolate.dart';
 import '../features/motion_analytics/data/motion_event_mapper.dart';
@@ -78,11 +79,17 @@ import '../services/polyline_smoother.dart';
 import '../services/sampling_target.dart';
 import '../services/manager_contact_service.dart';
 import '../services/navigation_service.dart';
+import '../services/offline_tile_cache_strategy.dart';
 import '../services/route_milestones.dart';
 import '../services/share_intent_service.dart';
 import '../services/smart_clipboard_service.dart';
 import '../services/step_counter_service.dart';
 import '../services/transport_classifier.dart';
+
+import '../../domain/gateways/safe_places_gateway.dart';
+import '../../domain/gateways/safe_places_gateway_impl.dart';
+import '../../domain/states/auth_session_state.dart';
+import '../features/saved_places/presentation/providers/saved_places_providers.dart';
 
 // ---------------------------------------------------------------------------
 // Build-bound edition identity
@@ -566,6 +573,12 @@ final Provider<HomeShortcutService> homeShortcutServiceProvider =
 final Provider<DynamicIconService> dynamicIconServiceProvider =
     Provider<DynamicIconService>((Ref ref) => const DynamicIconService());
 
+/// flutter_map's offline tile cache (used by the settings "clear cache" action).
+final Provider<OfflineTileCacheStrategy> offlineTileCacheStrategyProvider =
+    Provider<OfflineTileCacheStrategy>(
+      (Ref ref) => OfflineTileCacheStrategy(),
+    );
+
 final Provider<AuthService> authServiceProvider = Provider<AuthService>(
   (Ref ref) => GoogleAuthService(),
 );
@@ -955,6 +968,27 @@ final AsyncNotifierProvider<PlacesNotifier, List<Place>> placesProvider =
 final AsyncNotifierProvider<AuthNotifier, AuthUser?> authProvider =
     AsyncNotifierProvider<AuthNotifier, AuthUser?>(AuthNotifier.new);
 
+/// Normalised auth session state for the privacy gate.
+final Provider<AuthSessionState> authSessionStateProvider =
+    Provider<AuthSessionState>((Ref ref) {
+      final AuthUser? user = ref.watch(authProvider).value;
+      return user == null
+          ? AuthSessionState.signedOut
+          : AuthSessionState.authenticated;
+    });
+
+/// The enforced privacy gateway for place reads.
+///
+/// Every feature that surfaces places (search, shortcuts, agent insights)
+/// must obtain them through this gateway; locked places are masked
+/// automatically.
+final Provider<SafePlacesGateway> safePlacesGatewayProvider =
+    Provider<SafePlacesGateway>((Ref ref) => SafePlacesGatewayImpl(
+      vaultRepository: ref.watch(vaultRepositoryProvider),
+      lockDetector: ref.watch(deviceLockDetectorProvider),
+      authState: ref.watch(authSessionStateProvider),
+    ));
+
 /// Live location availability (GPS on/off + permission) for status indicators.
 final AsyncNotifierProvider<LocationStatusNotifier, LocationStatus>
 locationStatusProvider =
@@ -1113,6 +1147,27 @@ class PlacesNotifier extends AsyncNotifier<List<Place>> {
   /// Locks or unlocks a place (biometric-gated navigation/editing).
   Future<void> setLocked(String id, bool locked) =>
       _mutate(id, (Place place) => place.copyWith(isLocked: locked));
+
+  /// Pins the place's category (or resets it to auto when [locked] is false).
+  ///
+  /// Passing `locked: false` hands classification back to
+  /// `ScientificInsightEngine.classifyPlace`, which the local data source runs
+  /// on the next save.
+  Future<void> setCategory(
+    String id,
+    PlaceCategory category, {
+    required bool locked,
+  }) => _mutate(
+    id,
+    (Place place) =>
+        place.copyWith(category: category, isCategoryLocked: locked),
+  );
+
+  /// Stores the optional 1-Tap Vibe signal, or clears it when [vibe] is null.
+  Future<void> setVibe(String id, PlaceVibe? vibe) => _mutate(
+    id,
+    (Place place) => place.copyWith(clearVibe: vibe == null, vibe: vibe),
+  );
 
   Future<void> _mutate(String id, Place Function(Place) transform) async {
     final PlaceRepository repository = ref.read(placeRepositoryProvider);
@@ -1650,7 +1705,7 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
   DateTime? _lastCloudAttempt;
 
   @override
-  FutureOr<List<AgentInsight>> build() {
+  Future<List<AgentInsight>> build() async {
     // Subscribe to the data the agent reasons about so it re-evaluates when
     // places, session, language — or today's measured motion — change.
     ref.watch(placesProvider);
@@ -1665,7 +1720,7 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
     });
     ref.onDispose(() => _timer?.cancel());
 
-    final AgentContext context = _currentContext();
+    final AgentContext context = await _currentContext();
     final List<AgentInsight> local = _visibleLocals(context);
     unawaited(_mergeCloud(context, locale));
     return local;
@@ -1673,7 +1728,7 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
 
   /// Re-runs the agent immediately (used by the refresh button and on resume).
   Future<void> refresh() async {
-    final AgentContext context = _currentContext();
+    final AgentContext context = await _currentContext();
     state = AsyncValue<List<AgentInsight>>.data(_visibleLocals(context));
     _lastCloudAttempt = null;
     await _mergeCloud(context, ref.read(localeControllerProvider));
@@ -1688,9 +1743,8 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
     );
   }
 
-  AgentContext _currentContext() {
-    final List<Place> places =
-        ref.read(placesProvider).value ?? const <Place>[];
+  Future<AgentContext> _currentContext() async {
+    final List<Place> places = await _agentVisiblePlaces();
     final AuthUser? user = ref.read(authProvider).value;
     final SettingsRepository settings = ref.read(settingsRepositoryProvider);
     return AgentContext(
@@ -1702,16 +1756,69 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
     );
   }
 
+  /// Places the agent may reason about.
+  ///
+  /// Locked places are masked content: the insight card renders place names
+  /// and coordinates, so a locked place must not reach the engine until the
+  /// [SafePlacesGateway] gate authorises it (its `getRawPlace` returns null
+  /// while the vault is locked or the user is unauthenticated).
+  Future<List<Place>> _agentVisiblePlaces() async {
+    final List<Place> places =
+        ref.read(placesProvider).value ?? const <Place>[];
+    if (places.every((Place p) => !p.isLocked)) return places;
+    final SafePlacesGateway gateway = ref.read(safePlacesGatewayProvider);
+    final List<Place> visible = <Place>[];
+    for (final Place p in places) {
+      if (!p.isLocked) {
+        visible.add(p);
+        continue;
+      }
+      // Route the locked place through the gateway: it only comes back
+      // while the vault gate authorises exposure.
+      final Place? resolved = await gateway.getRawPlace(p.id);
+      if (resolved != null) visible.add(resolved);
+    }
+    return visible;
+  }
+
+  /// The personal-science insight kinds produced by
+  /// `ScientificInsightEngine`. They are always `info` severity, so they sort
+  /// behind every warning/suggestion.
+  static const List<AgentInsightKind> _scienceKinds = <AgentInsightKind>[
+    AgentInsightKind.forgottenGem,
+    AgentInsightKind.explorationRadius,
+    AgentInsightKind.movementPace,
+  ];
+
   List<AgentInsight> _visibleLocals(AgentContext context) {
     final List<String> dismissed = ref
         .read(settingsRepositoryProvider)
         .dismissedInsightIds;
-    return ref
+    final List<AgentInsight> all = ref
         .read(agentServiceProvider)
         .localInsights(context)
         .where((AgentInsight insight) => !dismissed.contains(insight.id))
-        .take(AppConfig.maxAgentInsights)
         .toList(growable: false);
+
+    final int limit = AppConfig.maxAgentInsights;
+    if (all.length <= limit) return all;
+
+    final List<AgentInsight> head = all.take(limit).toList(growable: false);
+    // Reserve one slot for the user's own movement/nostalgia insight: without
+    // this, three warnings would permanently hide the personal science layer.
+    if (limit < 2 || head.any((i) => _scienceKinds.contains(i.kind))) {
+      return head;
+    }
+    final AgentInsight? science = _firstScience(all);
+    if (science == null) return head;
+    return <AgentInsight>[...head.take(limit - 1), science];
+  }
+
+  static AgentInsight? _firstScience(List<AgentInsight> insights) {
+    for (final AgentInsight insight in insights) {
+      if (_scienceKinds.contains(insight.kind)) return insight;
+    }
+    return null;
   }
 
   Future<void> _mergeCloud(AgentContext context, Locale? locale) async {

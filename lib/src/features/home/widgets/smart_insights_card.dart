@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../l10n/generated/app_localizations.dart';
-import '../../../core/config/app_config.dart';
-import '../../../data/models/agent_insight.dart';
-import '../../../providers/app_providers.dart';
-import 'smart_insights_widget.dart';
+import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/core/config/app_config.dart';
+import 'package:routenote/src/data/models/agent_insight.dart';
+import 'package:routenote/src/features/place_detail/place_detail_screen.dart';
+import 'package:routenote/src/providers/app_providers.dart';
+import 'package:routenote/src/features/home/widgets/smart_insights_widget.dart';
 
 /// A subtle "Smart Insights" card for the Home screen.
 ///
@@ -130,13 +131,17 @@ class _InsightTile extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ({String title, String body}) text = _resolveText(l10n, insight);
-    final (IconData, Color) style = _severityStyle(theme, insight.severity);
+    final (IconData, Color) style = _severityStyle(
+      theme,
+      insight.severity,
+      insight.kind,
+    );
     final IconData icon = style.$1;
     final Color color = style.$2;
     final String title = text.title;
     final String body = text.body;
 
-    return Padding(
+    final Widget tile = Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,6 +187,19 @@ class _InsightTile extends ConsumerWidget {
           ),
         ],
       ),
+    );
+    // A personal-science insight that names a place is tappable: tapping it
+    // opens that place's detail screen. The dismiss button stays outside,
+    // so dismissing keeps working.
+    final String? relatedPlaceId = insight.relatedPlaceId;
+    if (relatedPlaceId == null) return tile;
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlaceDetailScreen(placeId: relatedPlaceId),
+        ),
+      ),
+      child: tile,
     );
   }
 }
@@ -300,8 +318,27 @@ double _double(AgentInsight insight, String key, double fallback) {
 (IconData, Color) _severityStyle(
   ThemeData theme,
   AgentInsightSeverity severity,
+  AgentInsightKind kind,
 ) {
-  return switch (severity) {
+  // The personal-science insights carry their own glyph so the three of them
+  // are distinguishable at a glance instead of all sharing a lightbulb.
+  final IconData? kindIcon = switch (kind) {
+    AgentInsightKind.forgottenGem => Icons.history_toggle_off,
+    AgentInsightKind.explorationRadius => Icons.explore_outlined,
+    AgentInsightKind.movementPace => Icons.directions_walk,
+    AgentInsightKind.motionSummary => Icons.directions_run,
+    AgentInsightKind.nearbyDuplicates => Icons.copy_all_outlined,
+    AgentInsightKind.pinFavorites => Icons.push_pin_outlined,
+    AgentInsightKind.syncIssues => Icons.cloud_off_outlined,
+    AgentInsightKind.staleBackup => Icons.backup_outlined,
+    AgentInsightKind.parseIssues => Icons.content_paste_off_outlined,
+    AgentInsightKind.networkWarning => Icons.wifi_off_outlined,
+    AgentInsightKind.unorganizedPlaces => Icons.edit_note_outlined,
+    AgentInsightKind.optimization => Icons.auto_fix_high_outlined,
+    AgentInsightKind.welcome || AgentInsightKind.custom => null,
+  };
+
+  final (IconData, Color) fallback = switch (severity) {
     AgentInsightSeverity.warning => (
       Icons.warning_amber_rounded,
       theme.colorScheme.error,
@@ -315,4 +352,6 @@ double _double(AgentInsight insight, String key, double fallback) {
       theme.colorScheme.tertiary,
     ),
   };
+
+  return (kindIcon ?? fallback.$1, fallback.$2);
 }

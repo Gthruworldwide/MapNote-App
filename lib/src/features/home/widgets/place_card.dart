@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../../../data/models/place.dart';
-import '../../../../l10n/generated/app_localizations.dart';
+import 'package:routenote/src/data/models/place.dart';
+import 'package:routenote/domain/science/behavioral_models.dart';
+import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/features/places/widgets/category_display.dart';
 
 // A blurred-looking placeholder bar used to hide sensitive text while a place
 // is locked, instead of painting the real title / notes / coordinates.
@@ -22,7 +24,7 @@ class _LockMask extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     return FractionallySizedBox(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       widthFactor: widthFactor,
       child: Padding(
         padding: EdgeInsets.only(top: top),
@@ -77,7 +79,7 @@ class PlaceCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 10),
             child: Row(
               children: <Widget>[
                 Container(
@@ -90,15 +92,15 @@ class PlaceCard extends StatelessWidget {
                       color: theme.colorScheme.primary.withValues(alpha: 0.20),
                     ),
                   ),
+                  // The badge is the place's hybrid category: it is computed
+                  // automatically on save unless the user pinned one, so the
+                  // icon always reflects what the engine decided.
                   child: Center(
-                    child: SvgPicture.asset(
-                      'assets/icons/fuel-station.svg',
-                      width: 22,
-                      height: 22,
-                      colorFilter: ColorFilter.mode(
-                        theme.colorScheme.primary,
-                        BlendMode.srcIn,
-                      ),
+                    child: Icon(
+                      place.category.icon,
+                      size: 22,
+                      color: theme.colorScheme.primary,
+                      semanticLabel: place.category.label(l10n),
                     ),
                   ),
                 ),
@@ -128,6 +130,15 @@ class PlaceCard extends StatelessWidget {
                               size: 16,
                               color: theme.colorScheme.primary,
                               semanticLabel: l10n.lockedLabel,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          if (place.vibe case final PlaceVibe vibe) ...<Widget>[
+                            Icon(
+                              vibe.icon,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
+                              semanticLabel: vibe.label(l10n),
                             ),
                             const SizedBox(width: 4),
                           ],

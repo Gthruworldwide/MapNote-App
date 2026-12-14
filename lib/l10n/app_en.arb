@@ -281,17 +281,9 @@
   "exportFormatCsv": "CSV",
   "exportFormatJson": "JSON",
   "zeroCoordinatesNotice": "Export contains no location coordinates.",
-  "tileCacheSize": "Tile cache: {size}",
-  "@tileCacheSize": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
   "clearTileCache": "Clear tile cache",
-  "preloadOfflineMaps": "Pre-load saved places maps",
-  "offlineMapDownloaded": "Offline maps downloaded",
+  "clearTileCacheSubtitle": "Removes downloaded map tiles. Saved places are never affected.",
+  "tileCacheCleared": "Tile cache cleared",
   "smartBatterySaver": "Smart battery saver",
   "smartBatterySaverDesc": "Reduce GPS polling when stationary.",
   "stationaryModeActive": "Stationary mode active",
@@ -628,8 +620,7 @@
   "aiSmartPasteTooltip": "AI Smart Paste",
   "categoryWork": "Work",
   "categoryHome": "Home",
-  "categorySchool": "School",
-  "categoryPersonal": "Personal",
+  "categoryGeneral": "General",
   "plusCodeDetected": "Plus Code detected in the clipboard",
   "plusCodeImport": "Import",
   "plusCodeInvalid": "Enter a valid Plus Code",
@@ -975,6 +966,20 @@
   "roleSupervisor": "Supervisor",
   "roleSupport": "Support",
   "roleStaff": "Staff",
+  "vibePositive": "Positive",
+  "vibeNeutral": "Neutral",
+  "vibeNegative": "Negative",
+  "selectCategory": "Select Category",
+  "categoryAuto": "Auto",
+  "categoryAutoDetected": "Detected automatically — tap to change",
+  "categoryLocked": "Locked",
+  "categoryRestaurant": "Restaurant",
+  "categoryCafe": "Café",
+  "categoryShopping": "Shopping",
+  "categoryFitnessHealth": "Fitness & Health",
+  "categoryOutdoorsTravel": "Outdoors & Travel",
+  "vibeTitle": "Vibe",
+  "textSize": "Text size",
   "workInsightsStations": "{count, plural, =0{No stations} =1{1 station} other{{count} stations}}",
   "@workInsightsStations": {
     "placeholders": {

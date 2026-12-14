@@ -5,16 +5,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../core/utils/haptics.dart';
-import '../../core/utils/plus_code.dart';
-import '../../data/models/place.dart';
-import '../../../l10n/generated/app_localizations.dart';
-import '../../providers/app_providers.dart';
-import '../../services/app_logger.dart';
-import '../../services/firebase_station_service.dart';
-import '../../services/geocoding_service.dart';
-import '../../services/location_parser.dart';
-import '../../services/location_service.dart';
+import 'package:routenote/src/core/utils/haptics.dart';
+import 'package:routenote/src/core/utils/plus_code.dart';
+import 'package:routenote/src/data/models/place.dart';
+import 'package:routenote/domain/science/behavioral_models.dart';
+import 'package:routenote/domain/science/scientific_insight_engine.dart';
+import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/providers/app_providers.dart';
+import 'package:routenote/src/services/app_logger.dart';
+import 'package:routenote/src/services/firebase_station_service.dart';
+import 'package:routenote/src/services/geocoding_service.dart';
+import 'package:routenote/src/services/location_parser.dart';
+import 'package:routenote/src/services/location_service.dart';
+import 'package:routenote/src/features/places/widgets/category_icon_badge.dart';
+import 'package:routenote/src/features/places/widgets/category_picker_sheet.dart';
+import 'package:routenote/src/features/places/widgets/vibe_chip_selector.dart';
 
 /// How the user is providing the coordinates for a place.
 enum LocationEntryMode {
@@ -30,7 +35,8 @@ enum LocationEntryMode {
 ///
 /// The form is laid out top-to-bottom the way a place is actually described:
 ///
-/// 1. **Name** plus one-tap category tags (`#Work`, `#Home`, …).
+/// 1. **Name**, the hybrid category badge (auto-detected live, tap to pin a
+///    category) and the optional 1-Tap Vibe chips.
 /// 2. **Coordinates** — the "Smart Plus Code" field up front, an "AI Smart
 ///    Paste" button, and an expandable latitude/longitude pair for anyone who
 ///    would rather type the numbers.
@@ -133,6 +139,13 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     _latitudeController = TextEditingController();
     _longitudeController = TextEditingController();
     _plusCodeController = TextEditingController();
+
+    // Restore the pinned category / vibe when editing an existing place.
+    final Place? editing = widget.place;
+    _manualCategory = editing != null && editing.isCategoryLocked
+        ? editing.category
+        : null;
+    _vibe = editing?.vibe;
 
     final Place? place = widget.place;
     final bool hasInitial =
@@ -408,45 +421,55 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     });
   }
 
+  // --- Category & vibe -------------------------------------------------------
+
+  /// The category the user pinned, or `null` while the place is on **auto**.
+  ///
+  /// `null` keeps `Place.isCategoryLocked` false so the local data source runs
+  /// [ScientificInsightEngine.classifyPlace] on save.
+  PlaceCategory? _manualCategory;
+
+  /// The optional 1-Tap Vibe signal.
+  PlaceVibe? _vibe;
+
   void _onNameChanged(String value) {
-    if (_suggestion == null) return;
+    // Recompute the auto-detect preview on every keystroke, and drop a stale
+    // reverse-geocode suggestion.
     setState(() => _suggestion = null);
   }
 
-  // --- Category tags ---------------------------------------------------------
+  /// Runs the offline classifier on the text typed so far, so the picker can
+  /// show what the engine *would* decide without writing anything.
+  ///
+  /// It goes through a draft [Place] so the preview and the persistence layer
+  /// share one heuristic ([Place.behaviorInput]).
+  PlaceCategory _autoDetectCategory() {
+    final Place draft = Place(
+      id: widget.place?.id ?? 'preview',
+      name: _nameController.text,
+      notes: _notesController.text,
+      latitude: 0,
+      longitude: 0,
+      timestamp: widget.place?.timestamp ?? DateTime.now().toUtc(),
+      isPinned: widget.place?.isPinned ?? false,
+    );
+    return const ScientificInsightEngine()
+        .classifyPlace(draft.behaviorInput)
+        .category;
+  }
 
-  static const List<String> _categories = <String>[
-    'categoryWork',
-    'categoryHome',
-    'categorySchool',
-    'categoryPersonal',
-  ];
-
-  String _categoryLabel(AppLocalizations l10n, String key) => switch (key) {
-    'categoryWork' => l10n.categoryWork,
-    'categoryHome' => l10n.categoryHome,
-    'categorySchool' => l10n.categorySchool,
-    _ => l10n.categoryPersonal,
-  };
-
-  bool _hasCategory(String tag) =>
-      RegExp('(^|\\s)${RegExp.escape(tag)}(?=\\s|\$)').hasMatch(
-        _notesController.text,
-      );
-
-  void _toggleCategory(String tag) {
+  Future<void> _pickCategory(PlaceCategory autoDetected) async {
+    final CategoryPickerResult? result = await showCategoryPickerSheet(
+      context: context,
+      currentCategory: _manualCategory ?? autoDetected,
+      autoCategory: autoDetected,
+      isCategoryLocked: _manualCategory != null,
+    );
+    if (result == null || !mounted) return;
     Haptics.light();
     setState(() {
-      final String current = _notesController.text;
-      if (_hasCategory(tag)) {
-        _notesController.text = current
-            .replaceAll(RegExp('\\s*${RegExp.escape(tag)}'), '')
-            .trim();
-      } else {
-        _notesController.text = current.trim().isEmpty
-            ? tag
-            : '${current.trim()} $tag';
-      }
+      // "Auto" hands classification back to the engine.
+      _manualCategory = result.isLocked ? result.category : null;
     });
   }
 
@@ -480,6 +503,8 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     }
 
     final Place? original = widget.place;
+    final PlaceCategory category = _manualCategory ?? _autoDetectCategory();
+    final bool categoryLocked = _manualCategory != null;
     final Place place = original == null
         ? Place(
             id: _uuid.v4(),
@@ -488,12 +513,19 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
             latitude: resolved.latitude,
             longitude: resolved.longitude,
             timestamp: DateTime.now().toUtc(),
+            category: category,
+            isCategoryLocked: categoryLocked,
+            vibe: _vibe,
           )
         : original.copyWith(
             name: _nameController.text.trim(),
             notes: _notesController.text.trim(),
             latitude: resolved.latitude,
             longitude: resolved.longitude,
+            category: category,
+            isCategoryLocked: categoryLocked,
+            clearVibe: _vibe == null,
+            vibe: _vibe,
           );
 
     final bool hasWorkTag = _nameController.text.toLowerCase().contains('#work') ||
@@ -646,7 +678,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
               onChanged: _onNameChanged,
             ),
             const SizedBox(height: 12),
-            _buildCategoryTags(l10n),
+            _buildCategorySection(l10n),
 
             const SizedBox(height: 16),
 
@@ -659,6 +691,8 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
             TextFormField(
               controller: _notesController,
               maxLines: 3,
+              // The auto-detect preview reads the notes too, so recompute it.
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l10n.fieldNotes,
                 hintText: l10n.fieldNotesHint,
@@ -692,19 +726,67 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
 
   bool get _canSave => !_saving && !_pasting && !_capturing;
 
-  Widget _buildCategoryTags(AppLocalizations l10n) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
-        for (final String key in _categories)
-          FilterChip(
-            label: Text('#${_categoryLabel(l10n, key)}'),
-            selected: _hasCategory('#${_categoryLabel(l10n, key)}'),
-            onSelected: (_) =>
-                _toggleCategory('#${_categoryLabel(l10n, key)}'),
-          ),
-      ],
+  Widget _buildCategorySection(AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final PlaceCategory autoDetected = _autoDetectCategory();
+    final PlaceCategory effective = _manualCategory ?? autoDetected;
+    final bool locked = _manualCategory != null;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(
+                  Icons.category_outlined,
+                  size: 20,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.selectCategory,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                CategoryIconBadge(
+                  category: effective,
+                  isLocked: locked,
+                  onTap: () => _pickCategory(autoDetected),
+                ),
+                const SizedBox(width: 8),
+                if (!locked)
+                  Expanded(
+                    child: Text(
+                      l10n.categoryAutoDetected,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(l10n.vibeTitle, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 10),
+            VibeChipSelector(
+              vibe: _vibe,
+              onChanged: (PlaceVibe? vibe) => setState(() => _vibe = vibe),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

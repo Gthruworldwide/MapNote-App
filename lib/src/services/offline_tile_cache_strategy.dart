@@ -78,10 +78,24 @@ class OfflineTileCacheStrategy {
     return (x: x, y: y);
   }
 
-  /// Estimated cache size in bytes (0 until a real measurement is wired).
+  /// Estimated cache size in bytes.
+  ///
+  /// flutter_map's built-in provider exposes no size counter, so this reports
+  /// `0` rather than inventing a number; the UI does not display it.
   Future<int> cacheSizeBytes() async => 0;
 
-  /// Clears the on-disk tile cache. Best-effort.
-  Future<void> clearCache() async {}
+  /// Clears flutter_map's on-disk tile cache.
+  ///
+  /// Best-effort: a host without the built-in caching provider is a no-op
+  /// rather than a crash.
+  Future<void> clearCache() async {
+    try {
+      await BuiltInMapCachingProvider.getOrCreateInstance().destroy(
+        deleteCache: true,
+      );
+    } catch (_) {
+      // Best-effort: the tile cache is a convenience, never source of truth.
+    }
+  }
 }
 

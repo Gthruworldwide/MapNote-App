@@ -67,6 +67,8 @@ const Set<String> _placeKeys = <String>{
   'hasDriveThru',
   'speedLimitZone',
   'category',
+  'isCategoryLocked',
+  'vibe',
   'contactId',
   'displayName',
   'phoneNumber',
@@ -245,6 +247,9 @@ BackupEnvelope parseBackupEnvelope(
         hasDriveThru: _readOptionalFlag(record['hasDriveThru']),
         speedLimitZone: _readOptionalSpeedLimit(record['speedLimitZone']),
         category: _readCategory(record['category']),
+        isCategoryLocked:
+            _readOptionalFlag(record['isCategoryLocked']) ?? false,
+        vibe: _readVibe(record['vibe']),
         contactId: _readOptionalString(
           record['contactId'],
           BackupValidationException.badContact,
@@ -416,6 +421,27 @@ PlaceCategory _readCategory(Object? value) {
     orElse: () => PlaceCategory.general,
   );
   return resolved;
+}
+
+/// Reads the optional 1-Tap Vibe.
+///
+/// Current backups store the enum name (`positive`); rows written before that
+/// fix stored the numeric weight (`1.0` / `0.5` / `0.0`), so both are accepted.
+PlaceVibe? _readVibe(Object? value) {
+  if (value == null) return null;
+  if (value is! String) {
+    throw const BackupValidationException(BackupValidationException.badFlag);
+  }
+  for (final PlaceVibe vibe in PlaceVibe.values) {
+    if (vibe.name == value) return vibe;
+  }
+  final double? weight = double.tryParse(value);
+  if (weight != null) {
+    for (final PlaceVibe vibe in PlaceVibe.values) {
+      if ((vibe.weight - weight).abs() < 0.01) return vibe;
+    }
+  }
+  throw const BackupValidationException(BackupValidationException.badFlag);
 }
 
 int? _readOptionalSpeedLimit(Object? value) {

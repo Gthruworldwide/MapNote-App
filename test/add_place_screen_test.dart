@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/domain/science/behavioral_models.dart';
 import 'package:routenote/src/data/local/hive_database.dart';
 import 'package:routenote/src/data/local/place_local_data_source.dart';
 import 'package:routenote/src/data/models/place.dart';
@@ -430,5 +431,91 @@ void main() {
 
     expect(find.text('Nearby place'), findsNothing);
     expect(find.text('Cairo Tower'), findsNothing);
+  });
+
+  testWidgets('the live preview auto-detects a category from the name', (
+    WidgetTester tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      const AddPlaceScreen(initialMode: LocationEntryMode.manual),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Name'),
+      'Pizza Napoli',
+    );
+    await tester.pumpAndSettle();
+
+    // The badge shows what the classifier decided, with no write yet.
+    expect(find.text('Restaurant'), findsOneWidget);
+    expect(find.text('Detected automatically — tap to change'), findsOneWidget);
+  });
+
+  testWidgets('a pinned category and a vibe are saved with the place', (
+    WidgetTester tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      const AddPlaceScreen(
+        initialMode: LocationEntryMode.manual,
+        initialLatitude: 30.0,
+        initialLongitude: 31.0,
+        initialName: 'Pizza Napoli',
+      ),
+    );
+
+    // Pin a different category than the auto-detected one.
+    await tester.tap(find.text('Restaurant'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Café'));
+    await tester.pumpAndSettle();
+    expect(find.text('Café'), findsOneWidget);
+
+    await tester.tap(find.text('Positive'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final Place saved = dataSource.store.values.single;
+    expect(saved.category, PlaceCategory.cafe);
+    expect(saved.isCategoryLocked, isTrue);
+    expect(saved.vibe, PlaceVibe.positive);
+  });
+
+  testWidgets('reset to auto hands classification back to the engine', (
+    WidgetTester tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      AddPlaceScreen(
+        initialMode: LocationEntryMode.manual,
+        initialName: 'Pizza Napoli',
+        initialLatitude: 30.0,
+        initialLongitude: 31.0,
+        place: Place(
+          id: 'locked',
+          name: 'Pizza Napoli',
+          notes: '',
+          latitude: 30.0,
+          longitude: 31.0,
+          timestamp: DateTime.utc(2026, 1, 1),
+          category: PlaceCategory.shopping,
+          isCategoryLocked: true,
+        ),
+      ),
+    );
+
+    // Editing a pinned place starts on the pinned category.
+    expect(find.text('Shopping'), findsOneWidget);
+
+    await tester.tap(find.text('Shopping'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Auto'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restaurant'), findsOneWidget);
+    expect(find.text('Detected automatically — tap to change'), findsOneWidget);
   });
 }
