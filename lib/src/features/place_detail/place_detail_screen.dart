@@ -885,18 +885,21 @@ class _WeatherSummaryCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final String language = Localizations.localeOf(context).languageCode;
 
-    // Weather payload from the service; falls back to cached state if unavailable.
-    // Weather payload will be populated if service is configured;
-    // otherwise the card displays cached data.
-    // Build simple state for the card.
-    final WeatherPayload? weatherPayload = ref.watch(weatherPayloadProvider);
+    final AsyncValue<WeatherPayload?> weatherAsync = ref.watch(
+      weatherPayloadProvider(
+        (lat: place.latitude, lon: place.longitude, language: language),
+      ),
+    );
+
     String? currentPhrase;
     double? currentTemp;
     String? imminentRainPhrase;
     bool hasActiveAlert = false;
     String? activeAlertCategory;
 
+    final WeatherPayload? weatherPayload = weatherAsync.asData?.value;
     if (weatherPayload != null) {
       final current = weatherPayload.currentConditions;
       if (current != null) {
@@ -904,7 +907,6 @@ class _WeatherSummaryCard extends ConsumerWidget {
         currentTemp = current.temperature;
       }
 
-      // Imminent rain from minute nowcast
       final minute = weatherPayload.minuteForecast;
       if (minute != null) {
         final imminent = minute.intervals.firstWhere(
@@ -921,7 +923,6 @@ class _WeatherSummaryCard extends ConsumerWidget {
         }
       }
 
-      // Active severe alerts
       final alerts = weatherPayload.severeAlerts;
       if (alerts.isNotEmpty) {
         hasActiveAlert = true;
@@ -929,9 +930,10 @@ class _WeatherSummaryCard extends ConsumerWidget {
       }
     }
 
-    // Determine text colours based on theme.
-    final textPrimary = colorScheme.onSurface;
-    final textMuted = colorScheme.onSurfaceVariant;
+    final Color textPrimary = colorScheme.onSurface;
+    final Color textMuted = colorScheme.onSurfaceVariant;
+    final bool isLoading = weatherAsync.isLoading;
+    final bool hasCondition = currentPhrase != null || currentTemp != null;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -943,9 +945,45 @@ class _WeatherSummaryCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            // Current condition line (if we have it)
-            if (currentPhrase != null || currentTemp != null) ...<Widget>[
-              const SizedBox(height: 4),
+            Row(
+              children: <Widget>[
+                Icon(
+                  Icons.cloud_outlined,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.weather_title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (isLoading && !hasCondition) ...<Widget>[
+              Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.weather_loading,
+                      style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (hasCondition) ...<Widget>[
               Row(
                 children: <Widget>[
                   Icon(
@@ -968,25 +1006,30 @@ class _WeatherSummaryCard extends ConsumerWidget {
                     const SizedBox(width: 4),
                     Text(
                       '${currentTemp.toStringAsFixed(1)}°C',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: textMuted,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
                     ),
                   ],
                 ],
               ),
+            ] else ...<Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(Icons.cloud_off_outlined, size: 16, color: textMuted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.weather_unavailable,
+                      style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                    ),
+                  ),
+                ],
+              ),
             ],
-
-            // Imminent rain nowcast
             if (imminentRainPhrase != null) ...<Widget>[
               const SizedBox(height: 6),
               Row(
                 children: <Widget>[
-                  Icon(
-                    Icons.ac_unit,
-                    size: 16,
-                    color: colorScheme.primary,
-                  ),
+                  Icon(Icons.grain, size: 16, color: colorScheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -1001,15 +1044,10 @@ class _WeatherSummaryCard extends ConsumerWidget {
                 ],
               ),
             ],
-
-            // Active severe alert badge
             if (hasActiveAlert) ...<Widget>[
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: colorScheme.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
@@ -1026,11 +1064,13 @@ class _WeatherSummaryCard extends ConsumerWidget {
                       color: colorScheme.error,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      l10n.weather_active_alert(activeAlertCategory ?? ''),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.error,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        l10n.weather_active_alert(activeAlertCategory ?? ''),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -1045,15 +1085,18 @@ class _WeatherSummaryCard extends ConsumerWidget {
 
   /// Map a weather phrase to a Flutter [IconData] icon.
   IconData _weatherIconForPhrase(String phrase) {
-    // Very small lookup; fall back to clear-day.
     final lower = phrase.toLowerCase();
-    if (lower.contains('rain') || lower.contains('drizzle')) return Icons.ac_unit;
-    if (lower.contains(' snow') || lower.contains('snow')) return Icons.ac_unit;
-    if (lower.contains('thunder') || lower.contains('storm')) return Icons.flash_on;
-    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) return Icons.foggy;
+    if (lower.contains('rain') || lower.contains('drizzle')) return Icons.grain;
+    if (lower.contains('snow')) return Icons.ac_unit;
+    if (lower.contains('thunder') || lower.contains('storm')) {
+      return Icons.flash_on;
+    }
+    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) {
+      return Icons.foggy;
+    }
     if (lower.contains('clear') || lower.contains('sun')) return Icons.wb_sunny;
     if (lower.contains('cloud')) return Icons.cloud;
-    return Icons.wb_sunny;
+    return Icons.wb_cloudy_outlined;
   }
 }
 

@@ -2952,6 +2952,7 @@ final Provider<TileProvider> routeTileProviderProvider = Provider<TileProvider>(
       cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
         maxCacheSize: 100 * 1024 * 1024,
       ),
+      headers: {'User-Agent': 'MapNote-AutoMotion/1.0 (com.routenote.routenote)'},
     );
     return OfflineFirstTileProvider(
       online: online,
@@ -3235,9 +3236,22 @@ final Provider<MotionSnapshot> todayMotionSnapshotProvider =
 final Provider<String?> weatherServiceProvider =
     Provider<String?>((Ref ref) => null);
 
-/// Current weather payload from the weather service, or null when not available.
-final Provider<WeatherPayload?> weatherPayloadProvider =
-    Provider<WeatherPayload?>((Ref ref) => null);
+/// Current weather payload from the weather service for a coordinate/language key.
+/// Uses Open-Meteo fallback when no Azure Maps key is configured.
+final weatherPayloadProvider = FutureProvider.family<
+    WeatherPayload?, ({double lat, double lon, String language})>(
+  (Ref ref, ({double lat, double lon, String language}) args) async {
+    try {
+      return await fetchAllWeather(
+        lat: args.lat,
+        lon: args.lon,
+        language: args.language,
+      );
+    } catch (_) {
+      return null;
+    }
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Motion history (route timeline & map)

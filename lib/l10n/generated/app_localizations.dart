@@ -2179,6 +2179,24 @@ abstract class AppLocalizations {
   /// **'Unknown'**
   String get weather_unknown;
 
+  /// No description provided for @weather_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get weather_title;
+
+  /// No description provided for @weather_loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading weather...'**
+  String get weather_loading;
+
+  /// No description provided for @weather_unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather unavailable'**
+  String get weather_unavailable;
+
   /// No description provided for @weather_active_alert.
   ///
   /// In en, this message translates to:

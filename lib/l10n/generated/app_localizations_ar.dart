@@ -1167,6 +1167,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get weather_unknown => 'غير معروف';
 
   @override
+  String get weather_title => 'الطقس';
+
+  @override
+  String get weather_loading => 'جارٍ تحميل الطقس...';
+
+  @override
+  String get weather_unavailable => 'الطقس غير متاح';
+
+  @override
   String weather_active_alert(Object category) {
     return 'تنبيه نشط: $category';
   }

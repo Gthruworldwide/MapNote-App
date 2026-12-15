@@ -1168,6 +1168,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weather_unknown => 'Unknown';
 
   @override
+  String get weather_title => 'Weather';
+
+  @override
+  String get weather_loading => 'Loading weather...';
+
+  @override
+  String get weather_unavailable => 'Weather unavailable';
+
+  @override
   String weather_active_alert(Object category) {
     return 'Active alert: $category';
   }
