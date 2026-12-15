@@ -6,6 +6,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/utils/date_formats.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/route_milestones.dart';
+import '../../add_place/add_place_screen.dart';
 
 /// The milestone timeline rendered under the route map: every significant
 /// stop of the day with its exact time, date and — when reverse geocoding
@@ -103,11 +104,13 @@ class _MilestoneRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
     final Color railColor = switch (milestone.kind) {
       RouteMilestoneKind.tripEnd => scheme.error,
       _ => scheme.primary,
     };
     final bool filled = milestone.kind != RouteMilestoneKind.stop;
+    final bool canSave = milestone.kind == RouteMilestoneKind.stop;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,6 +189,29 @@ class _MilestoneRow extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (canSave) ...<Widget>[
+                  const SizedBox(width: 4),
+                  IconButton(
+                    key: ValueKey<String>(
+                      'milestone-save-place-${milestone.coordinateKey}',
+                    ),
+                    tooltip: l10n.motionSavePlace,
+                    icon: const Icon(
+                      Icons.add_location_alt_outlined,
+                      size: 20,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AddPlaceScreen(
+                          initialLatitude: milestone.latitude,
+                          initialLongitude: milestone.longitude,
+                          initialName: name,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

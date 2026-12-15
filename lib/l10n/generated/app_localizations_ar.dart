@@ -1109,23 +1109,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get smartInsightsTitle => 'رؤى ذكية';
 
   @override
-  String get smartInsightsRefresh => 'تحديث الاقتراحات';
+  String get smartInsightsRefresh => 'تحديث التنبيهات';
 
   @override
   String get smartInsightsDismiss => 'تجاهل';
 
   @override
-  String get smartInsightsEmpty => 'كل شيء يبدو جيدًا — لا توجد اقتراحات الآن.';
+  String get smartInsightsEmpty => 'كل شيء يبدو جيدًا — لا توجد تنبيهات الآن.';
 
   @override
   String get smartInsightsEmptyHint =>
-      'أضف المزيد من الأماكن لتوليد رؤى واقتراحات ذكية.';
+      'تظهر الرؤى الذكية فقط عندما يحتاج شيء إلى انتباهك.';
 
   @override
   String get smartInsightsEnable => 'تفعيل الرؤى الذكية';
 
   @override
-  String get smartInsightsEnableSubtitle => 'عرض الاقتراحات في الشاشة الرئيسية';
+  String get smartInsightsEnableSubtitle =>
+      'عرض تنبيهات الحالة القابلة للتنفيذ في الشاشة الرئيسية';
 
   @override
   String get smartInsightsCloudAi => 'اقتراحات الذكاء السحابي';
@@ -1147,6 +1148,20 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get cloudGeocodingSubtitle =>
       'استخدام الخدمة السحابية لجلب أسماء الأماكن بدقة عند توفر الإنترنت';
+
+  @override
+  String get insightNotSignedInTitle => 'النسخ الاحتياطي السحابي متوقف';
+
+  @override
+  String get insightNotSignedInBody =>
+      'لم تسجّل الدخول. سجّل الدخول بجوجل لنسخ أماكنك المحفوظة احتياطيًا.';
+
+  @override
+  String get insightTrackingPausedTitle => 'تتبع الموقع متوقف مؤقتًا';
+
+  @override
+  String get insightTrackingPausedBody =>
+      'تتبع AutoMotion وGPS متوقف. فعّلهما لتسجيل المسافة والمسارات.';
 
   @override
   String get insightWelcomeTitle => 'احفظ مكانك الأول';
@@ -1194,7 +1209,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get insightStaleBackupTitle => 'انشئ نسخة احتياطية';
+  String get insightStaleBackupTitle => 'النسخة الاحتياطية متأخرة';
 
   @override
   String insightStaleBackupBody(int days) {
@@ -1596,6 +1611,35 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String motionHistoryStopoverStats(String duration) {
     return 'توقفت لمدة $duration';
+  }
+
+  @override
+  String get motionSavePlace => 'حفظ المكان';
+
+  @override
+  String get visitHistoryTitle => 'سجل الزيارات';
+
+  @override
+  String get visitHistoryEmpty => 'لا توجد زيارات مسجلة بعد';
+
+  @override
+  String visitHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count زيارة مسجلة',
+      many: '$count زيارة مسجلة',
+      few: '$count زيارات مسجلة',
+      two: 'زيارتان مسجلتان',
+      one: 'زيارة مسجلة واحدة',
+      zero: 'لا توجد زيارات مسجلة بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitHistoryLastVisited(String date) {
+    return 'آخر زيارة $date';
   }
 
   @override

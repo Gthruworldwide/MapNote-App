@@ -3,31 +3,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:routenote/l10n/generated/app_localizations.dart';
 import 'package:routenote/src/core/config/app_config.dart';
+import 'package:routenote/src/core/theme/app_theme.dart';
 import 'package:routenote/src/data/models/agent_insight.dart';
-import 'package:routenote/src/features/place_detail/place_detail_screen.dart';
-import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/features/home/widgets/smart_insights_widget.dart';
+import 'package:routenote/src/features/place_detail/place_detail_screen.dart';
+import 'package:routenote/src/features/settings/account_settings_screen.dart';
+import 'package:routenote/src/features/settings/location_settings_screen.dart';
+import 'package:routenote/src/providers/app_providers.dart';
 
-/// A subtle "Smart Insights" card for the Home screen.
+/// A "Smart Insights" card for the Home screen that surfaces **only actionable
+/// status alerts** (not signed in / backup issue / tracking paused).
 ///
-/// It renders the agent's recommendations and stays completely invisible while
-/// there is nothing to suggest (unless [showWhenEmpty] is set).
+/// Each alert is tappable and opens the exact settings screen that fixes it.
+/// When there are zero active alerts the card is completely hidden.
 class SmartInsightsCard extends ConsumerWidget {
-  const SmartInsightsCard({super.key, this.showWhenEmpty = false});
-
-  final bool showWhenEmpty;
+  const SmartInsightsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Work Edition surfaces fleet/operations metrics (stations, manager contact
-    // coverage, pending admin approvals) instead of general travel insights.
+    // coverage, pending admin approvals) instead of personal alerts.
     if (ref.watch(appEditionProvider) == AppEdition.work) {
       return const SmartInsightsWidget();
     }
 
-    final List<AgentInsight> insights =
-        ref.watch(agentProvider).value ?? const <AgentInsight>[];
-    if (insights.isEmpty && !showWhenEmpty) return const SizedBox.shrink();
+    final List<AgentInsight> insights = _alertsFrom(
+      ref.watch(agentProvider).value,
+    );
+    if (insights.isEmpty) return const SizedBox.shrink();
 
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
@@ -61,9 +64,9 @@ class SmartInsightsCard extends ConsumerWidget {
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: SmartInsightsList(showWhenEmpty: showWhenEmpty),
+            const Padding(
+              padding: EdgeInsetsDirectional.only(end: 8),
+              child: SmartInsightsList(),
             ),
           ],
         ),
@@ -72,45 +75,18 @@ class SmartInsightsCard extends ConsumerWidget {
   }
 }
 
-/// The bare list of insight tiles, used inside the Home card and the Settings
-/// section (which supplies its own header).
+/// The bare list of actionable alert tiles, used inside the Home card and the
+/// Settings section (which supplies its own header). Renders nothing when no
+/// alerts are active.
 class SmartInsightsList extends ConsumerWidget {
-  const SmartInsightsList({super.key, this.showWhenEmpty = false});
-
-  final bool showWhenEmpty;
+  const SmartInsightsList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<AgentInsight> insights =
-        ref.watch(agentProvider).value ?? const <AgentInsight>[];
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final ThemeData theme = Theme.of(context);
-
-    if (insights.isEmpty) {
-      if (!showWhenEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              l10n.smartInsightsEmpty,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 4),
-            // A concrete hint tells the user how the feature becomes useful.
-            Text(
-              l10n.smartInsightsEmptyHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final List<AgentInsight> insights = _alertsFrom(
+      ref.watch(agentProvider).value,
+    );
+    if (insights.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,13 +97,19 @@ class SmartInsightsList extends ConsumerWidget {
   }
 }
 
-class _InsightTile extends ConsumerWidget {
+List<AgentInsight> _alertsFrom(List<AgentInsight>? raw) {
+  return (raw ?? const <AgentInsight>[])
+      .where((AgentInsight insight) => insight.isActionableAlert)
+      .toList(growable: false);
+}
+
+class _InsightTile extends StatelessWidget {
   const _InsightTile({required this.insight});
 
   final AgentInsight insight;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ({String title, String body}) text = _resolveText(l10n, insight);
@@ -138,10 +120,9 @@ class _InsightTile extends ConsumerWidget {
     );
     final IconData icon = style.$1;
     final Color color = style.$2;
-    final String title = text.title;
-    final String body = text.body;
+    final VoidCallback? onTap = _onTapFor(context, insight);
 
-    final Widget tile = Padding(
+    final Widget content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,56 +133,68 @@ class _InsightTile extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(title, style: theme.textTheme.titleSmall),
+                Text(text.title, style: theme.textTheme.titleSmall),
                 const SizedBox(height: 2),
                 Text(
-                  body,
+                  text.body,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                if (insight.action == AgentInsightAction.syncNow)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: TextButton.icon(
-                      onPressed: () => ref
-                          .read(syncControllerProvider.notifier)
-                          .syncNow(userInitiated: true),
-                      icon: const Icon(Icons.cloud_sync_outlined, size: 18),
-                      label: Text(l10n.insightActionSyncNow),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
-          IconButton(
-            tooltip: l10n.smartInsightsDismiss,
-            onPressed: () =>
-                ref.read(agentProvider.notifier).dismiss(insight.id),
-            icon: const Icon(Icons.close, size: 18),
-            visualDensity: VisualDensity.compact,
-          ),
+          if (onTap != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8, top: 2),
+              child: Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
         ],
       ),
     );
-    // A personal-science insight that names a place is tappable: tapping it
-    // opens that place's detail screen. The dismiss button stays outside,
-    // so dismissing keeps working.
-    final String? relatedPlaceId = insight.relatedPlaceId;
-    if (relatedPlaceId == null) return tile;
+
+    if (onTap == null) return content;
     return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PlaceDetailScreen(placeId: relatedPlaceId),
-        ),
-      ),
-      child: tile,
+      borderRadius: BorderRadius.circular(AppRadii.row),
+      onTap: onTap,
+      child: content,
     );
   }
+}
+
+VoidCallback? _onTapFor(BuildContext context, AgentInsight insight) {
+  final bool opensAccount =
+      insight.action == AgentInsightAction.openAccount ||
+      insight.action == AgentInsightAction.openSettings ||
+      insight.action == AgentInsightAction.syncNow ||
+      insight.kind == AgentInsightKind.notSignedIn ||
+      insight.kind == AgentInsightKind.staleBackup ||
+      insight.kind == AgentInsightKind.syncIssues ||
+      insight.kind == AgentInsightKind.networkWarning;
+  if (opensAccount) {
+    return () => _push(context, const AccountSettingsScreen());
+  }
+
+  final bool opensLocation =
+      insight.action == AgentInsightAction.openLocation ||
+      insight.kind == AgentInsightKind.trackingPaused;
+  if (opensLocation) {
+    return () => _push(context, const LocationSettingsScreen());
+  }
+
+  final String? relatedPlaceId = insight.relatedPlaceId;
+  if (relatedPlaceId != null) {
+    return () => _push(context, PlaceDetailScreen(placeId: relatedPlaceId));
+  }
+  return null;
+}
+
+void _push(BuildContext context, Widget screen) {
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
 
 ({String title, String body}) _resolveText(
@@ -211,6 +204,16 @@ class _InsightTile extends ConsumerWidget {
   switch (insight.kind) {
     case AgentInsightKind.custom:
       return (title: insight.customTitle ?? '', body: insight.customBody ?? '');
+    case AgentInsightKind.notSignedIn:
+      return (
+        title: l10n.insightNotSignedInTitle,
+        body: l10n.insightNotSignedInBody,
+      );
+    case AgentInsightKind.trackingPaused:
+      return (
+        title: l10n.insightTrackingPausedTitle,
+        body: l10n.insightTrackingPausedBody,
+      );
     case AgentInsightKind.welcome:
       return (title: l10n.insightWelcomeTitle, body: l10n.insightWelcomeBody);
     case AgentInsightKind.nearbyDuplicates:
@@ -323,6 +326,8 @@ double _double(AgentInsight insight, String key, double fallback) {
   // The personal-science insights carry their own glyph so the three of them
   // are distinguishable at a glance instead of all sharing a lightbulb.
   final IconData? kindIcon = switch (kind) {
+    AgentInsightKind.notSignedIn => Icons.login,
+    AgentInsightKind.trackingPaused => Icons.location_off_outlined,
     AgentInsightKind.forgottenGem => Icons.history_toggle_off,
     AgentInsightKind.explorationRadius => Icons.explore_outlined,
     AgentInsightKind.movementPace => Icons.directions_walk,

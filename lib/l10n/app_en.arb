@@ -511,18 +511,22 @@
   "shortcutUnavailable": "Couldn't add the shortcut",
   "sectionSmartInsights": "Smart insights",
   "smartInsightsTitle": "Smart Insights",
-  "smartInsightsRefresh": "Refresh suggestions",
+  "smartInsightsRefresh": "Refresh alerts",
   "smartInsightsDismiss": "Dismiss",
-  "smartInsightsEmpty": "Everything looks good — no suggestions right now.",
-  "smartInsightsEmptyHint": "Add more places to generate smart insights and suggestions.",
+  "smartInsightsEmpty": "Everything looks good — no alerts right now.",
+  "smartInsightsEmptyHint": "Smart Insights only appears when something needs attention.",
   "smartInsightsEnable": "Enable Smart Insights",
-  "smartInsightsEnableSubtitle": "Show suggestions on the Home screen",
+  "smartInsightsEnableSubtitle": "Show actionable status alerts on the Home screen",
   "smartInsightsCloudAi": "Cloud AI suggestions",
   "smartInsightsCloudAiSubtitle": "Let Google Gemini add optional tips. Only anonymous counts are sent — never your places, notes or coordinates.",
   "geocodingCloudUnavailable": "Cloud address service unavailable, using local lookup",
   "geocodingNotFound": "No address found for this location",
   "cloudGeocodingTitle": "Enhanced Address Lookup (Geoapify)",
   "cloudGeocodingSubtitle": "Use cloud geocoding for richer place names when online",
+  "insightNotSignedInTitle": "Cloud backup is off",
+  "insightNotSignedInBody": "You're not signed in. Sign in with Google to back up your saved places.",
+  "insightTrackingPausedTitle": "Location tracking is paused",
+  "insightTrackingPausedBody": "AutoMotion and GPS tracking are off. Turn them on to record distance and routes.",
   "insightWelcomeTitle": "Save your first place",
   "insightWelcomeBody": "Tap the + button to save where you are right now.",
   "insightNearbyDuplicatesTitle": "Group nearby places",
@@ -563,7 +567,7 @@
       }
     }
   },
-  "insightStaleBackupTitle": "Back up your places",
+  "insightStaleBackupTitle": "Backup overdue",
   "insightStaleBackupBody": "Your last backup was {days} days ago. Sync now to keep your places safe.",
   "@insightStaleBackupBody": {
     "placeholders": {
@@ -794,6 +798,25 @@
   "@motionHistoryStopoverStats": {
     "placeholders": {
       "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "motionSavePlace": "Save place",
+  "visitHistoryTitle": "Visit History",
+  "visitHistoryEmpty": "No recorded visits yet",
+  "visitHistoryCount": "{count, plural, =1{1 recorded visit} other{{count} recorded visits}}",
+  "@visitHistoryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitHistoryLastVisited": "Last visited {date}",
+  "@visitHistoryLastVisited": {
+    "placeholders": {
+      "date": {
         "type": "String"
       }
     }

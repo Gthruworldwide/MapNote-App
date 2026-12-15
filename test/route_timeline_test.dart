@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import 'package:routenote/l10n/generated/app_localizations.dart';
 import 'package:routenote/src/features/automotion/widgets/route_timeline.dart';
+import 'package:routenote/src/features/add_place/add_place_screen.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/route_milestones.dart';
 
@@ -166,6 +167,36 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('only stop milestones offer saving the place', (
+    WidgetTester tester,
+  ) async {
+    await pump(tester);
+
+    expect(
+      find.byKey(const ValueKey<String>('milestone-save-place-30.310,31.180')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('milestone-save-place-30.400,31.050')),
+      findsNothing,
+    );
+    final Finder stopSave = find.byKey(
+      const ValueKey<String>('milestone-save-place-30.350,31.100'),
+    );
+    expect(stopSave, findsOneWidget);
+    expect(find.byTooltip('Save place'), findsOneWidget);
+
+    await tester.tap(stopSave);
+    await tester.pumpAndSettle();
+
+    final AddPlaceScreen screen = tester.widget<AddPlaceScreen>(
+      find.byType(AddPlaceScreen),
+    );
+    expect(screen.initialLatitude, 30.35);
+    expect(screen.initialLongitude, 31.10);
+    expect(screen.initialName, 'Sheikh Zayed');
   });
 
   testWidgets('renders in dark mode with theme colours', (

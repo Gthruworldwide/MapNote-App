@@ -5,11 +5,8 @@ import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/src/services/app_health_logger.dart';
 import 'package:routenote/src/services/local_insight_engine.dart';
 
-/// Verifies the `relatedPlaceId` plumbing for the personal-science
-/// insights (forgottenGem names a place; the card can then open that
-/// place's detail screen).
 void main() {
-  test('a forgottenGem insight carries its place id', () {
+  test('passive forgottenGem suggestions are no longer emitted', () {
     final DateTime now = DateTime.now();
     final Place oldPinned = Place(
       id: 'old-1',
@@ -32,6 +29,9 @@ void main() {
     final AgentContext context = AgentContext(
       places: <Place>[oldPinned, other],
       health: HealthSummary.empty,
+      isSignedIn: true,
+      now: now,
+      lastSynced: now,
       motion: const MotionSnapshot(
         walkingKm: 2.0,
         runningKm: 0.0,
@@ -41,18 +41,16 @@ void main() {
     );
 
     final List<AgentInsight> insights =
-        LocalInsightEngine().analyze(context);
-    final List<AgentInsight> forgotten = insights
-        .where((AgentInsight insight) =>
-            insight.kind == AgentInsightKind.forgottenGem)
-        .toList();
-
-    expect(forgotten, isNotEmpty,
-        reason: 'Expected a forgottenGem insight for the old pinned place');
-    expect(forgotten.single.relatedPlaceId, 'old-1');
+        const LocalInsightEngine().analyze(context);
+    expect(
+      insights.where(
+        (AgentInsight insight) => insight.kind == AgentInsightKind.forgottenGem,
+      ),
+      isEmpty,
+    );
   });
 
-  test('copyWith preserves relatedPlaceId', () {
+  test('copyWith preserves relatedPlaceId for legacy model callers', () {
     final AgentInsight insight = AgentInsight(
       id: 'forgotten-gem-p1',
       kind: AgentInsightKind.forgottenGem,

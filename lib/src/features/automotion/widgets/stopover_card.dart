@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../data/models/trip_segment.dart';
+import '../../add_place/add_place_screen.dart';
 import 'motion_format.dart';
 import 'motion_segment_card.dart';
 
@@ -27,10 +28,13 @@ class StopoverCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final ({double latitude, double longitude})? center =
+        _stopoverCenter(segment);
+    final String? placeName = name ?? segment.stopoverName;
 
     return MotionSegmentCard(
       type: segment.type,
-      title: name ?? segment.stopoverName ?? l10n.motionTypeStopover,
+      title: placeName ?? l10n.motionTypeStopover,
       timeRange: formatSegmentTimeRange(
         context,
         start: segment.startTime,
@@ -39,6 +43,35 @@ class StopoverCard extends StatelessWidget {
       subtitle: l10n.motionHistoryStopoverStats(
         formatMotionDuration(segment.duration, l10n),
       ),
+      trailing: center == null
+          ? null
+          : IconButton(
+              key: const ValueKey<String>('stopover-save-place'),
+              tooltip: l10n.motionSavePlace,
+              icon: const Icon(Icons.add_location_alt_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AddPlaceScreen(
+                    initialLatitude: center.latitude,
+                    initialLongitude: center.longitude,
+                    initialName: placeName,
+                  ),
+                ),
+              ),
+            ),
     );
   }
+}
+
+/// The centroid of a stopover's fixes, or `null` when it carries no points.
+({double latitude, double longitude})? _stopoverCenter(TripSegment segment) {
+  if (segment.points.isEmpty) return null;
+  double latitude = 0;
+  double longitude = 0;
+  for (final point in segment.points) {
+    latitude += point.latitude;
+    longitude += point.longitude;
+  }
+  final int count = segment.points.length;
+  return (latitude: latitude / count, longitude: longitude / count);
 }

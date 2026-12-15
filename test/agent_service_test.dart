@@ -138,7 +138,7 @@ void main() {
     expect(service.isCloudAvailable, isFalse);
   });
 
-  test('local insights are always available without a key', () {
+  test('local insights are actionable alerts and need no key', () {
     final AgentService service = AgentService(
       logger: AppHealthLogger(box),
       settings: settings,
@@ -150,8 +150,30 @@ void main() {
     );
 
     expect(insights, hasLength(1));
-    expect(insights.single.kind, AgentInsightKind.welcome);
+    expect(insights.single.kind, AgentInsightKind.notSignedIn);
+    expect(insights.single.isActionableAlert, isTrue);
     expect(service.isCloudAvailable, isFalse);
+
+    // Signed in, fresh backup, nothing wrong -> no passive filler insights.
+    final List<AgentInsight> calm = service.localInsights(
+      AgentContext(
+        places: <Place>[
+          Place(
+            id: 'p1',
+            name: 'Cafe',
+            notes: '',
+            latitude: 30.0,
+            longitude: 31.0,
+            timestamp: DateTime.utc(2026, 1, 1),
+          ),
+        ],
+        health: HealthSummary.empty,
+        isSignedIn: true,
+        now: DateTime.utc(2026, 2, 1),
+        lastSynced: DateTime.utc(2026, 1, 30),
+      ),
+    );
+    expect(calm, isEmpty);
   });
 
   test('registers on-device tools the model can call', () {

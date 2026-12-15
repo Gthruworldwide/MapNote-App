@@ -2080,7 +2080,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartInsightsRefresh.
   ///
   /// In en, this message translates to:
-  /// **'Refresh suggestions'**
+  /// **'Refresh alerts'**
   String get smartInsightsRefresh;
 
   /// No description provided for @smartInsightsDismiss.
@@ -2092,13 +2092,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartInsightsEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Everything looks good — no suggestions right now.'**
+  /// **'Everything looks good — no alerts right now.'**
   String get smartInsightsEmpty;
 
   /// No description provided for @smartInsightsEmptyHint.
   ///
   /// In en, this message translates to:
-  /// **'Add more places to generate smart insights and suggestions.'**
+  /// **'Smart Insights only appears when something needs attention.'**
   String get smartInsightsEmptyHint;
 
   /// No description provided for @smartInsightsEnable.
@@ -2110,7 +2110,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartInsightsEnableSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Show suggestions on the Home screen'**
+  /// **'Show actionable status alerts on the Home screen'**
   String get smartInsightsEnableSubtitle;
 
   /// No description provided for @smartInsightsCloudAi.
@@ -2148,6 +2148,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use cloud geocoding for richer place names when online'**
   String get cloudGeocodingSubtitle;
+
+  /// No description provided for @insightNotSignedInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud backup is off'**
+  String get insightNotSignedInTitle;
+
+  /// No description provided for @insightNotSignedInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not signed in. Sign in with Google to back up your saved places.'**
+  String get insightNotSignedInBody;
+
+  /// No description provided for @insightTrackingPausedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location tracking is paused'**
+  String get insightTrackingPausedTitle;
+
+  /// No description provided for @insightTrackingPausedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoMotion and GPS tracking are off. Turn them on to record distance and routes.'**
+  String get insightTrackingPausedBody;
 
   /// No description provided for @insightWelcomeTitle.
   ///
@@ -2224,7 +2248,7 @@ abstract class AppLocalizations {
   /// No description provided for @insightStaleBackupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Back up your places'**
+  /// **'Backup overdue'**
   String get insightStaleBackupTitle;
 
   /// No description provided for @insightStaleBackupBody.
@@ -2931,6 +2955,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stopped for {duration}'**
   String motionHistoryStopoverStats(String duration);
+
+  /// No description provided for @motionSavePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Save place'**
+  String get motionSavePlace;
+
+  /// No description provided for @visitHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit History'**
+  String get visitHistoryTitle;
+
+  /// No description provided for @visitHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded visits yet'**
+  String get visitHistoryEmpty;
+
+  /// No description provided for @visitHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 recorded visit} other{{count} recorded visits}}'**
+  String visitHistoryCount(int count);
+
+  /// No description provided for @visitHistoryLastVisited.
+  ///
+  /// In en, this message translates to:
+  /// **'Last visited {date}'**
+  String visitHistoryLastVisited(String date);
 
   /// No description provided for @durationHoursMinutes.
   ///

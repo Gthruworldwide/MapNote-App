@@ -52,6 +52,7 @@ import '../services/app_health_logger.dart';
 import '../services/app_logger.dart';
 import '../services/app_observer_service.dart';
 import '../services/auto_motion_service.dart';
+import '../services/daily_track_engine.dart';
 import '../services/background_sync_scheduler.dart';
 import '../services/biometric_service.dart';
 import '../services/dead_reckoning_service.dart';
@@ -1697,22 +1698,25 @@ class SyncController extends Notifier<SyncState> {
 
 /// Runs the monitoring & recommendation agent.
 ///
-/// [build] returns local, rule-based insights synchronously so no spinner is
-/// ever shown; cloud (Gemini) suggestions are merged in the background, and a
-/// timer re-runs the agent periodically while the app stays open.
+/// [build] returns local, rule-based actionable alerts synchronously so no
+/// spinner is ever shown, and a timer re-runs the agent periodically while the
+/// app stays open. Passive suggestions (place tips, summaries, cloud LLM
+/// ideas) are intentionally not surfaced: Smart Insights only shows status
+/// alerts with a concrete fix.
 class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
   Timer? _timer;
-  DateTime? _lastCloudAttempt;
 
   @override
   Future<List<AgentInsight>> build() async {
     // Subscribe to the data the agent reasons about so it re-evaluates when
-    // places, session, language — or today's measured motion — change.
+    // places, session, or tracking toggles change.
     ref.watch(placesProvider);
     ref.watch(settingsRepositoryProvider);
     ref.watch(authProvider);
+    ref.watch(automotionAvailableProvider);
+    ref.watch(autoMotionEnabledProvider);
+    ref.watch(gpsTrackingEnabledProvider);
     ref.watch(todayMotionSnapshotProvider);
-    final Locale? locale = ref.watch(localeControllerProvider);
 
     _timer?.cancel();
     _timer = Timer(AppConfig.agentRefreshInterval, () {
@@ -1721,17 +1725,13 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
     ref.onDispose(() => _timer?.cancel());
 
     final AgentContext context = await _currentContext();
-    final List<AgentInsight> local = _visibleLocals(context);
-    unawaited(_mergeCloud(context, locale));
-    return local;
+    return _visibleLocals(context);
   }
 
   /// Re-runs the agent immediately (used by the refresh button and on resume).
   Future<void> refresh() async {
     final AgentContext context = await _currentContext();
     state = AsyncValue<List<AgentInsight>>.data(_visibleLocals(context));
-    _lastCloudAttempt = null;
-    await _mergeCloud(context, ref.read(localeControllerProvider));
   }
 
   /// Persists a dismissal and removes the insight from the current list.
@@ -1747,12 +1747,18 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
     final List<Place> places = await _agentVisiblePlaces();
     final AuthUser? user = ref.read(authProvider).value;
     final SettingsRepository settings = ref.read(settingsRepositoryProvider);
+    final bool automotionAvailable = ref.read(automotionAvailableProvider);
+    final bool trackingPaused =
+        automotionAvailable &&
+        !ref.read(autoMotionEnabledProvider) &&
+        !ref.read(gpsTrackingEnabledProvider);
     return AgentContext(
       places: places,
       health: ref.read(appHealthLoggerProvider).summary(),
       lastSynced: settings.lastSynced,
       isSignedIn: user != null,
       motion: ref.read(todayMotionSnapshotProvider),
+      trackingPaused: trackingPaused,
     );
   }
 
@@ -1781,97 +1787,14 @@ class AgentNotifier extends AsyncNotifier<List<AgentInsight>> {
     return visible;
   }
 
-  /// The personal-science insight kinds produced by
-  /// `ScientificInsightEngine`. They are always `info` severity, so they sort
-  /// behind every warning/suggestion.
-  static const List<AgentInsightKind> _scienceKinds = <AgentInsightKind>[
-    AgentInsightKind.forgottenGem,
-    AgentInsightKind.explorationRadius,
-    AgentInsightKind.movementPace,
-  ];
-
   List<AgentInsight> _visibleLocals(AgentContext context) {
-    final List<String> dismissed = ref
-        .read(settingsRepositoryProvider)
-        .dismissedInsightIds;
-    final List<AgentInsight> all = ref
+    // Actionable status alerts reflect live state; they are never permanently
+    // dismissed (an old dismissal must not hide e.g. an overdue backup).
+    return ref
         .read(agentServiceProvider)
         .localInsights(context)
-        .where((AgentInsight insight) => !dismissed.contains(insight.id))
+        .where((AgentInsight insight) => insight.isActionableAlert)
         .toList(growable: false);
-
-    final int limit = AppConfig.maxAgentInsights;
-    if (all.length <= limit) return all;
-
-    final List<AgentInsight> head = all.take(limit).toList(growable: false);
-    // Reserve one slot for the user's own movement/nostalgia insight: without
-    // this, three warnings would permanently hide the personal science layer.
-    if (limit < 2 || head.any((i) => _scienceKinds.contains(i.kind))) {
-      return head;
-    }
-    final AgentInsight? science = _firstScience(all);
-    if (science == null) return head;
-    return <AgentInsight>[...head.take(limit - 1), science];
-  }
-
-  static AgentInsight? _firstScience(List<AgentInsight> insights) {
-    for (final AgentInsight insight in insights) {
-      if (_scienceKinds.contains(insight.kind)) return insight;
-    }
-    return null;
-  }
-
-  Future<void> _mergeCloud(AgentContext context, Locale? locale) async {
-    final AgentService service = ref.read(agentServiceProvider);
-    if (!service.isCloudAvailable) return;
-
-    // Throttle so rebuilds (e.g. list edits) don't re-hit the network.
-    final DateTime now = DateTime.now();
-    final DateTime? last = _lastCloudAttempt;
-    if (last != null && now.difference(last) < AppConfig.agentRefreshInterval) {
-      return;
-    }
-    _lastCloudAttempt = now;
-
-    final Locale effective = locale ?? const Locale('en');
-    final List<AgentInsight> cloud = await service.cloudInsights(
-      context,
-      languageCode: effective.languageCode,
-      languageName: _languageName(effective.languageCode),
-    );
-    if (!ref.mounted || cloud.isEmpty) return;
-
-    final List<String> dismissed = ref
-        .read(settingsRepositoryProvider)
-        .dismissedInsightIds;
-    final List<AgentInsight> current = state.value ?? const <AgentInsight>[];
-    final Map<String, AgentInsight> byId = <String, AgentInsight>{
-      for (final AgentInsight insight in current) insight.id: insight,
-    };
-    for (final AgentInsight insight in cloud) {
-      if (!dismissed.contains(insight.id)) byId[insight.id] = insight;
-    }
-    final List<AgentInsight> merged = byId.values
-        .take(AppConfig.maxAgentInsights)
-        .toList(growable: false);
-    // Avoid a redundant rebuild when the visible insight ids did not change.
-    if (_sameIds(current, merged)) return;
-    state = AsyncValue<List<AgentInsight>>.data(merged);
-  }
-
-  static bool _sameIds(List<AgentInsight> a, List<AgentInsight> b) {
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id) return false;
-    }
-    return true;
-  }
-
-  static String _languageName(String code) {
-    return switch (code) {
-      'ar' => 'Arabic',
-      _ => 'English',
-    };
   }
 }
 
@@ -3200,6 +3123,28 @@ final Provider<AutoMotionAggregates> autoMotionAggregates30dProvider =
         autoMotionDataSourceProvider,
       );
       return store.last30Days(endDate: DailyGpsSummary.dayOf(DateTime.now()));
+    });
+
+/// Visit history for a saved coordinate, derived from AutoMotion's recorded
+/// days.
+///
+/// Keyed by the coordinate pair so the place detail screen only recomputes when
+/// its place changes; watching [autoMotionHistoryProvider] keeps it fresh as
+/// new fixes arrive. Purely local and derived — no Hive key, no cloud call.
+final ProviderFamily<PlaceVisitStats, ({double latitude, double longitude})>
+placeVisitStatsProvider =
+    Provider.family<PlaceVisitStats, ({double latitude, double longitude})>((
+      Ref ref,
+      ({double latitude, double longitude}) coordinate,
+    ) {
+      final List<DailyGpsSummary> history = ref.watch(
+        autoMotionHistoryProvider,
+      );
+      return DailyTrackEngine.visitStatsForPlace(
+        days: history,
+        latitude: coordinate.latitude,
+        longitude: coordinate.longitude,
+      );
     });
 
 /// Today's measured motion, as the Smart Insights agent reports it.

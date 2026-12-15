@@ -1109,25 +1109,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartInsightsTitle => 'Smart Insights';
 
   @override
-  String get smartInsightsRefresh => 'Refresh suggestions';
+  String get smartInsightsRefresh => 'Refresh alerts';
 
   @override
   String get smartInsightsDismiss => 'Dismiss';
 
   @override
   String get smartInsightsEmpty =>
-      'Everything looks good — no suggestions right now.';
+      'Everything looks good — no alerts right now.';
 
   @override
   String get smartInsightsEmptyHint =>
-      'Add more places to generate smart insights and suggestions.';
+      'Smart Insights only appears when something needs attention.';
 
   @override
   String get smartInsightsEnable => 'Enable Smart Insights';
 
   @override
   String get smartInsightsEnableSubtitle =>
-      'Show suggestions on the Home screen';
+      'Show actionable status alerts on the Home screen';
 
   @override
   String get smartInsightsCloudAi => 'Cloud AI suggestions';
@@ -1149,6 +1149,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudGeocodingSubtitle =>
       'Use cloud geocoding for richer place names when online';
+
+  @override
+  String get insightNotSignedInTitle => 'Cloud backup is off';
+
+  @override
+  String get insightNotSignedInBody =>
+      'You\'re not signed in. Sign in with Google to back up your saved places.';
+
+  @override
+  String get insightTrackingPausedTitle => 'Location tracking is paused';
+
+  @override
+  String get insightTrackingPausedBody =>
+      'AutoMotion and GPS tracking are off. Turn them on to record distance and routes.';
 
   @override
   String get insightWelcomeTitle => 'Save your first place';
@@ -1197,7 +1211,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get insightStaleBackupTitle => 'Back up your places';
+  String get insightStaleBackupTitle => 'Backup overdue';
 
   @override
   String insightStaleBackupBody(int days) {
@@ -1600,6 +1614,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String motionHistoryStopoverStats(String duration) {
     return 'Stopped for $duration';
+  }
+
+  @override
+  String get motionSavePlace => 'Save place';
+
+  @override
+  String get visitHistoryTitle => 'Visit History';
+
+  @override
+  String get visitHistoryEmpty => 'No recorded visits yet';
+
+  @override
+  String visitHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recorded visits',
+      one: '1 recorded visit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitHistoryLastVisited(String date) {
+    return 'Last visited $date';
   }
 
   @override

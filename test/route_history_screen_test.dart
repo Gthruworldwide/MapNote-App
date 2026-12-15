@@ -15,6 +15,7 @@ import 'package:routenote/src/features/automotion/widgets/drive_segment_card.dar
 import 'package:routenote/src/features/automotion/widgets/run_segment_card.dart';
 import 'package:routenote/src/features/automotion/widgets/stopover_card.dart';
 import 'package:routenote/src/features/automotion/widgets/walk_segment_card.dart';
+import 'package:routenote/src/features/add_place/add_place_screen.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/geoapify_client.dart';
 import 'package:routenote/src/services/geocoding_service.dart';
@@ -272,6 +273,30 @@ void main() {
       expect(find.text('Stopover'), findsNothing);
       // The name is an extra label, never a replacement for the facts.
       expect(find.text('Stopped for 5 min'), findsOneWidget);
+    });
+
+    testWidgets('saving a stopover opens AddPlaceScreen with its coordinates', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, points: _day(), stopoverArea: 'Zamalek');
+
+      final Finder save = find.byKey(
+        const ValueKey<String>('stopover-save-place'),
+      );
+      expect(save, findsOneWidget);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      final AddPlaceScreen screen = tester.widget<AddPlaceScreen>(
+        find.byType(AddPlaceScreen),
+      );
+      final double driveEnd = 30.0444 + (20 * 300) / _metresPerDegreeLat;
+      expect(screen.initialLatitude, closeTo(driveEnd, 1e-6));
+      expect(screen.initialLongitude, closeTo(31.2357, 1e-6));
+      expect(screen.initialName, 'Zamalek');
+      // The form is pre-filled in manual mode, not waiting on a GPS capture.
+      expect(find.text('Save Location'), findsOneWidget);
+      expect(find.text('Zamalek'), findsOneWidget);
     });
   });
 

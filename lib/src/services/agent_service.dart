@@ -112,9 +112,14 @@ class AgentService {
     };
   }
 
-  /// Rule-based insights. Always available, never throws.
-  List<AgentInsight> localInsights(AgentContext context) =>
-      engine.analyze(context);
+  /// Rule-based actionable alerts. Always available, never throws.
+  ///
+  /// Only alerts that point at a concrete fix (account/backup or tracking)
+  /// reach the Smart Insights surface; passive tips and summaries are dropped.
+  List<AgentInsight> localInsights(AgentContext context) => engine
+      .analyze(context)
+      .where((AgentInsight insight) => insight.isActionableAlert)
+      .toList(growable: false);
 
   /// LLM insights in the user's language. Best-effort: any failure is logged
   /// and returns an empty list so the local insights still stand.

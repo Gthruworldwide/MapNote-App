@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../data/models/agent_insight.dart';
 import '../../data/models/place.dart';
 import '../../data/remote/auth_service.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -492,6 +493,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// a short viewport (an 800×600 window lost 24 px); a fixed header would then
   /// either clip the cards or starve the list of its remaining height.
   Widget _buildHeader(AppLocalizations l10n) {
+    final bool smartInsightsEnabled = ref.watch(smartInsightsEnabledProvider);
+    final bool isWorkEdition = ref.watch(appEditionProvider) == AppEdition.work;
+    final bool hasSmartAlerts =
+        (ref.watch(agentProvider).value ?? const <AgentInsight>[])
+            .any((AgentInsight insight) => insight.isActionableAlert);
+
     return Column(
       children: <Widget>[
         // Dynamic Island expansion slot: long-pressing the compass action in
@@ -562,10 +569,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             (ref.watch(autoMotionEnabledProvider) ||
                 ref.watch(autoMotionControllerProvider).totalKm > 0))
           const AutoMotionCard(),
-        if (ref.watch(smartInsightsEnabledProvider))
-          ref.watch(appEditionProvider) == AppEdition.work
-              ? const SmartInsightsWidget()
-              : const SmartInsightsCard(),
+        // Smart Insights is hidden completely when there are zero active
+        // actionable alerts (Work Edition keeps its fleet-stats widget).
+        if (smartInsightsEnabled && isWorkEdition)
+          const SmartInsightsWidget()
+        else if (smartInsightsEnabled && hasSmartAlerts)
+          const SmartInsightsCard(),
       ],
     );
   }

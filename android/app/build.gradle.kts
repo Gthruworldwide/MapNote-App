@@ -163,3 +163,26 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// ---------------------------------------------------------------------------
+// Crashlytics mapping upload (opt-in)
+// ---------------------------------------------------------------------------
+//
+// Uploading the release mapping file is a post-build network step. Local
+// release builds — offline machines, CI without Firebase credentials, and
+// flaky DNS — must not fail just because the symbol host is unreachable, so
+// the upload only runs when explicitly requested:
+//
+//   Gradle property:  ./gradlew assembleRelease -PuploadCrashlytics
+//   Environment var:  UPLOAD_CRASHLYTICS=true flutter build apk --release
+//
+// Standard `flutter build apk --release` skips it.
+val crashlyticsUploadEnabled =
+    System.getenv("UPLOAD_CRASHLYTICS") == "true" ||
+        project.hasProperty("uploadCrashlytics")
+
+tasks.configureEach {
+    if (name == "uploadCrashlyticsMappingFileRelease") {
+        enabled = crashlyticsUploadEnabled
+    }
+}

@@ -4,6 +4,12 @@
 /// title/body. Cloud (LLM) insights use [AgentInsightKind.custom] and ship their
 /// already-localized text in [AgentInsight.customTitle]/[AgentInsight.customBody].
 enum AgentInsightKind {
+  /// Not signed in, so cloud backup is disabled. Actionable: open Account.
+  notSignedIn,
+
+  /// Location / motion tracking is paused. Actionable: open Location settings.
+  trackingPaused,
+
   /// No places saved yet — nudge the user to capture their first one.
   welcome,
 
@@ -69,6 +75,12 @@ enum AgentInsightAction {
 
   /// Open the Settings screen.
   openSettings,
+
+  /// Open Account & Cloud Backup settings to sign in or manage backup.
+  openAccount,
+
+  /// Open Location & Tracking settings to fix tracking permission/toggles.
+  openLocation,
 }
 
 /// A single recommendation produced by the [AgentService].
@@ -108,6 +120,17 @@ class AgentInsight {
 
   /// Whether this insight carries its own display text (cloud generated).
   bool get isCustom => kind == AgentInsightKind.custom;
+
+  /// Whether this insight is an actionable status alert that belongs on the
+  /// Smart Insights surface. Passive tips and summaries are excluded.
+  bool get isActionableAlert => switch (kind) {
+    AgentInsightKind.notSignedIn ||
+    AgentInsightKind.staleBackup ||
+    AgentInsightKind.syncIssues ||
+    AgentInsightKind.networkWarning ||
+    AgentInsightKind.trackingPaused => true,
+    _ => false,
+  };
 
   AgentInsight copyWith({
     String? id,

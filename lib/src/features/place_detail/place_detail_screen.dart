@@ -25,7 +25,9 @@ import 'package:routenote/src/features/saved_places/domain/usecases/unlock_vault
 import 'package:routenote/src/features/saved_places/presentation/providers/saved_places_providers.dart';
 import 'package:routenote/src/features/home/widgets/nearby_stations_card.dart';
 import 'package:routenote/src/features/place_detail/widgets/modern_contact_dialog.dart';
+import 'package:routenote/src/features/place_detail/widgets/place_visit_history_card.dart';
 import 'package:routenote/src/features/place_detail/widgets/route_preview_card.dart';
+import 'package:routenote/src/services/daily_track_engine.dart';
 
 /// Shows a saved location with navigation, copy, edit and delete actions.
 class PlaceDetailScreen extends ConsumerWidget {
@@ -80,6 +82,12 @@ class PlaceDetailScreen extends ConsumerWidget {
     Place place,
   ) {
     final ThemeData theme = Theme.of(context);
+    final PlaceVisitStats visitStats = ref.watch(
+      placeVisitStatsProvider((
+        latitude: place.latitude,
+        longitude: place.longitude,
+      )),
+    );
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -171,6 +179,8 @@ class PlaceDetailScreen extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 20),
+        PlaceVisitHistoryCard(stats: visitStats),
         const SizedBox(height: 20),
         _CategoryAndVibeCard(place: place),
         const SizedBox(height: 20),

@@ -12,6 +12,8 @@ import 'package:routenote/src/core/config/preferred_nav_app.dart';
 import 'package:routenote/src/data/local/hive_database.dart';
 import 'package:routenote/src/data/remote/auth_service.dart';
 import 'package:routenote/src/features/home/widgets/smart_insights_card.dart';
+import 'package:routenote/src/features/settings/account_settings_screen.dart';
+import 'package:routenote/src/features/settings/location_settings_screen.dart';
 import 'package:routenote/src/features/settings/preferences_settings_screen.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/app_health_logger.dart';
@@ -89,6 +91,57 @@ void main() {
     await pumpApp(tester);
     expect(find.byType(SmartInsightsCard), findsOneWidget);
     expect(find.byIcon(Icons.auto_awesome), findsOneWidget);
+  });
+
+  testWidgets('tapping the backup alert opens Account & Cloud Backup', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+
+    expect(find.text('Cloud backup is off'), findsOneWidget);
+    await tester.tap(find.text('Cloud backup is off'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountSettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('paused tracking alert opens Location settings', (
+    WidgetTester tester,
+  ) async {
+    // Turning AutoMotion off while GPS was never enabled leaves the shared
+    // tracking switch off — the paused state the alert should surface.
+    await tester.runAsync(
+      () => settingsBox.put('enable_auto_motion', false),
+    );
+    await pumpApp(tester);
+
+    expect(find.text('Location tracking is paused'), findsOneWidget);
+    await tester.tap(find.text('Location tracking is paused'));
+    // Location settings shows an indeterminate location-status spinner, so a
+    // full pumpAndSettle would time out; pump past the route transition only.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(LocationSettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('Smart Insights card is completely hidden when there are no alerts', (
+    WidgetTester tester,
+  ) async {
+    final String nowIso = DateTime.now().toUtc().toIso8601String();
+    await tester.runAsync(() async {
+      await settingsBox.put('is_logged_in', true);
+      await settingsBox.put('auth_user', <String, dynamic>{
+        'id': 'user-1',
+        'email': 'user@example.com',
+        'displayName': 'Test User',
+      });
+      await settingsBox.put('last_synced', nowIso);
+    });
+    await pumpApp(tester);
+
+    expect(find.byType(SmartInsightsCard), findsNothing);
+    expect(find.byIcon(Icons.auto_awesome), findsNothing);
   });
 
   testWidgets('home hides Smart Insights when disabled', (

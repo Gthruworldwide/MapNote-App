@@ -9,6 +9,7 @@ import '../data/local/daily_track_store.dart';
 import '../data/models/daily_gps_summary.dart';
 import '../data/models/daily_motion_summary.dart';
 import '../data/models/track_point.dart';
+import '../data/models/trip_segment.dart';
 import 'dead_reckoning_service.dart';
 import 'gap_recovery_service.dart';
 import 'gps_sample_validator.dart';
@@ -980,6 +981,92 @@ class DailyTrackEngine {
     _dayTrackPoints.add(point);
   }
 
+  /// Default geofence radius for matching a recorded stopover to a saved place.
+  static const double placeVisitRadiusMeters = 120;
+
+  /// Summarises how often the user stopped at a saved place.
+  ///
+  /// Each day's stored fixes are classified with the same
+  /// [MotionClassifierService] the Motion history screen uses, and every
+  /// stationary stopover whose centroid falls within [radiusMeters] of the
+  /// saved coordinate counts as one visit. Passing traffic, walks and drives
+  /// never count — only recorded stops (the segments the classifier keeps as
+  /// stopovers, at least the stopover threshold long). [PlaceVisitStats.lastVisitedAt]
+  /// is the end of the most recent matching stopover, i.e. the last instant the
+  /// device was recorded at that place.
+  ///
+  /// Pure and derived — it reads the summaries already stored in memory and
+  /// adds no Hive key or schema. Older summaries that only carry a smoothed
+  /// `path` are lifted back into [TrackPoint]s so their history remains
+  /// searchable.
+  static PlaceVisitStats visitStatsForPlace({
+    required Iterable<DailyGpsSummary> days,
+    required double latitude,
+    required double longitude,
+    double radiusMeters = placeVisitRadiusMeters,
+  }) {
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        !radiusMeters.isFinite ||
+        radiusMeters <= 0) {
+      return PlaceVisitStats.none(radiusMeters: radiusMeters);
+    }
+    final double radiusKm = radiusMeters / 1000;
+    const MotionClassifierService classifier = MotionClassifierService();
+    int visits = 0;
+    DateTime? lastVisited;
+
+    for (final DailyGpsSummary day in days) {
+      final List<TrackPoint> points = _classifiablePointsOf(day);
+      if (points.length < 2) continue;
+      final DailyMotionSummary motion = classifier.classify(
+        date: day.date,
+        points: points,
+      );
+      for (final TripSegment segment in motion.segments) {
+        if (segment.type != MotionType.stationary || segment.points.isEmpty) {
+          continue;
+        }
+        double sumLat = 0;
+        double sumLon = 0;
+        for (final TrackPoint point in segment.points) {
+          sumLat += point.latitude;
+          sumLon += point.longitude;
+        }
+        final int count = segment.points.length;
+        final double distanceKm = haversineKm(
+          latitude,
+          longitude,
+          sumLat / count,
+          sumLon / count,
+        );
+        if (distanceKm > radiusKm) continue;
+        visits++;
+        final DateTime visitedAt = segment.endTime;
+        if (lastVisited == null || visitedAt.isAfter(lastVisited)) {
+          lastVisited = visitedAt;
+        }
+      }
+    }
+
+    return PlaceVisitStats(
+      totalVisits: visits,
+      lastVisitedAt: lastVisited,
+      radiusMeters: radiusMeters,
+    );
+  }
+
+  /// The fixes to classify for [day]: its tracked points when present,
+  /// otherwise the legacy smoothed path lifted back into [TrackPoint]s.
+  static List<TrackPoint> _classifiablePointsOf(DailyGpsSummary day) {
+    final List<TrackPoint>? stored = day.trackPoints;
+    if (stored != null && stored.isNotEmpty) return stored;
+    return <TrackPoint>[
+      for (final RoutePoint point in day.path ?? const <RoutePoint>[])
+        TrackPoint.fromRoutePoint(point),
+    ];
+  }
+
   /// Great-circle distance between two coordinates, in kilometres (Haversine).
   static double distanceKmBetween(
     double lat1,
@@ -987,6 +1074,33 @@ class DailyTrackEngine {
     double lat2,
     double lon2,
   ) => haversineKm(lat1, lon1, lat2, lon2);
+}
+
+/// Visit summary for one saved place, derived from AutoMotion's daily history.
+class PlaceVisitStats {
+  const PlaceVisitStats({
+    required this.totalVisits,
+    this.lastVisitedAt,
+    this.radiusMeters = DailyTrackEngine.placeVisitRadiusMeters,
+  });
+
+  /// No recorded visits.
+  const PlaceVisitStats.none({
+    this.radiusMeters = DailyTrackEngine.placeVisitRadiusMeters,
+  }) : totalVisits = 0,
+       lastVisitedAt = null;
+
+  /// Number of recorded stopovers inside the geofence.
+  final int totalVisits;
+
+  /// End of the most recent matching stopover, or `null` when there are none.
+  final DateTime? lastVisitedAt;
+
+  /// Geofence radius used to match stopover centroids, in metres.
+  final double radiusMeters;
+
+  /// Whether at least one recorded visit matched.
+  bool get hasVisits => totalVisits > 0;
 }
 
 /// The day's three measured categories, ready for `DailyGpsSummary`.

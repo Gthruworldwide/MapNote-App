@@ -438,18 +438,22 @@
   "shortcutUnavailable": "تعذّرت إضافة الاختصار",
   "sectionSmartInsights": "رؤى ذكية",
   "smartInsightsTitle": "رؤى ذكية",
-  "smartInsightsRefresh": "تحديث الاقتراحات",
+  "smartInsightsRefresh": "تحديث التنبيهات",
   "smartInsightsDismiss": "تجاهل",
-  "smartInsightsEmpty": "كل شيء يبدو جيدًا — لا توجد اقتراحات الآن.",
-  "smartInsightsEmptyHint": "أضف المزيد من الأماكن لتوليد رؤى واقتراحات ذكية.",
+  "smartInsightsEmpty": "كل شيء يبدو جيدًا — لا توجد تنبيهات الآن.",
+  "smartInsightsEmptyHint": "تظهر الرؤى الذكية فقط عندما يحتاج شيء إلى انتباهك.",
   "smartInsightsEnable": "تفعيل الرؤى الذكية",
-  "smartInsightsEnableSubtitle": "عرض الاقتراحات في الشاشة الرئيسية",
+  "smartInsightsEnableSubtitle": "عرض تنبيهات الحالة القابلة للتنفيذ في الشاشة الرئيسية",
   "smartInsightsCloudAi": "اقتراحات الذكاء السحابي",
   "smartInsightsCloudAiSubtitle": "اسمح لجوجل Gemini بإضافة نصائح اختيارية. تُرسل أعداد مجهولة فقط — ولا تُرسل أماكنك أو ملاحظاتك أبدًا.",
   "geocodingCloudUnavailable": "خدمة العناوين السحابية غير متاحة، تم استخدام البحث المحلي",
   "geocodingNotFound": "لم يتم العثور على عنوان لهذا الموقع",
   "cloudGeocodingTitle": "البحث المحسّن عن العناوين (Geoapify)",
   "cloudGeocodingSubtitle": "استخدام الخدمة السحابية لجلب أسماء الأماكن بدقة عند توفر الإنترنت",
+  "insightNotSignedInTitle": "النسخ الاحتياطي السحابي متوقف",
+  "insightNotSignedInBody": "لم تسجّل الدخول. سجّل الدخول بجوجل لنسخ أماكنك المحفوظة احتياطيًا.",
+  "insightTrackingPausedTitle": "تتبع الموقع متوقف مؤقتًا",
+  "insightTrackingPausedBody": "تتبع AutoMotion وGPS متوقف. فعّلهما لتسجيل المسافة والمسارات.",
   "insightWelcomeTitle": "احفظ مكانك الأول",
   "insightWelcomeBody": "اضغط زر + لحفظ موقعك الحالي.",
   "insightNearbyDuplicatesTitle": "جمّع الأماكن المتقاربة",
@@ -462,7 +466,7 @@
   "insightNetworkWarningBody": "فشلت المزامنة عدة مرات مؤخرًا. انتظر اتصالًا مستقرًا قبل النسخ الاحتياطي التالي.",
   "insightParseIssuesTitle": "تعذّر قراءة بعض المواقع",
   "insightParseIssuesBody": "تعذّر تحليل {count} مواقع ملصوقة. جرّب لصق رابط خرائط جوجل الكامل.",
-  "insightStaleBackupTitle": "انشئ نسخة احتياطية",
+  "insightStaleBackupTitle": "النسخة الاحتياطية متأخرة",
   "insightStaleBackupBody": "كان آخر نسخ احتياطي قبل {days} يومًا. زامن الآن للحفاظ على أماكنك.",
   "insightStaleBackupNeverBody": "لم تنشئ نسخة احتياطية بعد. زامن الآن للحفاظ على أماكنك.",
   "insightPinFavoritesTitle": "ثبّت أماكنك المفضلة",
@@ -635,6 +639,25 @@
   "motionHistorySteps": "خطوات",
   "motionHistoryModeBreakdownHint": "تُقاس مسافات المشي والجري بالعداد الخطوي، أما مسافة المركبة فتُستمد من GPS.",
   "motionHistoryStopoverStats": "توقفت لمدة {duration}",
+  "motionSavePlace": "حفظ المكان",
+  "visitHistoryTitle": "سجل الزيارات",
+  "visitHistoryEmpty": "لا توجد زيارات مسجلة بعد",
+  "visitHistoryCount": "{count, plural, =0{لا توجد زيارات مسجلة بعد} =1{زيارة مسجلة واحدة} =2{زيارتان مسجلتان} few{{count} زيارات مسجلة} many{{count} زيارة مسجلة} other{{count} زيارة مسجلة}}",
+  "@visitHistoryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitHistoryLastVisited": "آخر زيارة {date}",
+  "@visitHistoryLastVisited": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "durationHoursMinutes": "{hours} س {minutes} د",
   "durationMinutes": "{minutes} د",
   "durationZero": "0 د",
