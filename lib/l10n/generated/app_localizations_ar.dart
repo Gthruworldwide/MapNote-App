@@ -2405,4 +2405,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String weatherCareRainSoon(String details) {
     return 'مطر جاي كمان شوية — $details. اطمن على المسّاحات وسيب مسافة.';
   }
+
+  @override
+  String get liveAreaTitle => 'المنطقة الحالية';
+
+  @override
+  String get liveAreaUnknown => 'بنحدد منطقتك...';
+
+  @override
+  String get liveAreaWaiting => 'مستنيين الموقع عشان نعرف أنت فين دلوقتي.';
+
+  @override
+  String liveAreaStay(String duration, String time) {
+    return '⏱️ موجود هنا منذ $duration (من $time)';
+  }
+
+  @override
+  String minutesShort(int minutes) {
+    return '$minutes د';
+  }
+
+  @override
+  String hoursMinutesShort(int hours, int minutes) {
+    return '$hours س $minutes د';
+  }
+
+  @override
+  String get refresh => 'تحديث';
+
+  @override
+  String get liveAreaQuickNote => 'ملاحظة سريعة للمكان ده';
+
+  @override
+  String get liveAreaSavePlace => 'احفظ المكان ده';
 }

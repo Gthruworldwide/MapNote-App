@@ -148,6 +148,11 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "startForeground" -> result.success(startTrackingService())
                 "stopForeground" -> result.success(stopTrackingService())
+                "updateForegroundNotification" -> {
+                    val title = call.argument<String>("title")
+                    val text = call.argument<String>("text")
+                    result.success(updateTrackingNotification(title, text))
+                }
                 "requestNotificationPermission" ->
                     requestNotificationPermission(result)
                 "requestBackgroundLocationPermission" ->
@@ -203,6 +208,20 @@ class MainActivity : FlutterFragmentActivity() {
     private fun stopTrackingService(): Boolean {
         return try {
             stopService(Intent(this, LocationTrackingService::class.java))
+            true
+        } catch (error: Exception) {
+            false
+        }
+    }
+
+    private fun updateTrackingNotification(title: String?, text: String?): Boolean {
+        if (!LocationTrackingService.isRunning) return false
+        return try {
+            val intent = Intent(this, LocationTrackingService::class.java).apply {
+                if (!title.isNullOrBlank()) putExtra(LocationTrackingService.EXTRA_AREA_TITLE, title)
+                if (!text.isNullOrBlank()) putExtra(LocationTrackingService.EXTRA_AREA_TEXT, text)
+            }
+            ContextCompat.startForegroundService(this, intent)
             true
         } catch (error: Exception) {
             false

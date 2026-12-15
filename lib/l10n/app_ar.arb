@@ -1174,4 +1174,16 @@
   "@weatherCareNiceInline": {"placeholders": {"temp": {"type": "String"}}},
   "weatherCareRainSoon": "مطر جاي كمان شوية — {details}. اطمن على المسّاحات وسيب مسافة.",
   "@weatherCareRainSoon": {"placeholders": {"details": {"type": "String"}}}
+  ,"liveAreaTitle": "المنطقة الحالية",
+  "liveAreaUnknown": "بنحدد منطقتك...",
+  "liveAreaWaiting": "مستنيين الموقع عشان نعرف أنت فين دلوقتي.",
+  "liveAreaStay": "⏱️ موجود هنا منذ {duration} (من {time})",
+  "@liveAreaStay": {"placeholders": {"duration": {"type": "String"}, "time": {"type": "String"}}},
+  "minutesShort": "{minutes} د",
+  "@minutesShort": {"placeholders": {"minutes": {"type": "int"}}},
+  "hoursMinutesShort": "{hours} س {minutes} د",
+  "@hoursMinutesShort": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "refresh": "تحديث",
+  "liveAreaQuickNote": "ملاحظة سريعة للمكان ده",
+  "liveAreaSavePlace": "احفظ المكان ده"
 }

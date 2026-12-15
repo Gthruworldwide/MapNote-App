@@ -30,6 +30,8 @@ import '../data/repositories/place_repository.dart';
 import '../data/repositories/sync_repository.dart';
 import '../../domain/science/behavioral_models.dart';
 import '../services/weather_service.dart';
+import '../services/live_area_tracker.dart';
+import '../data/models/live_area_state.dart';
 import '../services/area_resolver_service.dart';
 import '../data/services/sync_merge.dart';
 import '../features/motion_analytics/data/ml_classifier_isolate.dart';
@@ -3196,6 +3198,60 @@ final FutureProvider<AreaResolverService> areaResolverServiceProvider =
   } catch (_) {
     return AreaResolverService();
   }
+});
+
+final FutureProvider<LiveAreaTracker> liveAreaTrackerProvider =
+    FutureProvider<LiveAreaTracker>((Ref ref) async {
+  final Box<dynamic> box = Hive.isBoxOpen(LiveAreaTracker.boxName)
+      ? Hive.box<dynamic>(LiveAreaTracker.boxName)
+      : await Hive.openBox<dynamic>(LiveAreaTracker.boxName);
+  final AreaResolverService resolver = await ref.watch(areaResolverServiceProvider.future);
+  final LiveAreaTracker tracker = LiveAreaTracker(box: box, areaResolver: resolver);
+  ref.onDispose(() {
+    tracker.dispose();
+  });
+  return tracker;
+});
+
+final StreamProvider<LiveAreaState?> liveAreaStateProvider =
+    StreamProvider<LiveAreaState?>((Ref ref) async* {
+  final LiveAreaTracker tracker = await ref.watch(liveAreaTrackerProvider.future);
+  yield tracker.state;
+  await for (final LiveAreaState? state in tracker.changes) {
+    yield state;
+  }
+});
+
+final Provider<void> liveAreaControllerProvider = Provider<void>((Ref ref) {
+  final LocationHub hub = ref.watch(locationHubProvider);
+  StreamSubscription<dynamic>? sub;
+  ref.listen<AsyncValue<LiveAreaTracker>>(liveAreaTrackerProvider, (prev, next) async {
+    final LiveAreaTracker? tracker = next.value;
+    if (tracker == null) return;
+    await sub?.cancel();
+    sub = hub.positions.listen((dynamic position) async {
+      final List<Place> places = ref.read(placesProvider).value ?? const <Place>[];
+      try {
+        await tracker.handlePosition(
+          latitude: (position.latitude as num).toDouble(),
+          longitude: (position.longitude as num).toDouble(),
+          places: places,
+          locale: WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+        );
+      } catch (e, st) {
+        AppLogger.log(
+          category: 'LIVE_AREA',
+          message: 'Live area update failed',
+          level: LogLevel.warning,
+          error: e,
+          stackTrace: st,
+        );
+      }
+    });
+  }, fireImmediately: true);
+  ref.onDispose(() {
+    sub?.cancel();
+  });
 });
 
 /// Current weather payload from Open-Meteo for a coordinate/language key.

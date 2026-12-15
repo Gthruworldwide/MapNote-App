@@ -31,6 +31,11 @@ class LocationTrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureNotificationChannel()
+        val areaTitle = intent?.getStringExtra(EXTRA_AREA_TITLE)
+        val areaText = intent?.getStringExtra(EXTRA_AREA_TEXT)
+        if (!areaTitle.isNullOrBlank()) currentAreaTitle = areaTitle
+        if (!areaText.isNullOrBlank()) currentAreaText = areaText
+
         val notification: Notification = buildNotification()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -96,6 +101,8 @@ class LocationTrackingService : Service() {
             },
             PendingIntent.FLAG_IMMUTABLE,
         )
+        val title = currentAreaTitle ?: getString(R.string.tracking_notification_title)
+        val text = currentAreaText ?: getString(R.string.tracking_notification_text)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             // Compact single row (icon + title + subtext, one line, minimal
@@ -103,8 +110,8 @@ class LocationTrackingService : Service() {
             // other surfaces and for accessibility services.
             .setCustomContentView(compactContentView())
             .setCustomBigContentView(compactContentView())
-            .setContentTitle(getString(R.string.tracking_notification_title))
-            .setContentText(getString(R.string.tracking_notification_text))
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(openApp)
             // Silent, one-alert-only, never a badge, never mirrored to other
             // devices: tracking is a private, always-on hint, not an alert.
@@ -127,8 +134,12 @@ class LocationTrackingService : Service() {
      */
     private fun compactContentView(): RemoteViews =
         RemoteViews(packageName, R.layout.notification_tracking_compact).apply {
+            val title = currentAreaTitle ?: getString(R.string.tracking_notification_title)
+            val text = currentAreaText ?: getString(R.string.tracking_notification_text)
             setImageViewResource(R.id.tracking_notification_icon, R.mipmap.ic_launcher)
-          }
+            setTextViewText(R.id.tracking_notification_title, title)
+            setTextViewText(R.id.tracking_notification_text, text)
+        }
 
     private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -161,6 +172,15 @@ class LocationTrackingService : Service() {
 
         /** Stable id so re-starts reuse the same ongoing notification. */
         private const val NOTIFICATION_ID = 43011
+
+        const val EXTRA_AREA_TITLE = "area_title"
+        const val EXTRA_AREA_TEXT = "area_text"
+
+        @Volatile
+        private var currentAreaTitle: String? = null
+
+        @Volatile
+        private var currentAreaText: String? = null
 
         /** Whether the service is currently promoted to the foreground. */
         @Volatile

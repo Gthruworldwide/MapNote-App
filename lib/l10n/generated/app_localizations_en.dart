@@ -2394,4 +2394,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String weatherCareRainSoon(String details) {
     return 'Rain coming soon — $details. Check your wipers and leave space.';
   }
+
+  @override
+  String get liveAreaTitle => 'Current area';
+
+  @override
+  String get liveAreaUnknown => 'Finding your area...';
+
+  @override
+  String get liveAreaWaiting =>
+      'Waiting for location to detect your current area.';
+
+  @override
+  String liveAreaStay(String duration, String time) {
+    return '⏱️ Here for $duration (since $time)';
+  }
+
+  @override
+  String minutesShort(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String hoursMinutesShort(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get liveAreaQuickNote => 'Quick note for this place';
+
+  @override
+  String get liveAreaSavePlace => 'Save this place';
 }

@@ -1206,4 +1206,16 @@
   "@weatherCareNiceInline": {"placeholders": {"temp": {"type": "String"}}},
   "weatherCareRainSoon": "Rain coming soon — {details}. Check your wipers and leave space.",
   "@weatherCareRainSoon": {"placeholders": {"details": {"type": "String"}}}
+  ,"liveAreaTitle": "Current area",
+  "liveAreaUnknown": "Finding your area...",
+  "liveAreaWaiting": "Waiting for location to detect your current area.",
+  "liveAreaStay": "⏱️ Here for {duration} (since {time})",
+  "@liveAreaStay": {"placeholders": {"duration": {"type": "String"}, "time": {"type": "String"}}},
+  "minutesShort": "{minutes} min",
+  "@minutesShort": {"placeholders": {"minutes": {"type": "int"}}},
+  "hoursMinutesShort": "{hours} h {minutes} min",
+  "@hoursMinutesShort": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "refresh": "Refresh",
+  "liveAreaQuickNote": "Quick note for this place",
+  "liveAreaSavePlace": "Save this place"
 }

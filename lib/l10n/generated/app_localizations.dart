@@ -4201,6 +4201,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rain coming soon — {details}. Check your wipers and leave space.'**
   String weatherCareRainSoon(String details);
+
+  /// No description provided for @liveAreaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current area'**
+  String get liveAreaTitle;
+
+  /// No description provided for @liveAreaUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your area...'**
+  String get liveAreaUnknown;
+
+  /// No description provided for @liveAreaWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for location to detect your current area.'**
+  String get liveAreaWaiting;
+
+  /// No description provided for @liveAreaStay.
+  ///
+  /// In en, this message translates to:
+  /// **'⏱️ Here for {duration} (since {time})'**
+  String liveAreaStay(String duration, String time);
+
+  /// No description provided for @minutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String minutesShort(int minutes);
+
+  /// No description provided for @hoursMinutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String hoursMinutesShort(int hours, int minutes);
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
+
+  /// No description provided for @liveAreaQuickNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note for this place'**
+  String get liveAreaQuickNote;
+
+  /// No description provided for @liveAreaSavePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this place'**
+  String get liveAreaSavePlace;
 }
 
 class _AppLocalizationsDelegate

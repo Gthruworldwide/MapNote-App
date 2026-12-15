@@ -1,13 +1,20 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/beta_badge.dart';
 import '../../core/utils/date_formats.dart';
 import '../../core/utils/daily_story_builder.dart';
 import '../../data/models/daily_gps_summary.dart';
+import '../../data/models/live_area_state.dart';
 import '../../data/models/place.dart';
 import '../../providers/app_providers.dart';
+import '../add_place/add_place_screen.dart';
+import '../place_detail/place_detail_screen.dart';
+
 import '../../widgets/motion_metric.dart';
 import '../../widgets/track_failure_text.dart';
 import '../home/widgets/auto_motion_badge.dart';
@@ -38,8 +45,10 @@ class AutoMotionScreen extends ConsumerWidget {
         body: Center(child: Text(l10n.editionFeatureUnavailable)),
       );
     }
+    ref.watch(liveAreaControllerProvider);
     final AutoMotionState state = ref.watch(autoMotionControllerProvider);
     final List<DailyGpsSummary> history = ref.watch(autoMotionHistoryProvider);
+    final LiveAreaState? liveArea = ref.watch(liveAreaStateProvider).value;
 
     return Scaffold(
       appBar: AppBar(
@@ -75,6 +84,8 @@ class AutoMotionScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
+          LiveCurrentAreaCard(state: liveArea),
+          const SizedBox(height: 16),
           _DriverModeCard(state: state),
           const SizedBox(height: 16),
           EcoDrivingDashboardCard(ecoScore: ref.watch(ecoScoreModelProvider)),
@@ -516,3 +527,154 @@ class _DailyStoryCard extends ConsumerWidget {
     return 55;
   }
 }
+
+class LiveCurrentAreaCard extends ConsumerStatefulWidget {
+  const LiveCurrentAreaCard({super.key, required this.state});
+  final LiveAreaState? state;
+
+  @override
+  ConsumerState<LiveCurrentAreaCard> createState() => LiveCurrentAreaCardState();
+}
+
+class LiveCurrentAreaCardState extends ConsumerState<LiveCurrentAreaCard> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final LiveAreaState? area = widget.state;
+
+    final String title = l10n.liveAreaTitle;
+    final String name = area?.areaName ?? l10n.liveAreaUnknown;
+    final String emoji = area?.emoji ?? '📍';
+    final String subtitle = area == null
+        ? l10n.liveAreaWaiting
+        : l10n.liveAreaStay(
+            _formatDuration(context, DateTime.now().toUtc().difference(area.arrivedAt)),
+            _formatTime(context, area.arrivedAt.toLocal()),
+          );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.08)),
+                  ),
+                  child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(title, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
+                      const SizedBox(height: 2),
+                      Text(name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.refresh,
+                  onPressed: () => _refresh(),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ActionChip(
+                avatar: Icon(area?.savedPlaceId != null ? Icons.note_add_outlined : Icons.add_location_alt_outlined, size: 18),
+                label: Text(area?.savedPlaceId != null ? l10n.liveAreaQuickNote : l10n.liveAreaSavePlace),
+                onPressed: area == null ? null : () => _onAction(context, area),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatDuration(BuildContext context, Duration d) {
+    final int minutes = d.inMinutes.clamp(0, 1 << 30);
+    if (minutes < 60) return AppLocalizations.of(context).minutesShort(minutes);
+    final int hours = minutes ~/ 60;
+    final int rem = minutes % 60;
+    return AppLocalizations.of(context).hoursMinutesShort(hours, rem);
+  }
+
+  String _formatTime(BuildContext context, DateTime dt) {
+    return TimeOfDay.fromDateTime(dt).format(context);
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final Position pos = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 8),
+          ));
+      if (!mounted) return;
+      final String locale = Localizations.localeOf(context).languageCode;
+      final tracker = await ref.read(liveAreaTrackerProvider.future);
+      final places = ref.read(placesProvider).value ?? const <Place>[];
+      await tracker.handlePosition(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        places: places,
+        forceResolve: true,
+        locale: locale,
+      );
+    } catch (_) {
+      // Best-effort manual refresh.
+    }
+  }
+
+  Future<void> _onAction(BuildContext context, LiveAreaState area) async {
+    if (area.savedPlaceId != null) {
+      final places = ref.read(placesProvider).value ?? const <Place>[];
+      Place? place;
+      for (final p in places) {
+        if (p.id == area.savedPlaceId) { place = p; break; }
+      }
+      if (place != null) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlaceDetailScreen(placeId: place!.id)));
+        return;
+      }
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(
+      initialLatitude: area.latitude,
+      initialLongitude: area.longitude,
+      initialName: area.areaName,
+      initialMode: LocationEntryMode.manual,
+    )));
+  }
+}
+
