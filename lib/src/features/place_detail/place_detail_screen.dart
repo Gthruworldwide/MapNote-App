@@ -29,7 +29,7 @@ import 'package:routenote/src/features/place_detail/widgets/place_visit_history_
 import 'package:routenote/src/features/place_detail/widgets/route_preview_card.dart';
 import 'package:routenote/src/services/daily_track_engine.dart';
 import 'package:routenote/src/services/weather_service.dart';
-import 'package:weather_icons/weather_icons.dart';
+
 
 /// Shows a saved location with navigation, copy, edit and delete actions.
 class PlaceDetailScreen extends ConsumerWidget {
@@ -983,7 +983,7 @@ class _WeatherSummaryCard extends ConsumerWidget {
               Row(
                 children: <Widget>[
                   Icon(
-                    WeatherIcons.rain,
+                    Icons.ac_unit,
                     size: 16,
                     color: colorScheme.primary,
                   ),
@@ -1043,17 +1043,17 @@ class _WeatherSummaryCard extends ConsumerWidget {
     );
   }
 
-  /// Map a weather phrase to a [WeatherIcons] icon index.
+  /// Map a weather phrase to a Flutter [IconData] icon.
   IconData _weatherIconForPhrase(String phrase) {
     // Very small lookup; fall back to clear-day.
     final lower = phrase.toLowerCase();
-    if (lower.contains('rain') || lower.contains('drizzle')) return WeatherIcons.rain;
-    if (lower.contains(' snow') || lower.contains('snow')) return WeatherIcons.snow;
-    if (lower.contains('thunder') || lower.contains('storm')) return WeatherIcons.thunderstorm;
-    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) return WeatherIcons.fog;
-    if (lower.contains('clear') || lower.contains('sun')) return WeatherIcons.day_sunny;
-    if (lower.contains('cloud')) return WeatherIcons.day_cloudy;
-    return WeatherIcons.day_sunny;
+    if (lower.contains('rain') || lower.contains('drizzle')) return Icons.ac_unit;
+    if (lower.contains(' snow') || lower.contains('snow')) return Icons.ac_unit;
+    if (lower.contains('thunder') || lower.contains('storm')) return Icons.flash_on;
+    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) return Icons.cloud;
+    if (lower.contains('clear') || lower.contains('sun')) return Icons.wb_sunny;
+    if (lower.contains('cloud')) return Icons.cloud;
+    return Icons.wb_sunny;
   }
 }
 

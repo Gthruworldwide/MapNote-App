@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:routenote/src/data/models/agent_insight.dart';
+import 'package:routenote/src/data/models/motion_snapshot.dart';
 import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/src/services/app_health_logger.dart';
 import 'package:routenote/src/services/local_insight_engine.dart';
