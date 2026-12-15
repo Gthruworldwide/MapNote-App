@@ -1,5 +1,6 @@
 import '../data/models/agent_insight.dart';
 import '../data/models/place.dart';
+import '../data/models/motion_snapshot.dart';
 import 'weather_service.dart';
 import 'app_health_logger.dart';
 
@@ -148,8 +149,9 @@ class LocalInsightEngine {
 
   /// Generate [AgentInsight]s from the [WeatherPayload] fields:
   /// current conditions, minute nowcast, hourly/daily forecasts, and severe alerts.
+  /// Converts a [WeatherPayload] into [AgentInsight]s for vehicle care alerts.
   List<AgentInsight> _weatherInsightsFromPayload(WeatherPayload payload) {
-    return weather_service._weatherInsightsFrom(
+    return _weatherInsightsFromPayloadHelper(
       current: payload.currentConditions,
       minute: payload.minuteForecast,
       hourly: payload.hourlyForecast,
@@ -157,6 +159,143 @@ class LocalInsightEngine {
       alerts: payload.severeAlerts,
       now: DateTime.now().toUtc(),
     );
+  }
+
+  /// Helper function that replicates the logic of [weather_service._weatherInsightsFrom].
+  List<AgentInsight> _weatherInsightsFromPayloadHelper({
+    CurrentConditions? current,
+    MinuteForecast? minute,
+    HourlyForecast? hourly,
+    DailyForecast? daily,
+    List<SevereAlert>? alerts,
+    required DateTime now,
+  }) {
+    final List<AgentInsight> insights = [];
+    if (alerts != null && alerts.isNotEmpty) {
+      final a = alerts.first;
+      insights.add(AgentInsight(
+        id: 'severe-${a.category}', kind: AgentInsightKind.notSignedIn,
+        severity: AgentInsightSeverity.warning,
+        params: {'alertCategory': a.category, 'alertSeverity': a.severity,
+          'alertDescription': a.description}, action: AgentInsightAction.openLocation,
+      ));
+    }
+    if (minute != null) {
+      final fi = minute.intervals.firstWhere((i) => i.dbz > 0,
+          orElse: () => MinuteInterval(startTime: now, minute: 0, dbz: 0, shortPhrase: ''));
+      if (fi.dbz > 0) {
+        insights.add(AgentInsight(
+          id: 'imminent-rain', kind: AgentInsightKind.motionSummary,
+          severity: AgentInsightSeverity.warning,
+          params: {'rainPhrase': fi.shortPhrase, 'rainBrief': fi.briefPhrase},
+          action: AgentInsightAction.openLocation,
+        ));
+      }
+    }
+    if (current != null && current.visibility <= 2.0) {
+      insights.add(AgentInsight(
+        id: 'low-visibility', kind: AgentInsightKind.motionSummary,
+        severity: AgentInsightSeverity.warning,
+        params: {'visibilityKm': current.visibility}, action: AgentInsightAction.openLocation,
+      ));
+    }
+    if (hourly != null) {
+      for (final p in hourly.forecasts) {
+        if (p.visibility <= 2.0) {
+          final h = p.date.difference(now).inHours;
+          if (h >= 0 && h <= 24) {
+            insights.add(AgentInsight(
+              id: 'lv-hour-${p.date.toString()}', kind: AgentInsightKind.motionSummary,
+              severity: AgentInsightSeverity.warning,
+              params: {'visibilityKm': p.visibility, 'hourLabel': '$h'},
+              action: AgentInsightAction.openLocation,
+            ));
+          }
+        }
+      }
+    }
+    if (current != null && current.temperature >= 38.0) {
+      insights.add(AgentInsight(
+        id: 'extreme-heat', kind: AgentInsightKind.motionSummary,
+        severity: AgentInsightSeverity.warning,
+        params: {'temperatureC': current.temperature}, action: AgentInsightAction.openLocation,
+      ));
+    }
+    if (hourly != null) {
+      for (final p in hourly.forecasts) {
+        if (p.temperature >= 38.0) {
+          final h = p.date.difference(now).inHours;
+          if (h >= 0 && h <= 24) {
+            insights.add(AgentInsight(
+              id: 'eh-hour-${p.date.toString()}', kind: AgentInsightKind.motionSummary,
+              severity: AgentInsightSeverity.warning,
+              params: {'temperatureC': p.temperature, 'hourLabel': '$h'},
+              action: AgentInsightAction.openLocation,
+            ));
+          }
+        }
+      }
+    }
+    if (daily != null) {
+      for (final p in daily.forecasts) {
+        if (p.maximumTemperature >= 38.0) {
+          insights.add(AgentInsight(
+            id: 'extreme-daily-${p.date.day}', kind: AgentInsightKind.motionSummary,
+            severity: AgentInsightSeverity.warning,
+            params: {'temperatureC': p.maximumTemperature, 'date': '${p.date.month}/${p.date.day}'},
+            action: AgentInsightAction.openLocation,
+          ));
+        }
+      }
+    }
+    final bool hasRsw = current?.hasPrecipitation ?? false ||
+        (hourly?.forecasts.any((p) => p.precipitationProbability >= 60) ?? false) ||
+        (hourly?.forecasts.any((p) => p.windGust >= 50) ?? false) ||
+        (daily?.forecasts.any((p) => p.precipitationProbability >= 60) ?? false) ||
+        (daily?.forecasts.any((p) => p.windGust >= 50) ?? false);
+    if (hasRsw) {
+      insights.add(AgentInsight(
+        id: 'rain-snow-wind', kind: AgentInsightKind.motionSummary,
+        severity: AgentInsightSeverity.warning, params: {}, action: AgentInsightAction.openLocation,
+      ));
+    }
+    if (current != null && current.temperature <= 8.0) {
+      insights.add(AgentInsight(
+        id: 'cold-drop', kind: AgentInsightKind.motionSummary,
+        severity: AgentInsightSeverity.info,
+        params: {'temperatureC': current.temperature}, action: AgentInsightAction.openLocation,
+      ));
+    }
+    if (hourly != null) {
+      for (final p in hourly.forecasts) {
+        if (p.temperature <= 8.0) {
+          final h = p.date.difference(now).inHours;
+          if (h >= 0 && h <= 24) {
+            insights.add(AgentInsight(
+              id: 'cd-hour-${p.date.toString()}', kind: AgentInsightKind.motionSummary,
+              severity: AgentInsightSeverity.info,
+              params: {'temperatureC': p.temperature, 'hourLabel': '$h'},
+              action: AgentInsightAction.openLocation,
+            ));
+          }
+        }
+      }
+    }
+    if (daily != null) {
+      for (final p in daily.forecasts) {
+        if (p.minimumTemperature <= 8.0) {
+          insights.add(AgentInsight(
+            id: 'cold-daily-${p.date.day}', kind: AgentInsightKind.motionSummary,
+            severity: AgentInsightSeverity.info,
+            params: {'temperatureC': p.minimumTemperature, 'date': '${p.date.month}/${p.date.day}'},
+            action: AgentInsightAction.openLocation,
+          ));
+        }
+      }
+    }
+    insights.sort((a, b) =>
+        _sortValue(a).compareTo(_sortValue(b)).compareTo(a.id.compareTo(b.id)));
+    return insights;
   }
 
   static int _sortValue(AgentInsight insight) {

@@ -229,7 +229,7 @@ class PreferencesSettingsScreen extends ConsumerWidget {
             enabled: false, // read-only; user can configure via environment var at build time
             onTap: () {
               // Show a snackbar with the current status.
-              final hasKey = ref.watch(weatherServiceProvider).isNotNullOrEmpty;
+              final hasKey = ref.watch(weatherServiceProvider) != null && ref.watch(weatherServiceProvider)!.isNotEmpty;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text(
                   hasKey

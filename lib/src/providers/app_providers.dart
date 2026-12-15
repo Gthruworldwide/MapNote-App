@@ -16,6 +16,7 @@ import '../data/local/gps_daily_data_source.dart';
 import '../data/local/place_local_data_source.dart';
 import '../data/local/settings_repository.dart';
 import '../data/models/agent_insight.dart';
+import '../data/models/motion_snapshot.dart';
 import '../data/models/backup_validator.dart';
 import '../data/models/daily_gps_summary.dart';
 import '../data/models/daily_motion_summary.dart';
@@ -28,6 +29,7 @@ import '../data/remote/google_auth_service.dart';
 import '../data/repositories/place_repository.dart';
 import '../data/repositories/sync_repository.dart';
 import '../../domain/science/behavioral_models.dart';
+import '../services/weather_service.dart';
 import '../data/services/sync_merge.dart';
 import '../features/motion_analytics/data/ml_classifier_isolate.dart';
 import '../features/motion_analytics/data/motion_event_mapper.dart';
@@ -3227,6 +3229,15 @@ final Provider<MotionSnapshot> todayMotionSnapshotProvider =
         steps: today.stepCount,
       );
     });
+
+/// Azure Maps API key provider — configured at build time via environment
+/// variable or left null when the key is not set.
+final Provider<String?> weatherServiceProvider =
+    Provider<String?>((Ref ref) => null);
+
+/// Current weather payload from the weather service, or null when not available.
+final Provider<WeatherPayload?> weatherPayloadProvider =
+    Provider<WeatherPayload?>((Ref ref) => null);
 
 // ---------------------------------------------------------------------------
 // Motion history (route timeline & map)

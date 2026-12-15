@@ -890,6 +890,7 @@ class _WeatherSummaryCard extends ConsumerWidget {
     // Weather payload will be populated if service is configured;
     // otherwise the card displays cached data.
     // Build simple state for the card.
+    final WeatherPayload? weatherPayload = ref.watch(weatherPayloadProvider);
     String? currentPhrase;
     double? currentTemp;
     String? imminentRainPhrase;
