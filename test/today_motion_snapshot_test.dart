@@ -11,7 +11,6 @@ import 'package:routenote/src/data/models/daily_gps_summary.dart';
 import 'package:routenote/src/data/models/motion_snapshot.dart';
 import 'package:routenote/src/data/models/track_point.dart';
 import 'package:routenote/src/providers/app_providers.dart';
-import 'package:routenote/src/services/local_insight_engine.dart';
 
 /// The bridge the Smart Insights card reads.
 ///

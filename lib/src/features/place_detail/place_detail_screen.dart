@@ -1050,7 +1050,7 @@ class _WeatherSummaryCard extends ConsumerWidget {
     if (lower.contains('rain') || lower.contains('drizzle')) return Icons.ac_unit;
     if (lower.contains(' snow') || lower.contains('snow')) return Icons.ac_unit;
     if (lower.contains('thunder') || lower.contains('storm')) return Icons.flash_on;
-    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) return Icons.cloud;
+    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) return Icons.foggy;
     if (lower.contains('clear') || lower.contains('sun')) return Icons.wb_sunny;
     if (lower.contains('cloud')) return Icons.cloud;
     return Icons.wb_sunny;
