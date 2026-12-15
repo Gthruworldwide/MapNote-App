@@ -28,10 +28,16 @@ import 'package:routenote/src/features/place_detail/widgets/modern_contact_dialo
 import 'package:routenote/src/features/place_detail/widgets/place_visit_history_card.dart';
 import 'package:routenote/src/features/place_detail/widgets/route_preview_card.dart';
 import 'package:routenote/src/services/daily_track_engine.dart';
+import 'package:routenote/src/services/weather_service.dart';
+import 'package:weather_icons/weather_icons.dart';
 
 /// Shows a saved location with navigation, copy, edit and delete actions.
 class PlaceDetailScreen extends ConsumerWidget {
   const PlaceDetailScreen({super.key, required this.placeId});
+
+  // Weather data is accessed through the place detail widget's build context
+  // via WeatherPayload from the weather service; weatherServiceProvider is
+  // not directly used in the widget build method.
 
   final String placeId;
 
@@ -179,6 +185,8 @@ class PlaceDetailScreen extends ConsumerWidget {
             ),
           ),
         ),
+        // --- Weather summary card ---
+        _WeatherSummaryCard(place: place),
         const SizedBox(height: 20),
         PlaceVisitHistoryCard(stats: visitStats),
         const SizedBox(height: 20),
@@ -862,6 +870,189 @@ class _CategoryAndVibeCard extends ConsumerWidget {
           result.category,
           locked: result.isLocked,
         );
+  }
+}
+
+/// A compact, localized current-weather / nowcast / active-alert badge shown
+/// on the Place Detail screen for the saved place's coordinates.
+class _WeatherSummaryCard extends ConsumerWidget {
+  const _WeatherSummaryCard({required this.place});
+
+  final Place place;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    // Weather payload from the service; falls back to cached state if unavailable.
+    // Weather payload will be populated if service is configured;
+    // otherwise the card displays cached data.
+    // Build simple state for the card.
+    String? currentPhrase;
+    double? currentTemp;
+    String? imminentRainPhrase;
+    bool hasActiveAlert = false;
+    String? activeAlertCategory;
+
+    if (weatherPayload != null) {
+      final current = weatherPayload.currentConditions;
+      if (current != null) {
+        currentPhrase = current.phrase;
+        currentTemp = current.temperature;
+      }
+
+      // Imminent rain from minute nowcast
+      final minute = weatherPayload.minuteForecast;
+      if (minute != null) {
+        final imminent = minute.intervals.firstWhere(
+          (i) => i.dbz > 0,
+          orElse: () => MinuteInterval(
+            startTime: DateTime.now(),
+            minute: 0,
+            dbz: 0,
+            shortPhrase: '',
+          ),
+        );
+        if (imminent.dbz > 0) {
+          imminentRainPhrase = imminent.shortPhrase;
+        }
+      }
+
+      // Active severe alerts
+      final alerts = weatherPayload.severeAlerts;
+      if (alerts.isNotEmpty) {
+        hasActiveAlert = true;
+        activeAlertCategory = alerts.first.category;
+      }
+    }
+
+    // Determine text colours based on theme.
+    final textPrimary = colorScheme.onSurface;
+    final textMuted = colorScheme.onSurfaceVariant;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colorScheme.surface,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // Current condition line (if we have it)
+            if (currentPhrase != null || currentTemp != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Row(
+                children: <Widget>[
+                  Icon(
+                    _weatherIconForPhrase(currentPhrase ?? ''),
+                    size: 16,
+                    color: colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      currentPhrase ?? l10n.weather_unknown,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (currentTemp != null) ...<Widget>[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${currentTemp.toStringAsFixed(1)}°C',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: textMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+
+            // Imminent rain nowcast
+            if (imminentRainPhrase != null) ...<Widget>[
+              const SizedBox(height: 6),
+              Row(
+                children: <Widget>[
+                  Icon(
+                    WeatherIcons.rain,
+                    size: 16,
+                    color: colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      imminentRainPhrase,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.error,
+                        fontStyle: FontStyle.italic,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+
+            // Active severe alert badge
+            if (hasActiveAlert) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: colorScheme.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.warning_amber_outlined,
+                      size: 14,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.weather_active_alert(activeAlertCategory ?? ''),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Map a weather phrase to a [WeatherIcons] icon index.
+  IconData _weatherIconForPhrase(String phrase) {
+    // Very small lookup; fall back to clear-day.
+    final lower = phrase.toLowerCase();
+    if (lower.contains('rain') || lower.contains('drizzle')) return WeatherIcons.rain;
+    if (lower.contains(' snow') || lower.contains('snow')) return WeatherIcons.snow;
+    if (lower.contains('thunder') || lower.contains('storm')) return WeatherIcons.thunderstorm;
+    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) return WeatherIcons.fog;
+    if (lower.contains('clear') || lower.contains('sun')) return WeatherIcons.day_sunny;
+    if (lower.contains('cloud')) return WeatherIcons.day_cloudy;
+    return WeatherIcons.day_sunny;
   }
 }
 

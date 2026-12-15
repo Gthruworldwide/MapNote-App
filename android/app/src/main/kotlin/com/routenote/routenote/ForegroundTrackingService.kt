@@ -45,13 +45,20 @@ class LocationTrackingService : Service() {
         } catch (error: Exception) {
             // A denied/revoked location permission makes the platform refuse the
             // foreground promotion; stop cleanly instead of crashing the app.
+            isRunning = false
             stopSelf()
+            return START_NOT_STICKY
         }
+        isRunning = true
+        // While the service runs with GPS off, arm the sustained-movement
+        // reminder (it stops itself as soon as location is back on).
+        GpsOffMotionMonitor.sync(this)
         // Tracking is driven by the Flutter side, so never restart on our own.
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        isRunning = false
         // The toggles went off: the session is over, so the notification must
         // be removed completely — never leave a stale "AutoMotion Active" row.
         dismissNotification()
@@ -61,6 +68,9 @@ class LocationTrackingService : Service() {
             @Suppress("DEPRECATION")
             stopForeground(true)
         }
+        // Re-evaluate the movement monitor independently of the service: it
+        // stays armed only while tracking is enabled and location is still off.
+        GpsOffMotionMonitor.sync(this)
         super.onDestroy()
     }
 
@@ -151,5 +161,10 @@ class LocationTrackingService : Service() {
 
         /** Stable id so re-starts reuse the same ongoing notification. */
         private const val NOTIFICATION_ID = 43011
+
+        /** Whether the service is currently promoted to the foreground. */
+        @Volatile
+        var isRunning: Boolean = false
+            private set
     }
 }

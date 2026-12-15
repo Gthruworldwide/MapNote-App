@@ -15,7 +15,9 @@
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- Re-register the periodic backup task after a device reboot. -->
+    <!-- Restore the tracking foreground service after a reboot or app update,
+         and react to the system location-provider broadcast. System sends
+         these protected broadcasts; exported=false still accepts them. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Biometric / device-credential verification for locked locations. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
@@ -116,6 +118,26 @@
             android:exported="false"
             android:stopWithTask="true"
             android:foregroundServiceType="location"/>
+        <!-- Re-arms background tracking after reboot/app update when the user
+             tracking preference is on, and when location is turned back on. -->
+        <receiver
+            android:name=".TrackingBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".LocationProviderChangedReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.location.PROVIDERS_CHANGED"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

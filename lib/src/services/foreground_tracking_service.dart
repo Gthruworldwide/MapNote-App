@@ -65,7 +65,30 @@ class ForegroundTrackingService {
     await _requestPermission('requestBackgroundLocationPermission');
   }
 
-
+  /// Mirrors the persisted tracking toggles to Android SharedPreferences.
+  ///
+  /// Native broadcast receivers (boot/package-replaced, location-provider
+  /// changes) run without a Flutter engine and cannot read Hive, so this
+  /// keeps a small SharedPreferences mirror in sync. Best-effort: a missing
+  /// channel (tests, iOS) or a timed-out native side must never disturb the
+  /// Dart preference.
+  Future<void> syncPreferences({
+    required bool gpsTrackingEnabled,
+    required bool autoMotionEnabled,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('syncTrackingPreferences', <String, Object>{
+        'gpsTrackingEnabled': gpsTrackingEnabled,
+        'autoMotionEnabled': autoMotionEnabled,
+      });
+    } on MissingPluginException {
+      // Not Android (or a test): nothing to mirror.
+    } catch (_) {
+      // PlatformException: the Dart preference remains the source of truth
+      // and the next sync retries. No timeout timer is needed because the
+      // caller never blocks on this best-effort mirror.
+    }
+  }
 
   /// A permission dialog must never leave Dart awaiting forever (the activity
   /// can be destroyed while it is up), so each request is bounded.

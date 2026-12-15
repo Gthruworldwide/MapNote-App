@@ -79,6 +79,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ref.read(appHealthLoggerProvider).log(HealthEventType.appLaunch);
+    // Keep Android's native preference mirror current so boot/package-replaced
+    // and provider-change receivers work before Flutter is running.
+    syncNativeTrackingPreferencesFromWidget(ref);
     _listenForSharedLocations();
     _listenForShortcuts();
     _listenForThemeIconChanges();
@@ -215,6 +218,7 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
       // The user may have toggled GPS or granted permission in the system
       // settings while the app was backgrounded.
       ref.read(locationStatusProvider.notifier).refresh();
+      syncNativeTrackingPreferencesFromWidget(ref);
       // Retry the native tracking foreground service now that MapNote is
       // visible: Android refuses foreground-service starts from the background,
       // so an earlier attempt may have been dropped.

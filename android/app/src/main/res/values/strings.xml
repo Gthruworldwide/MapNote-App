@@ -6,4 +6,10 @@
     <string name="tracking_notification_text">Tracking distance &amp; speed</string>
     <string name="tracking_channel_name">Location tracking</string>
     <string name="tracking_channel_description">Silent notification shown while AutoMotion or daily GPS tracking is on.</string>
+    <!-- Rate-limited reminder shown when sustained movement is detected while
+         Android location services are off; tapping opens location settings. -->
+    <string name="location_off_notification_title">Location is off</string>
+    <string name="location_off_notification_text">Movement detected while location is off. Tap to turn on GPS.</string>
+    <string name="location_off_notification_channel_name">Location reminder</string>
+    <string name="location_off_notification_channel_description">Reminds you to turn on location when movement is detected while it is off.</string>
 </resources>

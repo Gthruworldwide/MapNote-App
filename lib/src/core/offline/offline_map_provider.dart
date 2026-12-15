@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:routenote/src/core/offline/download_manager.dart';
 import 'package:routenote/src/core/offline/storage_engine.dart';
@@ -19,8 +21,14 @@ class OfflineMapNotifier extends Notifier<MapOfflineState> {
 
   /// Initialize the storage engine
   Future<void> init() async {
-    await _storageEngine.init();
-    state = state.copyWith(storageInitialized: true);
+    try {
+      await _storageEngine.init();
+      state = state.copyWith(storageInitialized: true);
+    } catch (_) {
+      // Storage could not be initialised (for example a platform without a
+      // documents directory). Online tiles keep working; offline lookups
+      // simply report no local tile.
+    }
   }
 
   /// Start downloading maps for the specified region
@@ -94,11 +102,23 @@ class OfflineMapNotifier extends Notifier<MapOfflineState> {
     required int x,
     required int y,
   }) {
+    if (!state.storageInitialized) return false;
     return _storageEngine.tileExists(
       zoom: zoom,
       x: x,
       y: y,
     );
+  }
+
+  /// Read a downloaded tile's bytes for the map's offline-first tile layer.
+  /// Returns `null` when storage is not ready or the tile is absent.
+  Uint8List? readTile({
+    required int zoom,
+    required int x,
+    required int y,
+  }) {
+    if (!isTileDownloaded(zoom: zoom, x: x, y: y)) return null;
+    return _storageEngine.getTile(zoom: zoom, x: x, y: y);
   }
 
   /// Get available zoom levels for a tile position

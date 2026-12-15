@@ -71,6 +71,7 @@ dependencies:
   # in features/saved_places/domain/services/vault_pin_hasher.dart.
   crypto: ^3.0.7
   qr_flutter: ^4.1.0
+  weather_icons: 3.0.0
   quick_actions: ^1.1.0
   # Modern replacement for the removed `flutter_dynamic_icon` (whose legacy
   # Android plugin broke the Gradle build). Drives the light/dark launcher-icon

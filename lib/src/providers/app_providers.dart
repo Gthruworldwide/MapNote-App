@@ -42,6 +42,8 @@ import '../core/motion/activity_state_manager.dart';
 import '../core/motion/motion_gate.dart';
 import '../core/motion/stationary_idle_detector.dart';
 import '../core/orchestrator/adaptive_engine_orchestrator.dart';
+import '../core/offline/offline_first_tile_provider.dart';
+import '../core/offline/offline_map_provider.dart';
 import '../core/security/device_lock_detector.dart';
 import '../core/security/session_guard.dart';
 import '../core/security/secure_session_token_store.dart';
@@ -907,6 +909,8 @@ final Provider<List<NavigatorObserver>> analyticsNavigatorObserversProvider =
 /// Pure, offline rule engine.
 final Provider<LocalInsightEngine> localInsightEngineProvider =
     Provider<LocalInsightEngine>((Ref ref) => const LocalInsightEngine());
+
+/// Build-time Gemini API-key pool with cooldown-based rotation.
 
 /// Build-time Gemini API-key pool with cooldown-based rotation.
 ///
@@ -1966,6 +1970,7 @@ class GpsTrackingEnabledController extends Notifier<bool> {
     if (!ref.read(automotionAvailableProvider)) return;
     await ref.read(settingsRepositoryProvider).setGpsTrackingEnabled(value);
     state = value;
+    syncNativeTrackingPreferences(ref);
   }
 }
 
@@ -2268,6 +2273,44 @@ Future<void> resyncTrackingForegroundService(WidgetRef ref) async {
   );
 }
 
+/// Mirrors the persisted GPS/AutoMotion toggles to Android SharedPreferences.
+///
+/// Native receivers cannot read Hive, so they rely on this mirror to decide
+/// whether to restart the foreground service at boot or react to the system
+/// location-provider broadcast. Best-effort and Android-only.
+void syncNativeTrackingPreferences(Ref ref) {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  unawaited(
+    ref
+        .read(foregroundTrackingServiceProvider)
+        .syncPreferences(
+          gpsTrackingEnabled:
+              ref.read(automotionAvailableProvider) &&
+              ref.read(settingsRepositoryProvider).isGpsTrackingEnabled,
+          autoMotionEnabled:
+              ref.read(automotionAvailableProvider) &&
+              ref.read(settingsRepositoryProvider).isAutoMotionEnabled,
+        ),
+  );
+}
+
+/// Widget-layer variant of [syncNativeTrackingPreferences] (app lifecycle).
+void syncNativeTrackingPreferencesFromWidget(WidgetRef ref) {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  unawaited(
+    ref
+        .read(foregroundTrackingServiceProvider)
+        .syncPreferences(
+          gpsTrackingEnabled:
+              ref.read(automotionAvailableProvider) &&
+              ref.read(settingsRepositoryProvider).isGpsTrackingEnabled,
+          autoMotionEnabled:
+              ref.read(automotionAvailableProvider) &&
+              ref.read(settingsRepositoryProvider).isAutoMotionEnabled,
+        ),
+  );
+}
+
 /// Applies the tracking accuracy mode for MapNote's visibility to both daily
 /// trackers: best available while the app is on screen, `balanced` while it is
 /// backgrounded (see `LocationService.backgroundTrackingLocationSettings`), so
@@ -2334,6 +2377,7 @@ class AutoMotionEnabledController extends Notifier<bool> {
     if (!ref.read(automotionAvailableProvider)) return;
     await ref.read(settingsRepositoryProvider).setAutoMotionEnabled(value);
     state = value;
+    syncNativeTrackingPreferences(ref);
   }
 }
 
@@ -2895,15 +2939,29 @@ final Provider<MapController> routeMapControllerProvider =
       return controller;
     });
 
-/// The route map's tile source. The default fetches OpenStreetMap raster
-/// tiles; tests override it so no test ever reaches the network (the offline
-/// fallback path is asserted through the same override).
+/// The route map's tile source. The default checks whether the requested tile
+/// is available in offline storage (backed by `OfflineMapNotifier`) before
+/// falling back to OpenStreetMap raster tiles. Tests override it so no test
+/// ever reaches the network (the offline fallback path is asserted through
+/// the same override).
 final Provider<TileProvider> routeTileProviderProvider = Provider<TileProvider>(
-  (Ref ref) => NetworkTileProvider(
-    cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
-      maxCacheSize: 100 * 1024 * 1024,
-    ),
-  ),
+  (Ref ref) {
+    final TileProvider online = NetworkTileProvider(
+      cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
+        maxCacheSize: 100 * 1024 * 1024,
+      ),
+    );
+    return OfflineFirstTileProvider(
+      online: online,
+      readOfflineTile:
+          ({required int zoom, required int x, required int y}) {
+            final OfflineMapNotifier offline = ref.read(
+              offlineMapProvider.notifier,
+            );
+            return offline.readTile(zoom: zoom, x: x, y: y);
+          },
+    );
+  },
 );
 
 /// Detected maneuvers (hard braking / harsh acceleration from the speed

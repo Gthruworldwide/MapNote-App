@@ -19,6 +19,10 @@ import io.flutter.plugin.common.EventChannel
  * reckoning in `lib/src/services/dead_reckoning_service.dart`), which keeps
  * the interesting logic unit-testable.
  *
+ * Accelerometer samples are also forwarded to [GpsOffMotionMonitor] so the
+ * same hardware registration can power the GPS-off movement reminder without
+ * opening a second sensor listener.
+ *
  * The hardware step counter (the app's pedometer) is **not** read here: the
  * `pedometer` plugin owns `TYPE_STEP_COUNTER` on its own `step_count` channel
  * (see `StepMeter` and `lib/src/services/pedometer_steps.dart`). One sensor, one
@@ -56,6 +60,9 @@ class MotionSensorChannel(context: Context) :
             return
         }
         eventSink = events
+        // The channel is now the single owner of the accelerometer feed while
+        // Dart is subscribed; the GPS-off monitor piggybacks on its samples.
+        GpsOffMotionMonitor.onChannelStarted()
         manager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
         // The gyroscope is optional: dead reckoning degrades to accelerometer
         // only when it is missing, so its absence is not an error.
@@ -67,17 +74,25 @@ class MotionSensorChannel(context: Context) :
     override fun onCancel(arguments: Any?) {
         eventSink = null
         sensorManager?.unregisterListener(this)
+        GpsOffMotionMonitor.onChannelStopped(appContext)
     }
 
     override fun onSensorChanged(event: SensorEvent) {
         val sink = eventSink ?: return
         if (event.values.size < 3) return
+        val isAccelerometer = event.sensor.type != Sensor.TYPE_GYROSCOPE
+        if (isAccelerometer) {
+            GpsOffMotionMonitor.observeChannelSample(
+                appContext,
+                event.values[0].toDouble(),
+                event.values[1].toDouble(),
+                event.values[2].toDouble(),
+                event.timestamp / 1_000_000L,
+            )
+        }
         // Tag each event so the single stream can carry both sensors without
         // a second channel: 0 = accelerometer, 1 = gyroscope.
-        val tag = when (event.sensor.type) {
-            Sensor.TYPE_GYROSCOPE -> GYROSCOPE_TAG
-            else -> ACCELEROMETER_TAG
-        }
+        val tag = if (isAccelerometer) ACCELEROMETER_TAG else GYROSCOPE_TAG
         sink.success(
             listOf(
                 event.values[0].toDouble(),

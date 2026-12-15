@@ -1,5 +1,6 @@
 import '../data/models/agent_insight.dart';
 import '../data/models/place.dart';
+import 'weather_service.dart';
 import 'app_health_logger.dart';
 
 /// Anonymised snapshot of everything the agent reasons about.
@@ -12,6 +13,7 @@ class AgentContext {
     this.now,
     this.motion = MotionSnapshot.none,
     this.trackingPaused = false,
+    this.weather,
   });
 
   final List<Place> places;
@@ -34,62 +36,11 @@ class AgentContext {
   /// Injectable clock for deterministic tests.
   final DateTime? now;
 
+  /// Optional weather payload from the [WeatherService], may be null when not
+  /// available.
+  final WeatherPayload? weather;
+
   DateTime get _now => (now ?? DateTime.now()).toUtc();
-}
-
-/// Today's measured motion, as the insight engine sees it.
-///
-/// A plain numeric snapshot — distances in kilometres plus a step count — so the
-/// engine stays pure and the numbers can only be the ones the tracker actually
-/// persisted (`DailyGpsSummary.walkKm` / `runKm` / `vehicleKm`, and the day's
-/// recorded step total). No coordinate, place name or timestamp reaches this
-/// type, which keeps a motion insight free of anything that could identify
-/// where the user went (AGENT_SKILLS.md §5).
-class MotionSnapshot {
-  const MotionSnapshot({
-    this.walkingKm = 0,
-    this.runningKm = 0,
-    this.vehicleKm = 0,
-    this.steps = 0,
-  });
-
-  /// Nothing measured — the default for every existing caller.
-  static const MotionSnapshot none = MotionSnapshot();
-
-  /// Distance walked, measured by the step counter.
-  final double walkingKm;
-
-  /// Distance run, measured by the step counter.
-  final double runningKm;
-
-  /// Distance covered in a vehicle, measured from the GPS track.
-  final double vehicleKm;
-
-  /// Steps counted today (0 when the device has no step sensor).
-  final int steps;
-
-  /// Total distance across all three categories, in kilometres.
-  double get totalKm => walkingKm + runningKm + vehicleKm;
-
-  /// Whether the day measured no motion at all.
-  bool get isEmpty => totalKm <= 0;
-
-  @override
-  bool operator ==(Object other) =>
-      other is MotionSnapshot &&
-      other.walkingKm == walkingKm &&
-      other.runningKm == runningKm &&
-      other.vehicleKm == vehicleKm &&
-      other.steps == steps;
-
-  @override
-  int get hashCode => Object.hash(walkingKm, runningKm, vehicleKm, steps);
-
-  @override
-  String toString() =>
-      'MotionSnapshot(walk ${walkingKm.toStringAsFixed(2)} km, '
-      'run ${runningKm.toStringAsFixed(2)} km, '
-      'vehicle ${vehicleKm.toStringAsFixed(2)} km, $steps steps)';
 }
 
 /// Pure, offline insight engine for **actionable status alerts only**.
@@ -100,15 +51,25 @@ class MotionSnapshot {
 /// summaries and behavioral science cards are deliberately not produced: the
 /// Smart Insights surface stays empty/hidden until something actually needs
 /// attention.
+///
+/// **Weather integration:** When a [WeatherPayload] is provided via [weather],
+/// the engine additionally emits vehicle-care alerts for active severe weather,
+/// imminent precipitation, low visibility, extreme heat, rain/snow/severe wind,
+/// and cold drop — each only when hazardous conditions are active or predicted.
+/// Zero alerts are emitted for normal/mild conditions.
 class LocalInsightEngine {
   const LocalInsightEngine();
 
   /// A backup older than this, while signed in, is considered overdue.
   static const Duration staleBackupAfter = Duration(days: 7);
 
+  /// Azure-backed severe-alert TTL used when evaluating [WeatherPayload].
+  static const Duration severeAlertValidWindow = Duration(minutes: 30);
+
   List<AgentInsight> analyze(AgentContext context) {
     final List<AgentInsight> insights = <AgentInsight>[];
 
+    // --- Existing non-weather checks ---
     if (!context.isSignedIn) {
       insights.add(
         const AgentInsight(
@@ -172,11 +133,30 @@ class LocalInsightEngine {
       );
     }
 
+    // --- Weather-driven vehicle-care insights ---
+    // Only add when a WeatherPayload is available and has data.
+    if (context.weather != null) {
+      insights.addAll(_weatherInsightsFromPayload(context.weather!));
+    }
+
     insights.sort((AgentInsight a, AgentInsight b) {
       final int bySeverity = _sortValue(a).compareTo(_sortValue(b));
       return bySeverity != 0 ? bySeverity : a.id.compareTo(b.id);
     });
     return insights;
+  }
+
+  /// Generate [AgentInsight]s from the [WeatherPayload] fields:
+  /// current conditions, minute nowcast, hourly/daily forecasts, and severe alerts.
+  List<AgentInsight> _weatherInsightsFromPayload(WeatherPayload payload) {
+    return weather_service._weatherInsightsFrom(
+      current: payload.currentConditions,
+      minute: payload.minuteForecast,
+      hourly: payload.hourlyForecast,
+      daily: payload.dailyForecast,
+      alerts: payload.severeAlerts,
+      now: DateTime.now().toUtc(),
+    );
   }
 
   static int _sortValue(AgentInsight insight) {

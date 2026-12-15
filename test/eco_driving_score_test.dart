@@ -88,4 +88,50 @@ void main() {
     expect(find.text('95%'), findsOneWidget);
     expect(find.textContaining('1.05 G'), findsOneWidget);
   });
+
+  testWidgets('metric labels stay on one scaled-down line on narrow screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const ecoScore = EcoScoreModel(
+      score: 91,
+      band: MotionScoreBand.excellent,
+      smoothnessPercentage: 93.0,
+      harshAccelCount: 1,
+      harshBrakeCount: 0,
+      sharpTurnCount: 2,
+      totalEvents: 3,
+      currentGForce: 1.02,
+      maxLateralGForce: 0.18,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: EcoDrivingDashboardCard(ecoScore: ecoScore),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    for (final String label in const <String>[
+      'Harsh acceleration',
+      'Smoothness',
+    ]) {
+      final Text text = tester.widget<Text>(find.text(label));
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+      expect(
+        find.ancestor(of: find.text(label), matching: find.byType(FittedBox)),
+        findsOneWidget,
+      );
+    }
+  });
 }

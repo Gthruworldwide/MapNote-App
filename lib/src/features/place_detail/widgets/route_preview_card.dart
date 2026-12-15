@@ -13,6 +13,7 @@ import '../../../providers/app_providers.dart';
 import '../../../services/location_service.dart';
 import '../../../services/offline_tile_cache_strategy.dart';
 import '../../../widgets/map_attribution_chip.dart';
+import '../../../widgets/osm_tile_layer.dart';
 
 /// A compact route preview for a saved place, drawn over real OpenStreetMap
 /// tiles — the same `flutter_map` stack the AutoMotion dashboard uses.
@@ -465,9 +466,10 @@ class _RoutePreviewMapState extends ConsumerState<_RoutePreviewMap> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool isDark = theme.brightness == Brightness.dark;
 
-    final String tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
     final String attribution = l10n.routeMapAttribution;
 
     return FlutterMap(
@@ -491,10 +493,9 @@ class _RoutePreviewMapState extends ConsumerState<_RoutePreviewMap> {
         },
       ),
       children: <Widget>[
-        TileLayer(
-          urlTemplate: tileUrl,
-          userAgentPackageName: 'com.routenote.routenote',
+        buildOsmTileLayer(
           tileProvider: ref.watch(routeTileProviderProvider),
+          isDark: isDark,
         ),
         PolylineLayer(polylines: _polylines(scheme)),
         MarkerLayer(markers: _markers(scheme)),

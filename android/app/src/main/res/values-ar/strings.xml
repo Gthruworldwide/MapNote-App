@@ -6,4 +6,10 @@
     <string name="tracking_notification_text">يسجل المسافة والسرعة</string>
     <string name="tracking_channel_name">تتبّع الموقع</string>
     <string name="tracking_channel_description">إشعار صامت يظهر أثناء تفعيل أوتوموشن أو التتبع اليومي.</string>
+    <!-- Rate-limited reminder shown when sustained movement is detected while
+         Android location services are off; tapping opens location settings. -->
+    <string name="location_off_notification_title">الموقع مغلق</string>
+    <string name="location_off_notification_text">تم رصد حركة والموقع مغلق. اضغط لتفعيل نظام تحديد المواقع.</string>
+    <string name="location_off_notification_channel_name">تنبيه الموقع</string>
+    <string name="location_off_notification_channel_description">تذكير بتفعيل الموقع عند رصد حركة أثناء إيقافه.</string>
 </resources>

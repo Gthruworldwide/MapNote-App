@@ -9,6 +9,7 @@ import '../../../data/models/trip_segment.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/polyline_smoother.dart';
 import '../../../widgets/map_attribution_chip.dart';
+import '../../../widgets/osm_tile_layer.dart';
 import 'motion_format.dart';
 import 'motion_presentation.dart';
 
@@ -62,11 +63,7 @@ class RouteMapViewer extends ConsumerWidget {
       );
     }
 
-    final ThemeData theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
-    final String tileUrl = isDark
-        ? 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final String attribution = l10n.routeMapAttribution;
 
     return FlutterMap(
@@ -90,10 +87,9 @@ class RouteMapViewer extends ConsumerWidget {
         ),
       ),
       children: <Widget>[
-        TileLayer(
-          urlTemplate: tileUrl,
-          userAgentPackageName: 'com.routenote.routenote',
+        buildOsmTileLayer(
           tileProvider: ref.watch(routeTileProviderProvider),
+          isDark: isDark,
         ),
         PolylineLayer(polylines: _polylines(segments)),
         MarkerLayer(markers: _stopoverMarkers(context, segments, stopoverNames)),

@@ -9,6 +9,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/src/features/automotion/widgets/route_map_view.dart';
 import 'package:routenote/src/features/automotion/widgets/route_timeline.dart';
 import 'package:routenote/src/features/automotion/widgets/trip_path_painter.dart';
@@ -18,6 +19,16 @@ import 'package:routenote/src/services/polyline_smoother.dart';
 import 'package:routenote/src/services/route_milestones.dart';
 
 import 'helpers/route_preview_harness.dart';
+
+/// Fixed saved-places list without touching Hive or a platform channel.
+class _FixedPlaces extends PlacesNotifier {
+  _FixedPlaces(this.places);
+
+  final List<Place> places;
+
+  @override
+  Future<List<Place>> build() async => places;
+}
 
 /// The OSM tile contract of the route map — the new network dependency, pinned
 /// here so any change has to be a deliberate one.
@@ -123,6 +134,26 @@ void main() {
       tiles.tileProvider.headers['User-Agent'],
       contains('com.routenote.routenote'),
     );
+    expect(
+      find.ancestor(
+        of: find.byType(TileLayer),
+        matching: find.byType(ColorFiltered),
+      ),
+      findsNothing,
+    );
+
+    // A recorded polyline expands the map to 210 px and shows the bottom
+    // distance/duration summary pill.
+    expect(
+      tester.getSize(find.byType(RouteMapView)).height,
+      TripRouteCard.expandedMapHeight,
+    );
+    expect(TripRouteCard.expandedMapHeight, 210);
+    expect(
+      find.byKey(const ValueKey<String>('route-summary-pill')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('km ·'), findsOneWidget);
 
     // The route itself is drawn by pure widget layers — it renders with zero
     // tiles loaded (halo + core stroke, mirroring the offline painter).
@@ -293,5 +324,110 @@ void main() {
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text(_attribution), findsOneWidget);
     expect(find.byType(RouteTimeline), findsOneWidget);
+
+    // Dark mode keeps the same OSM source (no Carto watermark) and wraps the
+    // tile layer in the AMOLED-friendly ColorFiltered matrix.
+    final TileLayer tiles = tester.widget<TileLayer>(find.byType(TileLayer));
+    expect(tiles.urlTemplate, _osmUrl);
+    expect(
+      find.ancestor(
+        of: find.byType(TileLayer),
+        matching: find.byType(ColorFiltered),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a single stationary point uses the compact 130 px map and '
+      'nearest saved place chip', (WidgetTester tester) async {
+    final ScriptedMotion motion = ScriptedMotion(SilentStore(motionBox));
+    final Place nearby = Place(
+      id: 'p-near',
+      name: 'Cairo Tower',
+      notes: '',
+      latitude: 30.0444,
+      longitude: 31.2357,
+      timestamp: DateTime.utc(2026, 1, 1),
+    );
+    await pump(
+      tester,
+      motion,
+      extraOverrides: <Override>[
+        placesProvider.overrideWith(() => _FixedPlaces(<Place>[nearby])),
+      ],
+    );
+    motion.recordPosition(fix(30.0444, 31.2357));
+    await tester.pump();
+    await tester.pump();
+    // The stationary chip only depends on placesProvider once a point
+    // exists, so let its initial load settle before asserting the name.
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final List<RoutePoint> path = ProviderScope.containerOf(
+      tester.element(find.byType(TripRouteCard)),
+    ).read(autoMotionServiceProvider).smoothedPath;
+    expect(path, hasLength(1));
+    expect(
+      tester.getSize(find.byType(RouteMapView)).height,
+      TripRouteCard.compactMapHeight,
+    );
+    expect(TripRouteCard.compactMapHeight, 130);
+    expect(find.text('Cairo Tower'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('stationary-place-chip')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('route-summary-pill')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('the stationary map falls back to coordinates with no saved '
+      'places', (WidgetTester tester) async {
+    final ScriptedMotion motion = ScriptedMotion(SilentStore(motionBox));
+    await pump(
+      tester,
+      motion,
+      extraOverrides: <Override>[
+        placesProvider.overrideWith(() => _FixedPlaces(const <Place>[])),
+      ],
+    );
+    motion.recordPosition(fix(30.0444, 31.2357));
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(RouteMapView)).height,
+      TripRouteCard.compactMapHeight,
+    );
+    expect(find.text('30.04440, 31.23570'), findsOneWidget);
+  });
+
+  testWidgets('the route summary pill reports distance and elapsed time', (
+    WidgetTester tester,
+  ) async {
+    final ScriptedMotion motion = ScriptedMotion(SilentStore(motionBox));
+    await pump(tester, motion);
+    final DateTime t0 = DateTime(2026, 10, 19, 8);
+    motion.recordPosition(fix(0, 0, speed: 8, at: t0));
+    motion.recordPosition(
+      fix(0.009, 0.001, speed: 12, at: t0.add(const Duration(minutes: 5))),
+    );
+    motion.recordPosition(
+      fix(0.018, -0.001, speed: 15, at: t0.add(const Duration(minutes: 10))),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(RouteMapView)).height,
+      TripRouteCard.expandedMapHeight,
+    );
+    expect(find.textContaining('km · 10 min'), findsOneWidget);
   });
 }

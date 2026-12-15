@@ -154,6 +154,19 @@ class MainActivity : FlutterFragmentActivity() {
                     requestBackgroundLocationPermission(result)
                 "requestActivityRecognitionPermission" ->
                     requestActivityRecognitionPermission(result)
+                "syncTrackingPreferences" -> {
+                    val gpsTrackingEnabled =
+                        call.argument<Boolean>("gpsTrackingEnabled") ?: false
+                    val autoMotionEnabled =
+                        call.argument<Boolean>("autoMotionEnabled") ?: true
+                    TrackingPreferences.sync(
+                        this,
+                        gpsTrackingEnabled,
+                        autoMotionEnabled,
+                    )
+                    GpsOffMotionMonitor.sync(this)
+                    result.success(null)
+                }
                 "getBatteryLevel" -> result.success(readBatteryLevel())
                 else -> result.notImplemented()
             }

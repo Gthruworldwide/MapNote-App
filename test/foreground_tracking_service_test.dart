@@ -86,6 +86,49 @@ void main() {
 
     await service.requestPermissions();
     expect(service.isRunning, isFalse);
+
+    await service.syncPreferences(
+      gpsTrackingEnabled: true,
+      autoMotionEnabled: false,
+    );
+  });
+
+  test('mirrors tracking toggles to the native preference bridge', () async {
+    final List<MethodCall> invocations = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      invocations.add(call);
+      return null;
+    });
+
+    final ForegroundTrackingService service = ForegroundTrackingService();
+    await service.syncPreferences(
+      gpsTrackingEnabled: true,
+      autoMotionEnabled: false,
+    );
+
+    expect(invocations, hasLength(1));
+    expect(invocations.single.method, 'syncTrackingPreferences');
+    expect(invocations.single.arguments, <String, Object>{
+      'gpsTrackingEnabled': true,
+      'autoMotionEnabled': false,
+    });
+  });
+
+  test('a failing preference bridge is swallowed', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      throw PlatformException(code: 'unavailable');
+    });
+
+    final ForegroundTrackingService service = ForegroundTrackingService();
+    await expectLater(
+      service.syncPreferences(
+        gpsTrackingEnabled: false,
+        autoMotionEnabled: true,
+      ),
+      completes,
+    );
   });
 
   test('a native side that never replies times out into a safe no-op',

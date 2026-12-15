@@ -10,6 +10,7 @@ import '../../../services/motion_profiler.dart';
 import '../../../services/polyline_smoother.dart';
 import '../../../services/route_milestones.dart';
 import '../../../widgets/map_attribution_chip.dart';
+import '../../../widgets/osm_tile_layer.dart';
 import 'driving_event_presentation.dart';
 
 /// The day's route drawn over real OpenStreetMap raster tiles.
@@ -70,15 +71,12 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
     });
 
     final bool isDark = theme.brightness == Brightness.dark;
-    final String tileUrl = isDark
-        ? 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
     return FlutterMap(
       mapController: controller,
       options: MapOptions(
         initialCenter: _centerOf(widget.points),
-        initialZoom: 12,
+        initialZoom: widget.points.length <= 1 ? 15 : 12,
         // Transparent so the offline grid (painted underneath) stays visible
         // when no tile has loaded — this is the offline fallback.
         backgroundColor: Colors.transparent,
@@ -94,10 +92,9 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
         },
       ),
       children: <Widget>[
-        TileLayer(
-          urlTemplate: tileUrl,
-          userAgentPackageName: 'com.routenote.routenote',
+        buildOsmTileLayer(
           tileProvider: ref.watch(routeTileProviderProvider),
+          isDark: isDark,
         ),
         PolylineLayer(polylines: _polylines(theme.colorScheme)),
         MarkerLayer(markers: _markers(theme.colorScheme)),
@@ -153,21 +150,21 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
     return LatLng(sumLat / count, sumLon / count);
   }
 
-  /// The route drawn in the same two-stroke language as the offline painter:
-  /// a soft halo under a crisp primary line.
+  /// The route drawn as a crisp high-contrast stroke: a surface-coloured
+  /// casing that separates the line from tiles, under a primary core.
   List<Polyline> _polylines(ColorScheme scheme) {
     if (widget.points.isEmpty) return const <Polyline>[];
     final List<LatLng> points = _latLngPoints();
     return <Polyline>[
       Polyline(
         points: points,
-        strokeWidth: 6,
-        color: scheme.primary.withValues(alpha: 0.16),
+        strokeWidth: 7,
+        color: scheme.surface.withValues(alpha: 0.86),
       ),
       Polyline(
         points: points,
-        strokeWidth: 2.6,
-        color: scheme.primary.withValues(alpha: 0.90),
+        strokeWidth: 3.2,
+        color: scheme.primary,
       ),
     ];
   }
@@ -178,7 +175,8 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
     markers.add(
       _pin(
         LatLng(first.latitude, first.longitude),
-        _dot(scheme, scheme.primary, filled: true),
+        _startMarker(scheme),
+        size: 24,
       ),
     );
     if (widget.points.length > 1) {
@@ -186,7 +184,8 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
       markers.add(
         _pin(
           LatLng(last.latitude, last.longitude),
-          _dot(scheme, scheme.error, filled: true),
+          _currentMarker(scheme),
+          size: 30,
         ),
       );
     }
@@ -318,17 +317,52 @@ class _RouteMapViewState extends ConsumerState<RouteMapView> {
     );
   }
 
-  Marker _pin(LatLng point, Widget child) => Marker(
+  Marker _pin(LatLng point, Widget child, {double size = 26}) => Marker(
     point: point,
-    width: 26,
-    height: 26,
+    width: size,
+    height: size,
     alignment: Alignment.center,
     child: Center(child: child),
   );
 
+  /// The trip's start: a filled primary disc carrying a small flag glyph, so
+  /// it stays distinct from the current-position dot even without colour.
+  Widget _startMarker(ColorScheme scheme) => Container(
+    width: 20,
+    height: 20,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: scheme.primary,
+      border: Border.all(color: scheme.surface, width: 2.5),
+    ),
+    alignment: Alignment.center,
+    child: Icon(Icons.flag_rounded, size: 12, color: scheme.onPrimary),
+  );
+
+  /// The latest fix: the error-coloured position dot wrapped in a subtle
+  /// translucent halo that keeps it legible over any tile.
+  Widget _currentMarker(ColorScheme scheme) => Container(
+    width: 27,
+    height: 27,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: scheme.error.withValues(alpha: 0.20),
+    ),
+    alignment: Alignment.center,
+    child: Container(
+      width: 15,
+      height: 15,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: scheme.error,
+        border: Border.all(color: scheme.surface, width: 3),
+      ),
+    ),
+  );
+
   /// A map pin in the offline painter's language: a coloured disc ringed by
   /// the map surface. Stops are hollow so they read differently from the
-  /// solid start / end anchors.
+  /// solid start / current anchors.
   Widget _dot(ColorScheme scheme, Color color, {required bool filled}) {
     const double size = 15;
     return Container(
