@@ -45,6 +45,7 @@ class Place {
     this.isDefault,
     this.isCustom,
     this.managers = const <StationManager>[],
+    this.emoji,
   });
 
   final String id;
@@ -109,6 +110,11 @@ class Place {
   /// Lightweight, optional 1-Tap Vibe signal (positive / neutral / negative).
   /// Feeds the behavioral satisfaction score and nostalgia engine.
   final PlaceVibe? vibe;
+
+  /// Optional user-chosen emoji badge for the place. Persisted in Hive.
+  /// When null, the UI infers a smart default from name/category via
+  /// [PlaceEmojiResolver].
+  final String? emoji;
 
   /// Lightweight contact association metadata stored locally in Hive.
   /// When non-null, this place has a linked contact from the system address book.
@@ -178,6 +184,7 @@ class Place {
     bool clearUpdatedAt = false,
     bool clearDeletedAt = false,
     bool clearVibe = false,
+    bool clearEmoji = false,
     bool? hasDriveThru,
     int? speedLimitZone,
     PlaceCategory? category,
@@ -189,6 +196,7 @@ class Place {
     bool? isDefault,
     bool? isCustom,
     List<StationManager>? managers,
+    String? emoji,
   }) {
     return Place(
       id: id ?? this.id,
@@ -215,6 +223,7 @@ class Place {
       isDefault: isDefault ?? this.isDefault,
       isCustom: isCustom ?? this.isCustom,
       managers: managers ?? this.managers,
+      emoji: clearEmoji ? null : (emoji ?? this.emoji),
     );
   }
 
@@ -299,6 +308,7 @@ class Place {
       'phoneNumber': phoneNumber,
       'isDefault': isDefault,
       'isCustom': isCustom,
+      'emoji': emoji,
       if (managers.isNotEmpty)
         'managers':
             managers.map((StationManager m) => m.toMap()).toList(growable: false),
@@ -335,6 +345,14 @@ class Place {
       resolvedVibe ??= PlaceVibe.neutral;
     }
 
+    final Object? rawEmoji = map['emoji'];
+    final String? resolvedEmoji = rawEmoji == null
+        ? null
+        : () {
+            final String t = rawEmoji.toString().trim();
+            return t.isEmpty ? null : t;
+          }();
+
     return Place(
       id: map['id']?.toString() ?? '',
       name: map['name']?.toString() ?? '',
@@ -366,6 +384,7 @@ class Place {
       isDefault: map['isDefault'] != null ? map['isDefault'] == true : null,
       isCustom: map['isCustom'] != null ? map['isCustom'] == true : null,
       managers: _toManagers(map['managers']),
+      emoji: resolvedEmoji,
     );
   }
 
@@ -464,6 +483,7 @@ class Place {
       other.contactId == contactId &&
       other.displayName == displayName &&
       other.phoneNumber == phoneNumber &&
+      other.emoji == emoji &&
       _sameManagers(other.managers);
 
   /// Element-wise comparison; [List] has identity equality by default, so two
@@ -502,6 +522,7 @@ class Place {
       displayName,
       phoneNumber,
       Object.hashAll(managers),
+      emoji,
     ),
   );
 
@@ -510,5 +531,5 @@ class Place {
       'Place($id, $name, $latitude, $longitude, '
       'pinned: $isPinned, hidden: $isHidden, locked: $isLocked, vaulted: $isVaulted, '
       'rev: $syncVersion, deleted: $isDeleted, category: $category, locked: $isCategoryLocked, contactId: $contactId, '
-      'displayName: $displayName, managers: $managers)';
+      'displayName: $displayName, emoji: $emoji, managers: $managers)';
 }

@@ -2323,4 +2323,100 @@ class AppLocalizationsAr extends AppLocalizations {
   String movementPaceBody(int activePercent, String activeKm, int steps) {
     return 'اليوم $activePercent% من حركتك ($activeKm كم) كانت نشاط بدني، بإجمالي $steps خطوة.';
   }
+
+  @override
+  String get emojiPickTitle => 'اختار إيموجي';
+
+  @override
+  String get quickNotesTitle => 'ملاحظات سريعة';
+
+  @override
+  String get quickNoteRefueled => '⛽ فولت بنزين';
+
+  @override
+  String get quickNoteCoffee => '☕ خدت قهوتي';
+
+  @override
+  String get quickNoteMetContact => '🤝 قابلت المسؤول';
+
+  @override
+  String get quickNoteHeavyTraffic => '🚦 زحمة جداً';
+
+  @override
+  String get quickNoteParkedHere => '🅿️ ركنت هنا';
+
+  @override
+  String quickNoteAdded(String note) {
+    return 'اتحفظت: $note';
+  }
+
+  @override
+  String get moodTitle => 'إيه إحساس المكان؟';
+
+  @override
+  String get moodSmooth => '😍 رايق';
+
+  @override
+  String get moodOkay => '😐 عادي';
+
+  @override
+  String get moodCrowded => '😤 زحمة';
+
+  @override
+  String get dailyStoryTitle => 'حكاية يومك';
+
+  @override
+  String get weatherCareTitle => 'نصيحة سواقة';
+
+  @override
+  String get weatherCareRainImminent =>
+      '🌧️ مطر قريب — اطمن على المسّاحات وسيب مسافة أمان.';
+
+  @override
+  String get weatherCareFog =>
+      '🌫️ شبورة قدامك — هدّي السرعة وشغّل النور الضبابي.';
+
+  @override
+  String weatherCareHeat(String temp) {
+    return '☀️ $temp° جو حر جداً — راجع مية الردياتير وضغط الكاوتش.';
+  }
+
+  @override
+  String get weatherCareRainWind =>
+      '🌧️ مطر أو ريح قوي — سوّق بهدوء وسيب مسافة زيادة.';
+
+  @override
+  String weatherCareCold(String temp) {
+    return '❄️ $temp° جو ساقع — سخّن العربية وخد بالك من الطرق الزلقة.';
+  }
+
+  @override
+  String weatherCareSevere(String desc) {
+    return '⚠️ تنبيه جوّي: $desc. خليك في الأمان وابعد عن الطرق الخطرة.';
+  }
+
+  @override
+  String weatherCareFogInline(String temp) {
+    return '🌫️ $temp شبورة قدامك — هدّي السرعة وشغّل النور الضبابي.';
+  }
+
+  @override
+  String weatherCareRainInline(String temp) {
+    return '🌧️ $temp مطر قريب — اطمن على المسّاحات وسيب مسافة أمان.';
+  }
+
+  @override
+  String weatherCareHeatInline(String temp) {
+    return '☀️ $temp جو حر جداً — راجع مية الردياتير وضغط الكاوتش.';
+  }
+
+  @override
+  String weatherCareNiceInline(String temp) {
+    return '🌤️ $temp الجو رايق ومناسب للسواقة.';
+  }
+
+  @override
+  String weatherCareRainSoon(String details) {
+    return 'مطر جاي كمان شوية — $details. اطمن على المسّاحات وسيب مسافة.';
+  }
 }

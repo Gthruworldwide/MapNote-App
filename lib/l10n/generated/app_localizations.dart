@@ -4075,6 +4075,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Today {activePercent}% of your movement ({activeKm} km) was active mobility ({steps} steps).'**
   String movementPaceBody(int activePercent, String activeKm, int steps);
+
+  /// No description provided for @emojiPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick an emoji'**
+  String get emojiPickTitle;
+
+  /// No description provided for @quickNotesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick notes'**
+  String get quickNotesTitle;
+
+  /// No description provided for @quickNoteRefueled.
+  ///
+  /// In en, this message translates to:
+  /// **'⛽ Refueled'**
+  String get quickNoteRefueled;
+
+  /// No description provided for @quickNoteCoffee.
+  ///
+  /// In en, this message translates to:
+  /// **'☕ Coffee stop'**
+  String get quickNoteCoffee;
+
+  /// No description provided for @quickNoteMetContact.
+  ///
+  /// In en, this message translates to:
+  /// **'🤝 Met contact'**
+  String get quickNoteMetContact;
+
+  /// No description provided for @quickNoteHeavyTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'🚦 Heavy traffic'**
+  String get quickNoteHeavyTraffic;
+
+  /// No description provided for @quickNoteParkedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'🅿️ Parked here'**
+  String get quickNoteParkedHere;
+
+  /// No description provided for @quickNoteAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: {note}'**
+  String quickNoteAdded(String note);
+
+  /// No description provided for @moodTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How was this place?'**
+  String get moodTitle;
+
+  /// No description provided for @moodSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'😍 Smooth'**
+  String get moodSmooth;
+
+  /// No description provided for @moodOkay.
+  ///
+  /// In en, this message translates to:
+  /// **'😐 Okay'**
+  String get moodOkay;
+
+  /// No description provided for @moodCrowded.
+  ///
+  /// In en, this message translates to:
+  /// **'😤 Crowded'**
+  String get moodCrowded;
+
+  /// No description provided for @dailyStoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your day story'**
+  String get dailyStoryTitle;
+
+  /// No description provided for @weatherCareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving care'**
+  String get weatherCareTitle;
+
+  /// No description provided for @weatherCareRainImminent.
+  ///
+  /// In en, this message translates to:
+  /// **'🌧️ Rain is close — check your wipers and keep a safe distance.'**
+  String get weatherCareRainImminent;
+
+  /// No description provided for @weatherCareFog.
+  ///
+  /// In en, this message translates to:
+  /// **'🌫️ Fog ahead — slow down and turn on your fog lights.'**
+  String get weatherCareFog;
+
+  /// No description provided for @weatherCareHeat.
+  ///
+  /// In en, this message translates to:
+  /// **'☀️ {temp}° scorching heat — check radiator water and tire pressure.'**
+  String weatherCareHeat(String temp);
+
+  /// No description provided for @weatherCareRainWind.
+  ///
+  /// In en, this message translates to:
+  /// **'🌧️ Rain or strong wind — drive gently and leave extra space.'**
+  String get weatherCareRainWind;
+
+  /// No description provided for @weatherCareCold.
+  ///
+  /// In en, this message translates to:
+  /// **'❄️ {temp}° chilly weather — warm up the car and watch for slippery roads.'**
+  String weatherCareCold(String temp);
+
+  /// No description provided for @weatherCareSevere.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠️ Weather alert: {desc}. Stay safe and avoid risky roads.'**
+  String weatherCareSevere(String desc);
+
+  /// No description provided for @weatherCareFogInline.
+  ///
+  /// In en, this message translates to:
+  /// **'🌫️ {temp} Foggy ahead — slow down and turn on your fog lights.'**
+  String weatherCareFogInline(String temp);
+
+  /// No description provided for @weatherCareRainInline.
+  ///
+  /// In en, this message translates to:
+  /// **'🌧️ {temp} Rainy vibes — check your wipers and keep a safe distance.'**
+  String weatherCareRainInline(String temp);
+
+  /// No description provided for @weatherCareHeatInline.
+  ///
+  /// In en, this message translates to:
+  /// **'☀️ {temp} Very hot — check radiator water and tire pressure.'**
+  String weatherCareHeatInline(String temp);
+
+  /// No description provided for @weatherCareNiceInline.
+  ///
+  /// In en, this message translates to:
+  /// **'🌤️ {temp} Nice weather — perfect for a smooth drive.'**
+  String weatherCareNiceInline(String temp);
+
+  /// No description provided for @weatherCareRainSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain coming soon — {details}. Check your wipers and leave space.'**
+  String weatherCareRainSoon(String details);
 }
 
 class _AppLocalizationsDelegate

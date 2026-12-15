@@ -75,6 +75,7 @@ const Set<String> _placeKeys = <String>{
   'isDefault',
   'isCustom',
   'managers',
+  'emoji',
 };
 
 /// A strictly parsed backup envelope. [schemaVersion] is 1 for a legacy file
@@ -265,6 +266,10 @@ BackupEnvelope parseBackupEnvelope(
         isDefault: _readOptionalFlag(record['isDefault']),
         isCustom: _readOptionalFlag(record['isCustom']),
         managers: _readManagers(record['managers']),
+        emoji: _readOptionalString(
+          record['emoji'],
+          BackupValidationException.badName, // reuse a simple string error
+        ),
       ),
     );
   }

@@ -116,14 +116,14 @@ void main() {
       );
     }
 
-    testWidgets('renders the icon of the stored category', (
+    testWidgets('renders the emoji badge for the stored place', (
       WidgetTester tester,
     ) async {
       await pumpCard(
         tester,
         place(category: PlaceCategory.restaurant, isCategoryLocked: true),
       );
-      expect(find.byIcon(Icons.restaurant_outlined), findsOneWidget);
+      expect(find.text('🍔'), findsOneWidget);
     });
 
     testWidgets('renders the vibe glyph when one is stored', (

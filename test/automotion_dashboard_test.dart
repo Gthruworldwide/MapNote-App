@@ -225,8 +225,7 @@ void main() {
     expect(y2, lessThan(y1));
   });
 
-  testWidgets('aggregate totals keep raw GPS and mode-attributed distance '
-      'consistent', (WidgetTester tester) async {
+  testWidgets('daily story card replaces dry aggregate blocks', (WidgetTester tester) async {
     final DateTime today = DateTime(
       DateTime.now().year,
       DateTime.now().month,
@@ -248,12 +247,12 @@ void main() {
     );
 
     await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
-    await tester.drag(find.byType(ListView), const Offset(0, -1600));
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
     await tester.pump();
 
-    expect(find.text('Total GPS distance: 7.00 km'), findsWidgets);
-    expect(find.text('Attributed to modes: 3.00 km'), findsWidgets);
-    expect(find.text('Unattributed GPS: 4.00 km'), findsWidgets);
+    expect(find.text('Your day story'), findsOneWidget);
+    // The story card renders a conversational summary (distance/steps/smoothness).
+    expect(find.byIcon(Icons.auto_stories_outlined), findsOneWidget);
   });
 
   testWidgets('the history refreshes when the tracker records a fix', (

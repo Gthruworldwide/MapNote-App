@@ -9,6 +9,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:routenote/src/core/theme/app_theme.dart';
 import 'package:routenote/src/core/utils/date_formats.dart';
 import 'package:routenote/src/core/utils/haptics.dart';
+import 'package:routenote/src/core/utils/place_emoji_resolver.dart';
+import 'package:routenote/src/core/utils/quick_note_formatter.dart';
 import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/src/data/models/station_manager.dart';
 import 'package:routenote/domain/science/behavioral_models.dart';
@@ -112,11 +114,40 @@ class PlaceDetailScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  place.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineSmall,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => _pickEmoji(context, ref, l10n, place),
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Center(
+                          child: Text(
+                            PlaceEmojiResolver.resolve(place),
+                            style: const TextStyle(fontSize: 30),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        place.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                    ),
+                  ],
                 ),
                 if (place.notes.trim().isNotEmpty) ...<Widget>[
                   const SizedBox(height: 8),
@@ -191,6 +222,8 @@ class PlaceDetailScreen extends ConsumerWidget {
         PlaceVisitHistoryCard(stats: visitStats),
         const SizedBox(height: 20),
         _CategoryAndVibeCard(place: place),
+        const SizedBox(height: 16),
+        _QuickEmojiNotesCard(place: place),
         const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: () => _navigate(context, ref, l10n, place),
@@ -544,6 +577,58 @@ class PlaceDetailScreen extends ConsumerWidget {
     navigator.pop();
   }
 
+  Future<void> _pickEmoji(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    Place place,
+  ) async {
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheetContext) {
+        final ThemeData theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(l10n.emojiPickTitle, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: PlaceEmojiResolver.pickerEmojis
+                      .map((String e) => InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => Navigator.of(sheetContext).pop(e),
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(e, style: const TextStyle(fontSize: 24)),
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null || !context.mounted) return;
+    Haptics.light();
+    await ref.read(placesProvider.notifier).save(place.copyWith(emoji: picked));
+  }
+
   /// Copies the place coordinates and plus code to the clipboard.
   Future<void> _copyCoordinates(
     BuildContext context,
@@ -834,9 +919,7 @@ class _CategoryAndVibeCard extends ConsumerWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 18),
-            Text(l10n.vibeTitle, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
             VibeChipSelector(
               vibe: place.vibe,
               onChanged: (PlaceVibe? vibe) =>
@@ -984,32 +1067,16 @@ class _WeatherSummaryCard extends ConsumerWidget {
                 ],
               ),
             ] else if (hasCondition) ...<Widget>[
-              Row(
-                children: <Widget>[
-                  Icon(
-                    _weatherIconForPhrase(currentPhrase ?? ''),
-                    size: 16,
-                    color: colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      currentPhrase ?? l10n.weather_unknown,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: textPrimary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (currentTemp != null) ...<Widget>[
-                    const SizedBox(width: 4),
-                    Text(
-                      '${currentTemp.toStringAsFixed(1)}°C',
-                      style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
-                    ),
-                  ],
-                ],
+              Text(
+                _conversationalWeatherLine(
+                  l10n: l10n,
+                  tempC: currentTemp,
+                  phrase: currentPhrase ?? '',
+                ),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: textPrimary,
+                  height: 1.4,
+                ),
               ),
             ] else ...<Widget>[
               Row(
@@ -1029,16 +1096,15 @@ class _WeatherSummaryCard extends ConsumerWidget {
               const SizedBox(height: 6),
               Row(
                 children: <Widget>[
-                  Icon(Icons.grain, size: 16, color: colorScheme.primary),
+                  const Text('🌧️', style: TextStyle(fontSize: 14)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      imminentRainPhrase,
+                      l10n.weatherCareRainSoon(imminentRainPhrase),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.error,
-                        fontStyle: FontStyle.italic,
+                        color: textPrimary,
+                        fontWeight: FontWeight.w500,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -1083,21 +1149,28 @@ class _WeatherSummaryCard extends ConsumerWidget {
     );
   }
 
-  /// Map a weather phrase to a Flutter [IconData] icon.
-  IconData _weatherIconForPhrase(String phrase) {
-    final lower = phrase.toLowerCase();
-    if (lower.contains('rain') || lower.contains('drizzle')) return Icons.grain;
-    if (lower.contains('snow')) return Icons.ac_unit;
-    if (lower.contains('thunder') || lower.contains('storm')) {
-      return Icons.flash_on;
-    }
-    if (lower.contains('fog') || lower.contains('dust') || lower.contains('haze')) {
-      return Icons.foggy;
-    }
-    if (lower.contains('clear') || lower.contains('sun')) return Icons.wb_sunny;
-    if (lower.contains('cloud')) return Icons.cloud;
-    return Icons.wb_cloudy_outlined;
+  String _conversationalWeatherLine({
+    required AppLocalizations l10n,
+    required double? tempC,
+    required String phrase,
+  }) {
+    final String lower = phrase.toLowerCase();
+    final String t = tempC != null ? '${tempC.toStringAsFixed(0)}°' : '';
+    final bool fog = lower.contains('fog') || lower.contains('mist') || lower.contains('haze') || lower.contains('dust') || lower.contains('شبورة') || lower.contains('ضباب');
+    final bool rain = lower.contains('rain') || lower.contains('drizzle') || lower.contains('shower') || lower.contains('مطر');
+    final bool hot = (tempC != null && tempC >= 35) || lower.contains('hot');
+    final bool nice = tempC != null && tempC >= 18 && tempC <= 30 && !rain && !fog;
+
+    if (fog) return l10n.weatherCareFogInline(t);
+    if (rain) return l10n.weatherCareRainInline(t);
+    if (hot) return l10n.weatherCareHeatInline(t);
+    if (nice) return l10n.weatherCareNiceInline(t);
+    // Fallback: still conversational with emoji.
+    final String lead = rain ? '🌧️' : fog ? '🌫️' : (tempC != null && tempC >= 30 ? '☀️' : '🌤️');
+    final String tempPart = t.isNotEmpty ? '$t ' : '';
+    return '$lead $tempPart${phrase.isEmpty ? l10n.weather_unknown : phrase}';
   }
+
 }
 
 /// A pill-button label that shrinks to fit rather than clipping or overflowing
@@ -1113,6 +1186,88 @@ class _PillLabel extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: Alignment.center,
       child: Text(text, maxLines: 1),
+    );
+  }
+}
+class _QuickEmojiNotesCard extends ConsumerWidget {
+  const _QuickEmojiNotesCard({required this.place});
+
+  final Place place;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final List<({String emoji, String label, String note})> actions =
+        <({String emoji, String label, String note})>[
+      (emoji: '⛽', label: l10n.quickNoteRefueled, note: l10n.quickNoteRefueled),
+      (emoji: '☕', label: l10n.quickNoteCoffee, note: l10n.quickNoteCoffee),
+      (emoji: '🤝', label: l10n.quickNoteMetContact, note: l10n.quickNoteMetContact),
+      (emoji: '🚦', label: l10n.quickNoteHeavyTraffic, note: l10n.quickNoteHeavyTraffic),
+      (emoji: '🅿️', label: l10n.quickNoteParkedHere, note: l10n.quickNoteParkedHere),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.bolt_outlined, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.quickNotesTitle,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: actions.map((a) {
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ActionChip(
+                      label: Text(a.label),
+                      onPressed: () => _append(context, ref, l10n, a.emoji, a.note),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                      backgroundColor: theme.colorScheme.surface,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _append(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    String emoji,
+    String note,
+  ) async {
+    Haptics.light();
+    final DateTime now = DateTime.now();
+    final String line = QuickNoteFormatter.formatLine(emoji: emoji, note: note, now: now);
+    final String updatedNotes = QuickNoteFormatter.append(
+      existingNotes: place.notes,
+      emoji: emoji,
+      note: note,
+      now: now,
+    );
+    await ref.read(placesProvider.notifier).save(place.copyWith(notes: updatedNotes));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.quickNoteAdded(line))),
     );
   }
 }

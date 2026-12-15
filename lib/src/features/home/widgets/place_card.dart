@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/domain/science/behavioral_models.dart';
 import 'package:routenote/l10n/generated/app_localizations.dart';
+import 'package:routenote/src/core/utils/place_emoji_resolver.dart';
 import 'package:routenote/src/features/places/widgets/category_display.dart';
 
 // A blurred-looking placeholder bar used to hide sensitive text while a place
@@ -83,24 +84,20 @@ class PlaceCard extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(14),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.20),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
                     ),
                   ),
-                  // The badge is the place's hybrid category: it is computed
-                  // automatically on save unless the user pinned one, so the
-                  // icon always reflects what the engine decided.
                   child: Center(
-                    child: Icon(
-                      place.category.icon,
-                      size: 22,
-                      color: theme.colorScheme.primary,
-                      semanticLabel: place.category.label(l10n),
+                    child: Text(
+                      PlaceEmojiResolver.resolve(place),
+                      style: const TextStyle(fontSize: 24),
+                      semanticsLabel: place.name,
                     ),
                   ),
                 ),

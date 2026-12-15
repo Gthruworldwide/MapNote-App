@@ -3,13 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:routenote/domain/science/behavioral_models.dart';
 import 'package:routenote/l10n/generated/app_localizations.dart';
 import 'package:routenote/src/core/theme/app_theme.dart';
-import 'package:routenote/src/features/places/widgets/category_display.dart';
 
-/// A compact three‑chip selector for the optional 1‑Tap [PlaceVibe] signal.
+/// Compact emoji mood chips for the optional 1‑Tap [PlaceVibe] signal.
 ///
-/// Tapping the currently selected chip clears the value (`null`), because the
-/// vibe is optional — the user must be able to take the signal back without
-/// re-opening the screen.
+/// Tapping the currently selected chip clears the value (`null`).
 class VibeChipSelector extends StatelessWidget {
   const VibeChipSelector({
     super.key,
@@ -17,10 +14,7 @@ class VibeChipSelector extends StatelessWidget {
     required this.onChanged,
   });
 
-  /// The currently stored vibe, or `null` when the user has not chosen one.
   final PlaceVibe? vibe;
-
-  /// Called with the new value, or `null` when the selection is cleared.
   final ValueChanged<PlaceVibe?> onChanged;
 
   @override
@@ -36,9 +30,8 @@ class VibeChipSelector extends StatelessWidget {
       runSpacing: 8,
       children: <Widget>[
         for (final PlaceVibe option in PlaceVibe.values)
-          _VibeChip(
-            label: option.label(l10n),
-            icon: option.icon,
+          _MoodChip(
+            label: _label(l10n, option),
             isSelected: vibe == option,
             labelStyle: labelStyle,
             colors: colors,
@@ -47,12 +40,22 @@ class VibeChipSelector extends StatelessWidget {
       ],
     );
   }
+
+  static String _label(AppLocalizations l10n, PlaceVibe vibe) {
+    switch (vibe) {
+      case PlaceVibe.positive:
+        return l10n.moodSmooth;
+      case PlaceVibe.neutral:
+        return l10n.moodOkay;
+      case PlaceVibe.negative:
+        return l10n.moodCrowded;
+    }
+  }
 }
 
-class _VibeChip extends StatelessWidget {
-  const _VibeChip({
+class _MoodChip extends StatelessWidget {
+  const _MoodChip({
     required this.label,
-    required this.icon,
     required this.isSelected,
     required this.labelStyle,
     required this.colors,
@@ -60,7 +63,6 @@ class _VibeChip extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
   final bool isSelected;
   final TextStyle labelStyle;
   final ColorScheme colors;
@@ -68,20 +70,14 @@ class _VibeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color foreground = isSelected
-        ? colors.primary
-        : colors.onSurfaceVariant;
+    final Color foreground = isSelected ? colors.primary : colors.onSurfaceVariant;
     return ChoiceChip(
       selected: isSelected,
       onSelected: (_) => onSelected(),
       showCheckmark: false,
-      avatar: Icon(icon, size: 18, color: foreground),
       label: Text(label, style: labelStyle.copyWith(color: foreground)),
-      labelPadding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: 8,
-        vertical: 6,
-      ),
+      labelPadding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.pill),
         side: BorderSide(
@@ -92,7 +88,6 @@ class _VibeChip extends StatelessWidget {
       ),
       backgroundColor: colors.surface,
       selectedColor: colors.primary.withValues(alpha: 0.12),
-      disabledColor: colors.surface,
     );
   }
 }

@@ -260,6 +260,30 @@ void _push(BuildContext context, Widget screen) {
         body: l10n.insightOptimizationBody,
       );
     case AgentInsightKind.motionSummary:
+      // Weather-driven care alerts reuse this kind; render them with
+      // conversational emoji-rich copy.
+      final String wid = insight.id;
+      if (wid == 'imminent-rain') {
+        return (title: l10n.weatherCareTitle, body: l10n.weatherCareRainImminent);
+      }
+      if (wid == 'low-visibility' || wid.startsWith('lv-hour-')) {
+        return (title: l10n.weatherCareTitle, body: l10n.weatherCareFog);
+      }
+      if (wid == 'extreme-heat' || wid.startsWith('eh-hour-') || wid.startsWith('extreme-daily-')) {
+        final double t = _double(insight, 'temperatureC', 0);
+        return (title: l10n.weatherCareTitle, body: l10n.weatherCareHeat(t.toStringAsFixed(0)));
+      }
+      if (wid == 'rain-snow-wind') {
+        return (title: l10n.weatherCareTitle, body: l10n.weatherCareRainWind);
+      }
+      if (wid == 'cold-drop' || wid.startsWith('cd-hour-') || wid.startsWith('cold-daily-')) {
+        final double t = _double(insight, 'temperatureC', 0);
+        return (title: l10n.weatherCareTitle, body: l10n.weatherCareCold(t.toStringAsFixed(0)));
+      }
+      if (wid.startsWith('severe-')) {
+        final String desc = (insight.params['alertDescription'] as String?) ?? '';
+        return (title: l10n.weatherCareTitle, body: l10n.weatherCareSevere(desc));
+      }
       // The distances are measured numbers, never estimates: the tracker
       // persists walk / run / vehicle kilometres and the day's step total, and
       // the card only restates them.

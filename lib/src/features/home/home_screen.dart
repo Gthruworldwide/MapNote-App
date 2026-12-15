@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../data/models/agent_insight.dart';
 import '../../data/models/place.dart';
 import '../../data/remote/auth_service.dart';
+import '../../core/utils/place_emoji_resolver.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_motion.dart';
@@ -70,6 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  String? _emojiFilter;
 
   /// Guards the one-time "sync on open" check for a cached session.
   bool _checkedInitialSession = false;
@@ -485,6 +487,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Widget _buildEmojiFilterBar(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    const List<String> filters = <String>['⛽', '🏠', '☕', '🛠️', '🏢', '😍', '😐', '😤'];
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 4),
+        itemCount: filters.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (BuildContext context, int index) {
+          final bool isAll = index == 0;
+          final String? value = isAll ? null : filters[index - 1];
+          final bool selected = _emojiFilter == value;
+          final String label = isAll ? '✨' : value!;
+          return ChoiceChip(
+            showCheckmark: false,
+            selected: selected,
+            onSelected: (_) {
+              Haptics.light();
+              setState(() => _emojiFilter = selected ? null : value);
+            },
+            label: Text(label, style: const TextStyle(fontSize: 18)),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            visualDensity: VisualDensity.compact,
+            backgroundColor: colors.surface,
+            selectedColor: colors.primary.withValues(alpha: 0.12),
+            side: BorderSide(
+              color: selected
+                  ? colors.primary.withValues(alpha: 0.45)
+                  : colors.outlineVariant,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  bool _matchesEmojiFilter(Place place) {
+    return PlaceEmojiResolver.matchesEmojiFilter(place, _emojiFilter);
+  }
+
   /// The block above the saved-places list: compass slot, search, location
   /// status and the AutoMotion / Smart Insights cards.
   ///
@@ -556,6 +601,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ),
+        _buildEmojiFilterBar(context),
         const LocationStatusChip(),
         // Admin Approval card for managing pending station updates.
         // Shown only for the default admin user or when admin session is unlocked.
@@ -670,43 +716,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
         // Locked places stay in the unfiltered list (still masked) and are only
         // revealed through the explicit vault unlock flow.
-        final List<Place> filtered = _query.isEmpty
-            ? places.toList()
-            : places.where((Place p) {
-                if (p.isLocked) return false;
-                // Tokenized search: split query into individual words
-                final String normalizedQuery = ArabicNormalizer.normalize(
-                  _query,
-                );
-                final List<String> queryTokens = normalizedQuery
-                    .split(RegExp(r'\s+'))
-                    .where((String t) => t.isNotEmpty)
-                    .toList();
+        final List<Place> filtered = places.where((Place p) {
+          if (_emojiFilter != null && !_matchesEmojiFilter(p)) return false;
+          if (_query.isEmpty) return true;
+          if (p.isLocked) return false;
+          // Tokenized search: split query into individual words
+          final String normalizedQuery = ArabicNormalizer.normalize(_query);
+          final List<String> queryTokens = normalizedQuery
+              .split(RegExp(r'\s+'))
+              .where((String t) => t.isNotEmpty)
+              .toList();
 
-                // If no tokens, match nothing
-                if (queryTokens.isEmpty) return false;
+          // If no tokens, match nothing
+          if (queryTokens.isEmpty) return false;
 
-                // Normalize station fields
-                final String normalizedName = ArabicNormalizer.normalize(
-                  p.name,
-                );
-                final String normalizedNotes = ArabicNormalizer.normalize(
-                  p.notes,
-                );
-                final String normalizedPlusCode = ArabicNormalizer.normalize(
-                  p.plusCode,
-                );
-                final String normalizedId = p.id.toLowerCase();
+          // Normalize station fields
+          final String normalizedName = ArabicNormalizer.normalize(p.name);
+          final String normalizedNotes = ArabicNormalizer.normalize(p.notes);
+          final String normalizedPlusCode = ArabicNormalizer.normalize(p.plusCode);
+          final String normalizedId = p.id.toLowerCase();
 
-                // A station matches if ALL query tokens exist anywhere in the fields
-                return queryTokens.every(
-                  (String token) =>
-                      normalizedName.contains(token) ||
-                      normalizedNotes.contains(token) ||
-                      normalizedPlusCode.contains(token) ||
-                      normalizedId.contains(token),
-                );
-              }).toList();
+          // A station matches if ALL query tokens exist anywhere in the fields
+          return queryTokens.every(
+            (String token) =>
+                normalizedName.contains(token) ||
+                normalizedNotes.contains(token) ||
+                normalizedPlusCode.contains(token) ||
+                normalizedId.contains(token),
+          );
+        }).toList();
 
         // If a location was parsed, sort by distance
         if (parsedLocation != null && filtered.isNotEmpty) {

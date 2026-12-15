@@ -1,4 +1,4 @@
-{
+﻿{
   "@@locale": "en",
   "appTitle": "MapNote",
   "betaBadge": "BETA",
@@ -1176,4 +1176,38 @@
       }
     }
   }
+  ,"emojiPickTitle": "Pick an emoji",
+  "quickNotesTitle": "Quick notes",
+  "quickNoteRefueled": "⛽ Refueled",
+  "quickNoteCoffee": "☕ Coffee stop",
+  "quickNoteMetContact": "🤝 Met contact",
+  "quickNoteHeavyTraffic": "🚦 Heavy traffic",
+  "quickNoteParkedHere": "🅿️ Parked here",
+  "quickNoteAdded": "Saved: {note}",
+  "@quickNoteAdded": {"placeholders": {"note": {"type": "String"}}},
+  "moodTitle": "How was this place?",
+  "moodSmooth": "😍 Smooth",
+  "moodOkay": "😐 Okay",
+  "moodCrowded": "😤 Crowded",
+  "dailyStoryTitle": "Your day story",
+  "weatherCareTitle": "Driving care",
+  "weatherCareRainImminent": "🌧️ Rain is close — check your wipers and keep a safe distance.",
+  "weatherCareFog": "🌫️ Fog ahead — slow down and turn on your fog lights.",
+  "weatherCareHeat": "☀️ {temp}° scorching heat — check radiator water and tire pressure.",
+  "@weatherCareHeat": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareRainWind": "🌧️ Rain or strong wind — drive gently and leave extra space.",
+  "weatherCareCold": "❄️ {temp}° chilly weather — warm up the car and watch for slippery roads.",
+  "@weatherCareCold": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareSevere": "⚠️ Weather alert: {desc}. Stay safe and avoid risky roads.",
+  "@weatherCareSevere": {"placeholders": {"desc": {"type": "String"}}},
+  "weatherCareFogInline": "🌫️ {temp} Foggy ahead — slow down and turn on your fog lights.",
+  "@weatherCareFogInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareRainInline": "🌧️ {temp} Rainy vibes — check your wipers and keep a safe distance.",
+  "@weatherCareRainInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareHeatInline": "☀️ {temp} Very hot — check radiator water and tire pressure.",
+  "@weatherCareHeatInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareNiceInline": "🌤️ {temp} Nice weather — perfect for a smooth drive.",
+  "@weatherCareNiceInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareRainSoon": "Rain coming soon — {details}. Check your wipers and leave space.",
+  "@weatherCareRainSoon": {"placeholders": {"details": {"type": "String"}}}
 }

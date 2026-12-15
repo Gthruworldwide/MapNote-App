@@ -2312,4 +2312,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String movementPaceBody(int activePercent, String activeKm, int steps) {
     return 'Today $activePercent% of your movement ($activeKm km) was active mobility ($steps steps).';
   }
+
+  @override
+  String get emojiPickTitle => 'Pick an emoji';
+
+  @override
+  String get quickNotesTitle => 'Quick notes';
+
+  @override
+  String get quickNoteRefueled => '⛽ Refueled';
+
+  @override
+  String get quickNoteCoffee => '☕ Coffee stop';
+
+  @override
+  String get quickNoteMetContact => '🤝 Met contact';
+
+  @override
+  String get quickNoteHeavyTraffic => '🚦 Heavy traffic';
+
+  @override
+  String get quickNoteParkedHere => '🅿️ Parked here';
+
+  @override
+  String quickNoteAdded(String note) {
+    return 'Saved: $note';
+  }
+
+  @override
+  String get moodTitle => 'How was this place?';
+
+  @override
+  String get moodSmooth => '😍 Smooth';
+
+  @override
+  String get moodOkay => '😐 Okay';
+
+  @override
+  String get moodCrowded => '😤 Crowded';
+
+  @override
+  String get dailyStoryTitle => 'Your day story';
+
+  @override
+  String get weatherCareTitle => 'Driving care';
+
+  @override
+  String get weatherCareRainImminent =>
+      '🌧️ Rain is close — check your wipers and keep a safe distance.';
+
+  @override
+  String get weatherCareFog =>
+      '🌫️ Fog ahead — slow down and turn on your fog lights.';
+
+  @override
+  String weatherCareHeat(String temp) {
+    return '☀️ $temp° scorching heat — check radiator water and tire pressure.';
+  }
+
+  @override
+  String get weatherCareRainWind =>
+      '🌧️ Rain or strong wind — drive gently and leave extra space.';
+
+  @override
+  String weatherCareCold(String temp) {
+    return '❄️ $temp° chilly weather — warm up the car and watch for slippery roads.';
+  }
+
+  @override
+  String weatherCareSevere(String desc) {
+    return '⚠️ Weather alert: $desc. Stay safe and avoid risky roads.';
+  }
+
+  @override
+  String weatherCareFogInline(String temp) {
+    return '🌫️ $temp Foggy ahead — slow down and turn on your fog lights.';
+  }
+
+  @override
+  String weatherCareRainInline(String temp) {
+    return '🌧️ $temp Rainy vibes — check your wipers and keep a safe distance.';
+  }
+
+  @override
+  String weatherCareHeatInline(String temp) {
+    return '☀️ $temp Very hot — check radiator water and tire pressure.';
+  }
+
+  @override
+  String weatherCareNiceInline(String temp) {
+    return '🌤️ $temp Nice weather — perfect for a smooth drive.';
+  }
+
+  @override
+  String weatherCareRainSoon(String details) {
+    return 'Rain coming soon — $details. Check your wipers and leave space.';
+  }
 }

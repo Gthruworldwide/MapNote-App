@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:routenote/src/core/utils/haptics.dart';
+import 'package:routenote/src/core/utils/place_emoji_resolver.dart';
 import 'package:routenote/src/core/utils/plus_code.dart';
 import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/domain/science/behavioral_models.dart';
@@ -140,12 +141,13 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     _longitudeController = TextEditingController();
     _plusCodeController = TextEditingController();
 
-    // Restore the pinned category / vibe when editing an existing place.
+    // Restore the pinned category / vibe / emoji when editing an existing place.
     final Place? editing = widget.place;
     _manualCategory = editing != null && editing.isCategoryLocked
         ? editing.category
         : null;
     _vibe = editing?.vibe;
+    _emoji = editing?.emoji;
 
     final Place? place = widget.place;
     final bool hasInitial =
@@ -432,10 +434,61 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
   /// The optional 1-Tap Vibe signal.
   PlaceVibe? _vibe;
 
+  /// User-chosen emoji badge (null = auto-infer on display/save).
+  String? _emoji;
+
   void _onNameChanged(String value) {
     // Recompute the auto-detect preview on every keystroke, and drop a stale
     // reverse-geocode suggestion.
     setState(() => _suggestion = null);
+  }
+
+  Future<void> _pickEmoji() async {
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheetContext) {
+        final ThemeData theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(AppLocalizations.of(sheetContext).emojiPickTitle,
+                    style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: PlaceEmojiResolver.pickerEmojis
+                      .map((String e) => InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => Navigator.of(sheetContext).pop(e),
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(e, style: const TextStyle(fontSize: 24)),
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    Haptics.light();
+    setState(() => _emoji = picked);
   }
 
   /// Runs the offline classifier on the text typed so far, so the picker can
@@ -505,6 +558,12 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     final Place? original = widget.place;
     final PlaceCategory category = _manualCategory ?? _autoDetectCategory();
     final bool categoryLocked = _manualCategory != null;
+    final String resolvedEmoji = (_emoji != null && _emoji!.trim().isNotEmpty)
+        ? _emoji!.trim()
+        : PlaceEmojiResolver.inferFromNameAndCategory(
+            name: _nameController.text.trim(),
+            category: category,
+          );
     final Place place = original == null
         ? Place(
             id: _uuid.v4(),
@@ -516,6 +575,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
             category: category,
             isCategoryLocked: categoryLocked,
             vibe: _vibe,
+            emoji: resolvedEmoji,
           )
         : original.copyWith(
             name: _nameController.text.trim(),
@@ -526,6 +586,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
             isCategoryLocked: categoryLocked,
             clearVibe: _vibe == null,
             vibe: _vibe,
+            emoji: resolvedEmoji,
           );
 
     final bool hasWorkTag = _nameController.text.toLowerCase().contains('#work') ||
@@ -663,19 +724,53 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
           padding: const EdgeInsets.all(16),
           children: <Widget>[
             // 1. Name and quick category tags.
-            TextFormField(
-              controller: _nameController,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: l10n.fieldName,
-                hintText: l10n.fieldNameHint,
-                prefixIcon: const Icon(Icons.label_outline),
-              ),
-              validator: (String? value) =>
-                  (value == null || value.trim().isEmpty)
-                  ? l10n.nameRequired
-                  : null,
-              onChanged: _onNameChanged,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _pickEmoji,
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    margin: const EdgeInsetsDirectional.only(end: 12, top: 4),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        (_emoji != null && _emoji!.trim().isNotEmpty)
+                            ? _emoji!
+                            : PlaceEmojiResolver.inferFromNameAndCategory(
+                                name: _nameController.text,
+                                category: _manualCategory ?? _autoDetectCategory(),
+                              ),
+                        style: const TextStyle(fontSize: 26),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: TextFormField(
+                    controller: _nameController,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: l10n.fieldName,
+                      hintText: l10n.fieldNameHint,
+                      prefixIcon: const Icon(Icons.label_outline),
+                    ),
+                    validator: (String? value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? l10n.nameRequired
+                        : null,
+                    onChanged: _onNameChanged,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             _buildCategorySection(l10n),
@@ -777,8 +872,8 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 18),
-            Text(l10n.vibeTitle, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 16),
+            Text(l10n.moodTitle, style: theme.textTheme.titleSmall),
             const SizedBox(height: 10),
             VibeChipSelector(
               vibe: _vibe,

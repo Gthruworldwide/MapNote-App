@@ -472,7 +472,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Café'), findsOneWidget);
 
-    await tester.tap(find.text('Positive'));
+    await tester.tap(find.text('😍 Smooth'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Save'));

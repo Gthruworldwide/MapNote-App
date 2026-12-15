@@ -1,4 +1,4 @@
-{
+﻿{
   "@@locale": "ar",
   "appTitle": "MapNote",
   "betaBadge": "BETA",
@@ -1144,4 +1144,38 @@
       }
     }
   }
+  ,"emojiPickTitle": "اختار إيموجي",
+  "quickNotesTitle": "ملاحظات سريعة",
+  "quickNoteRefueled": "⛽ فولت بنزين",
+  "quickNoteCoffee": "☕ خدت قهوتي",
+  "quickNoteMetContact": "🤝 قابلت المسؤول",
+  "quickNoteHeavyTraffic": "🚦 زحمة جداً",
+  "quickNoteParkedHere": "🅿️ ركنت هنا",
+  "quickNoteAdded": "اتحفظت: {note}",
+  "@quickNoteAdded": {"placeholders": {"note": {"type": "String"}}},
+  "moodTitle": "إيه إحساس المكان؟",
+  "moodSmooth": "😍 رايق",
+  "moodOkay": "😐 عادي",
+  "moodCrowded": "😤 زحمة",
+  "dailyStoryTitle": "حكاية يومك",
+  "weatherCareTitle": "نصيحة سواقة",
+  "weatherCareRainImminent": "🌧️ مطر قريب — اطمن على المسّاحات وسيب مسافة أمان.",
+  "weatherCareFog": "🌫️ شبورة قدامك — هدّي السرعة وشغّل النور الضبابي.",
+  "weatherCareHeat": "☀️ {temp}° جو حر جداً — راجع مية الردياتير وضغط الكاوتش.",
+  "@weatherCareHeat": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareRainWind": "🌧️ مطر أو ريح قوي — سوّق بهدوء وسيب مسافة زيادة.",
+  "weatherCareCold": "❄️ {temp}° جو ساقع — سخّن العربية وخد بالك من الطرق الزلقة.",
+  "@weatherCareCold": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareSevere": "⚠️ تنبيه جوّي: {desc}. خليك في الأمان وابعد عن الطرق الخطرة.",
+  "@weatherCareSevere": {"placeholders": {"desc": {"type": "String"}}},
+  "weatherCareFogInline": "🌫️ {temp} شبورة قدامك — هدّي السرعة وشغّل النور الضبابي.",
+  "@weatherCareFogInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareRainInline": "🌧️ {temp} مطر قريب — اطمن على المسّاحات وسيب مسافة أمان.",
+  "@weatherCareRainInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareHeatInline": "☀️ {temp} جو حر جداً — راجع مية الردياتير وضغط الكاوتش.",
+  "@weatherCareHeatInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareNiceInline": "🌤️ {temp} الجو رايق ومناسب للسواقة.",
+  "@weatherCareNiceInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherCareRainSoon": "مطر جاي كمان شوية — {details}. اطمن على المسّاحات وسيب مسافة.",
+  "@weatherCareRainSoon": {"placeholders": {"details": {"type": "String"}}}
 }
