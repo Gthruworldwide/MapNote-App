@@ -12,6 +12,7 @@ import '../../data/models/daily_gps_summary.dart';
 import '../../data/models/live_area_state.dart';
 import '../../data/models/place.dart';
 import '../../providers/app_providers.dart';
+import '../../services/weather_service.dart';
 import '../add_place/add_place_screen.dart';
 import '../place_detail/place_detail_screen.dart';
 
@@ -84,9 +85,9 @@ class AutoMotionScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
-          LiveCurrentAreaCard(state: liveArea),
-          const SizedBox(height: 16),
           _DriverModeCard(state: state),
+          const SizedBox(height: 16),
+          LiveCurrentAreaCard(state: liveArea),
           const SizedBox(height: 16),
           EcoDrivingDashboardCard(ecoScore: ref.watch(ecoScoreModelProvider)),
           const SizedBox(height: 16),
@@ -569,6 +570,14 @@ class LiveCurrentAreaCardState extends ConsumerState<LiveCurrentAreaCard> {
             _formatTime(context, area.arrivedAt.toLocal()),
           );
 
+    final AsyncValue<WeatherPayload?>? weatherAsync = area == null
+        ? null
+        : ref.watch(weatherPayloadProvider((
+            lat: area.latitude,
+            lon: area.longitude,
+            language: Localizations.localeOf(context).languageCode,
+          )));
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -607,6 +616,8 @@ class LiveCurrentAreaCardState extends ConsumerState<LiveCurrentAreaCard> {
             ),
             const SizedBox(height: 10),
             Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 10),
+            _LiveAreaWeatherRow(weatherAsync: weatherAsync),
             const SizedBox(height: 12),
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -652,6 +663,11 @@ class LiveCurrentAreaCardState extends ConsumerState<LiveCurrentAreaCard> {
         forceResolve: true,
         locale: locale,
       );
+      ref.invalidate(weatherPayloadProvider((lat: pos.latitude, lon: pos.longitude, language: locale)));
+      final LiveAreaState? area = ref.read(liveAreaStateProvider).value;
+      if (area != null) {
+        ref.invalidate(weatherPayloadProvider((lat: area.latitude, lon: area.longitude, language: locale)));
+      }
     } catch (_) {
       // Best-effort manual refresh.
     }
@@ -675,6 +691,57 @@ class LiveCurrentAreaCardState extends ConsumerState<LiveCurrentAreaCard> {
       initialName: area.areaName,
       initialMode: LocationEntryMode.manual,
     )));
+  }
+}
+
+
+class _LiveAreaWeatherRow extends StatelessWidget {
+  const _LiveAreaWeatherRow({required this.weatherAsync});
+  final AsyncValue<WeatherPayload?>? weatherAsync;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final Color muted = theme.colorScheme.onSurfaceVariant;
+    if (weatherAsync == null) {
+      return Text('🌤️ ${l10n.weather_unavailable}', style: theme.textTheme.bodyMedium?.copyWith(color: muted));
+    }
+    return weatherAsync!.when(
+      data: (WeatherPayload? payload) {
+        final CurrentConditions? current = payload?.currentConditions;
+        if (current == null) {
+          return Text('🌤️ ${l10n.weather_unavailable}', style: theme.textTheme.bodyMedium?.copyWith(color: muted));
+        }
+        return Text(
+          _weatherLine(l10n, current),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface, height: 1.35),
+        );
+      },
+      loading: () => Row(
+        children: <Widget>[
+          SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.primary)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(l10n.weather_loading, style: theme.textTheme.bodyMedium?.copyWith(color: muted))),
+        ],
+      ),
+      error: (_, _) => Text('🌤️ ${l10n.weather_unavailable}', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+    );
+  }
+
+  static String _weatherLine(AppLocalizations l10n, CurrentConditions current) {
+    final String t = '${current.temperature.toStringAsFixed(0)}°';
+    final String lower = current.phrase.toLowerCase();
+    final bool fog = lower.contains('fog') || lower.contains('mist') || lower.contains('haze') || lower.contains('dust');
+    final bool rain = lower.contains('rain') || lower.contains('drizzle') || lower.contains('shower') || lower.contains('thunder');
+    final bool hot = current.temperature >= 35;
+    final bool nice = current.temperature >= 18 && current.temperature <= 30 && !rain && !fog;
+    if (fog) return l10n.weatherCareFogInline(t);
+    if (rain) return l10n.weatherCareRainInline(t);
+    if (hot) return l10n.weatherCareHeatInline(t);
+    if (nice) return l10n.weatherCareNiceInline(t);
+    final String lead = rain ? '🌧️' : fog ? '🌫️' : (current.temperature >= 30 ? '☀️' : '🌤️');
+    return '$lead $t ${current.phrase}';
   }
 }
 

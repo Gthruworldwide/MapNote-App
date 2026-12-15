@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +13,8 @@ import 'package:routenote/src/data/local/auto_motion_data_source.dart';
 import 'package:routenote/src/data/local/hive_database.dart';
 import 'package:routenote/src/data/models/daily_gps_summary.dart';
 import 'package:routenote/src/features/automotion/automotion_screen.dart';
+import 'package:routenote/src/data/models/live_area_state.dart';
+import 'package:routenote/src/services/weather_service.dart';
 import 'package:routenote/src/features/home/widgets/auto_motion_card.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/app_health_logger.dart';
@@ -176,6 +178,43 @@ void main() {
     expect(find.text('36.0'), findsOneWidget); // current speed headline
     expect(find.text('1.00 km'), findsOneWidget); // today's distance
     expect(find.text('36.0 km/h'), findsOneWidget); // today's max speed
+  });
+
+  testWidgets('dashboard order is driver mode then live area then driving score with weather', (WidgetTester tester) async {
+    await tester.runAsync(() => settingsBox.put('enable_auto_motion', true));
+    final _ScriptedMotion motion = _ScriptedMotion(_SilentStore(motionBox));
+    final LiveAreaState live = LiveAreaState(
+      areaName: 'Cairo',
+      emoji: '📍',
+      arrivedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 10)),
+      latitude: 30.0,
+      longitude: 31.0,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+    const WeatherPayload weather = WeatherPayload(
+      CurrentConditions(phrase: 'Clear sky', temperature: 18, realFeel: 18, visibility: 10, windSpeed: 5, windGust: 8, hasPrecipitation: false),
+      null,
+      null,
+      null,
+      <SevereAlert>[],
+    );
+
+    await pump(tester, motion, extraOverrides: <Override>[
+      liveAreaControllerProvider.overrideWithValue(null),
+      liveAreaStateProvider.overrideWith((ref) => Stream<LiveAreaState?>.value(live)),
+      weatherPayloadProvider.overrideWith((ref, args) async => weather),
+    ]);
+
+    expect(find.text('Driver mode'), findsOneWidget);
+    expect(find.byType(LiveCurrentAreaCard), findsOneWidget);
+    expect(find.textContaining('Cairo'), findsOneWidget);
+      expect(find.text('Trip driving score'), findsOneWidget);
+
+    final double driverY = tester.getTopLeft(find.text('Driver mode')).dy;
+    final double liveY = tester.getTopLeft(find.byType(LiveCurrentAreaCard)).dy;
+    final double scoreY = tester.getTopLeft(find.text('Trip driving score')).dy;
+    expect(driverY < liveY, isTrue);
+    expect(liveY < scoreY, isTrue);
   });
 
   testWidgets('trip history lists stored days newest-first', (
@@ -461,3 +500,6 @@ void main() {
     },
   );
 }
+
+
+

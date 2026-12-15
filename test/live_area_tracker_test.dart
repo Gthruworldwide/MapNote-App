@@ -12,6 +12,7 @@ import 'package:routenote/src/features/automotion/automotion_screen.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/area_resolver_service.dart';
 import 'package:routenote/src/services/live_area_tracker.dart';
+import 'package:routenote/src/services/weather_service.dart';
 import 'package:geocoding/geocoding.dart' as geo;
 
 Place _place({required String id, required String name, required double lat, required double lon}) {
@@ -73,7 +74,6 @@ void main() {
       expect(first!.savedPlaceId, 'home');
       expect(first.arrivedAt, DateTime.utc(2026, 12, 15, 12, 0));
 
-      // Move a tiny amount (<150m) -> no re-resolve, arrivedAt preserved.
       now = DateTime.utc(2026, 12, 15, 12, 30);
       final LiveAreaState? second = await tracker.handlePosition(
         latitude: 30.0001,
@@ -83,7 +83,6 @@ void main() {
       expect(second, isNotNull);
       expect(second!.arrivedAt, DateTime.utc(2026, 12, 15, 12, 0));
       expect(second.savedPlaceId, 'home');
-      // No geocode needed because saved place match was used / or throttled.
       expect(resolveCalls, 0);
     });
 
@@ -94,7 +93,6 @@ void main() {
       final DateTime firstArrived = tracker.state!.arrivedAt;
       expect(firstArrived, DateTime.utc(2026, 12, 15, 12, 0));
 
-      // Move far away (>=150m) to a different area.
       now = DateTime.utc(2026, 12, 15, 12, 45);
       await tracker.handlePosition(latitude: 30.01, longitude: 31.01, places: places);
       final LiveAreaState? changed = tracker.state;
@@ -103,7 +101,6 @@ void main() {
       expect(changed.arrivedAt, DateTime.utc(2026, 12, 15, 12, 45));
       expect(changed.arrivedAt, isNot(firstArrived));
 
-      // Simulate restart by creating a new tracker on same box.
       final LiveAreaTracker restarted = LiveAreaTracker(
         box: box,
         areaResolver: AreaResolverService(cacheBox: null, geocode: (lat, lon) async => <geo.Placemark>[]),
@@ -115,7 +112,7 @@ void main() {
     });
   });
 
-  testWidgets('LiveCurrentAreaCard shows area, stay duration, and action', (WidgetTester tester) async {
+  testWidgets('LiveCurrentAreaCard shows area, stay duration, weather and action', (WidgetTester tester) async {
     final LiveAreaState state = LiveAreaState(
       areaName: '6th of October',
       emoji: '📍',
@@ -124,10 +121,26 @@ void main() {
       longitude: 31.0,
       lastUpdatedAt: DateTime.now().toUtc(),
     );
+    const WeatherPayload payload = WeatherPayload(
+      CurrentConditions(
+        phrase: 'Clear sky',
+        temperature: 18,
+        realFeel: 18,
+        visibility: 10,
+        windSpeed: 5,
+        windGust: 8,
+        hasPrecipitation: false,
+      ),
+      null,
+      null,
+      null,
+      <SevereAlert>[],
+    );
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
         liveAreaTrackerProvider.overrideWith((ref) async => throw UnimplementedError()),
+        weatherPayloadProvider.overrideWith((ref, args) async => payload),
       ],
       child: MaterialApp(
         localizationsDelegates: const [
@@ -140,9 +153,10 @@ void main() {
         home: Scaffold(body: LiveCurrentAreaCard(state: state)),
       ),
     ));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('6th of October'), findsOneWidget);
+    expect(find.textContaining('18°'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsOneWidget);
     expect(find.textContaining('Save this place'), findsOneWidget);
   });
