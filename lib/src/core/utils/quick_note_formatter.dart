@@ -9,7 +9,10 @@
     final String stamp =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} '
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    return '$emoji $note · $stamp';
+    final String cleanNote = note.trim();
+    final bool alreadyPrefixed = cleanNote.startsWith(emoji);
+    final String body = alreadyPrefixed ? cleanNote : '$emoji $cleanNote';
+    return '$body · $stamp';
   }
 
   static String append({

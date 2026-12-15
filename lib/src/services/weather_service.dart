@@ -34,6 +34,11 @@ Future<http.Response> _fetch({
   required Uri azureUri,
   required Map<String, dynamic> openMeteoParams,
 }) async {
+  const Map<String, String> headers = <String, String>{
+    'Accept': 'application/json',
+    'User-Agent': 'MapNote/1.0 (+https://github.com/Gthruworldwide/MapNote-App)',
+  };
+
   if (await _hasUsableKey()) {
     try {
       final key = await _loadAzureKey();
@@ -48,7 +53,7 @@ Future<http.Response> _fetch({
         path: azureUri.path,
         queryParameters: params,
       );
-      final resp = await http.get(uri, headers: {'Accept': 'application/json'});
+      final resp = await http.get(uri, headers: headers);
       if (resp.statusCode == 200) return resp;
       if (resp.statusCode == 429) {
         debugPrint('Azure rate-limited, falling back to Open-Meteo');
@@ -61,20 +66,17 @@ Future<http.Response> _fetch({
   }
 
   // Open-Meteo fallback - build URI with all params
-  final uri = Uri(
-    scheme: 'https',
-    host: 'api.open-meteo.com',
-    path: '/v1/forecast',
-    queryParameters: {
-      'latitude': openMeteoParams['latitude']?.toString() ?? '',
-      'longitude': openMeteoParams['longitude']?.toString() ?? '',
-      'current_weather': (openMeteoParams['current_weather'] ?? 0).toString(),
-      'hourly': openMeteoParams['hourly'] ?? '',
-      'daily': openMeteoParams['daily'] ?? '',
-      'timezone': 'UTC',
-    },
-  );
-  final resp = await http.get(uri, headers: {'Accept': 'application/json'});
+  final query = <String, String>{};
+  openMeteoParams.forEach((String k, dynamic v) {
+    if (v == null) return;
+    final String value = v.toString();
+    if (value.isEmpty) return;
+    query[k] = value;
+  });
+  query.putIfAbsent('timezone', () => 'auto');
+  final uri = Uri.https('api.open-meteo.com', '/v1/forecast', query);
+  debugPrint('Open-Meteo fallback: $uri');
+  final resp = await http.get(uri, headers: headers);
   return resp;
 }
 
@@ -448,16 +450,67 @@ bool _isPrecipitationWeatherCode(int code) =>
      85, 86, 95, 96, 99].contains(code);
 
 CurrentConditions _parseCurrentConditionsFromOpenMeteo(Map<String, dynamic> data) {
-  final cw = data['current_weather'] as Map<String, dynamic>? ?? {};
-  return CurrentConditions(
-    phrase: _openMeteoWeatherCodeToPhrase((cw['weathercode'] as int?) ?? 0),
-    temperature: _parseNum(cw['temperature']),
-    realFeel: _parseNum(cw['realFeelTemperature'] ?? cw['temperature']),
-    visibility: _parseNum(cw['visibility']),
-    windSpeed: _parseNum(cw['windspeed']),
-    windGust: _parseNum(cw['windgusts']),
-    hasPrecipitation: _isPrecipitationWeatherCode(cw['weathercode'] as int),
+  // New Open-Meteo "current" block (preferred) or legacy "current_weather".
+  final Map<String, dynamic> cw = (data['current'] as Map<String, dynamic>?) ??
+      (data['current_weather'] as Map<String, dynamic>?) ??
+      const <String, dynamic>{};
+
+  final int weatherCode = _parseNum(cw['weather_code'] ?? cw['weathercode']).toInt();
+  final double temperature = _parseNum(cw['temperature_2m'] ?? cw['temperature']);
+  final double realFeel = _parseNum(
+    cw['apparent_temperature'] ?? cw['realFeelTemperature'] ?? cw['temperature_2m'] ?? cw['temperature'],
   );
+  final double windSpeed = _parseNum(cw['wind_speed_10m'] ?? cw['windspeed']);
+  final double windGust = _parseNum(cw['wind_gusts_10m'] ?? cw['windgusts']);
+
+  // Visibility/precip are not in the "current" block in the requested shape;
+  // fall back to the nearest hourly value when present.
+  double visibilityKm = 10.0;
+  bool hasPrecip = _isPrecipitationWeatherCode(weatherCode);
+  final dynamic hourly = data['hourly'];
+  if (hourly is Map<String, dynamic>) {
+    final List<dynamic> times = (hourly['time'] as List<dynamic>?) ?? const <dynamic>[];
+    final List<dynamic> vis = (hourly['visibility'] as List<dynamic>?) ?? const <dynamic>[];
+    final List<dynamic> precipProb =
+        (hourly['precipitation_probability'] as List<dynamic>?) ?? const <dynamic>[];
+    final int idx = _nearestHourlyIndex(times);
+    if (idx >= 0 && idx < vis.length) {
+      // Open-Meteo visibility is in meters.
+      visibilityKm = _parseNum(vis[idx]) / 1000.0;
+    }
+    if (idx >= 0 && idx < precipProb.length) {
+      hasPrecip = hasPrecip || _parseNum(precipProb[idx]) >= 50;
+    }
+  }
+
+  return CurrentConditions(
+    phrase: _openMeteoWeatherCodeToPhrase(weatherCode),
+    temperature: temperature,
+    realFeel: realFeel,
+    visibility: visibilityKm,
+    windSpeed: windSpeed,
+    windGust: windGust,
+    hasPrecipitation: hasPrecip,
+  );
+}
+
+int _nearestHourlyIndex(List<dynamic> times) {
+  if (times.isEmpty) return -1;
+  final DateTime now = DateTime.now().toUtc();
+  int best = 0;
+  Duration bestDiff = const Duration(days: 999);
+  for (int i = 0; i < times.length; i++) {
+    final Object? t = times[i];
+    if (t is! String) continue;
+    final DateTime? dt = DateTime.tryParse(t);
+    if (dt == null) continue;
+    final Duration diff = dt.toUtc().difference(now).abs();
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = i;
+    }
+  }
+  return best;
 }
 
 // --- Coordinate bucketing ---
@@ -539,11 +592,13 @@ Future<CurrentConditions> _fetchAndParseCurrentConditions(
   }
   final omResp = await _fetch(
     azureUri: uri,
-    openMeteoParams: {
-      'latitude': lat, 'longitude': lon,
-      'current_weather': true, 'hourly':
-          'temperature_2m,weathercode,precipitation,visibility,winddirection,windspeed_10m',
-      'timezone': 'UTC',
+    openMeteoParams: <String, dynamic>{
+      'latitude': lat,
+      'longitude': lon,
+      'current': 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m',
+      'hourly': 'precipitation_probability,visibility',
+      'daily': 'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      'timezone': 'auto',
     },
   );
   if (omResp.statusCode == 200) return _parseCurrentConditionsFromOpenMeteo(jsonDecode(omResp.body));

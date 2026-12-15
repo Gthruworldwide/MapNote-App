@@ -77,9 +77,8 @@ class NearbyStationsCard extends ConsumerWidget {
                                     style: theme.textTheme.bodySmall,
                                   ),
                                   TextSpan(
-                                    text: l10n.nearbyStationDistance(
-                                      distance.toStringAsFixed(1),
-                                    ),
+                                    text:
+                                        ' - \u2066${distance.toStringAsFixed(1)} ${l10n.kmUnit}\u2069',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
