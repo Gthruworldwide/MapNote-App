@@ -1151,20 +1151,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use cloud geocoding for richer place names when online';
 
   @override
-  String get weather_azureMapsApiKey => 'Azure Maps API Key';
-
-  @override
-  String get weather_azureMapsApiKeySubtitle =>
-      'Enter your Azure Maps subscription key for weather data';
-
-  @override
-  String get weather_azureMapsKeyConfigured => 'Azure Maps key is configured';
-
-  @override
-  String get weather_azureMapsKeyNotConfigured =>
-      'Azure Maps key not configured - using Open-Meteo fallback';
-
-  @override
   String get weather_unknown => 'Unknown';
 
   @override

@@ -1150,20 +1150,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'استخدام الخدمة السحابية لجلب أسماء الأماكن بدقة عند توفر الإنترنت';
 
   @override
-  String get weather_azureMapsApiKey => 'مفتاح Azure Maps';
-
-  @override
-  String get weather_azureMapsApiKeySubtitle =>
-      'أدخل مفتاح اشتراك Azure Maps للحصول على بيانات الطقس';
-
-  @override
-  String get weather_azureMapsKeyConfigured => 'تم تكوين مفتاح Azure Maps';
-
-  @override
-  String get weather_azureMapsKeyNotConfigured =>
-      'لا توجد Schlüssel Azure Maps - سيتم استخدام السقوطback Open-Meteo';
-
-  @override
   String get weather_unknown => 'غير معروف';
 
   @override

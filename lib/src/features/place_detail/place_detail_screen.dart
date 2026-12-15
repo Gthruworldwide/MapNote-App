@@ -37,9 +37,7 @@ import 'package:routenote/src/services/weather_service.dart';
 class PlaceDetailScreen extends ConsumerWidget {
   const PlaceDetailScreen({super.key, required this.placeId});
 
-  // Weather data is accessed through the place detail widget's build context
-  // via WeatherPayload from the weather service; weatherServiceProvider is
-  // not directly used in the widget build method.
+  // Weather data is loaded via weatherPayloadProvider (Open-Meteo).
 
   final String placeId;
 
@@ -1079,17 +1077,29 @@ class _WeatherSummaryCard extends ConsumerWidget {
                 ),
               ),
             ] else ...<Widget>[
-              Row(
-                children: <Widget>[
-                  Icon(Icons.cloud_off_outlined, size: 16, color: textMuted),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.weather_unavailable,
-                      style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
-                    ),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => ref.invalidate(weatherPayloadProvider((
+                  lat: place.latitude,
+                  lon: place.longitude,
+                  language: language,
+                ))),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(Icons.cloud_off_outlined, size: 16, color: textMuted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          l10n.weather_unavailable,
+                          style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                        ),
+                      ),
+                      Icon(Icons.refresh, size: 16, color: textMuted),
+                    ],
                   ),
-                ],
+                ),
               ),
             ],
             if (imminentRainPhrase != null) ...<Widget>[

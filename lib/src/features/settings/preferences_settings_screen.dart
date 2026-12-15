@@ -220,27 +220,6 @@ class PreferencesSettingsScreen extends ConsumerWidget {
             ),
           ],
           const Divider(height: 24),
-          // Azure Maps API Key setting
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.map_outlined),
-            title: Text(l10n.weather_azureMapsApiKey),
-            subtitle: Text(l10n.weather_azureMapsApiKeySubtitle),
-            trailing: const Icon(Icons.info_outlined),
-            enabled: false, // read-only; user can configure via environment var at build time
-            onTap: () {
-              // Show a snackbar with the current status.
-              final hasKey = ref.watch(weatherServiceProvider) != null && ref.watch(weatherServiceProvider)!.isNotEmpty;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(
-                  hasKey
-                      ? l10n.weather_azureMapsKeyConfigured
-                      : l10n.weather_azureMapsKeyNotConfigured,
-                )),
-              );
-            },
-          ),
-          const Divider(height: 24),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.delete_sweep_outlined),

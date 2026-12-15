@@ -2149,30 +2149,6 @@ abstract class AppLocalizations {
   /// **'Use cloud geocoding for richer place names when online'**
   String get cloudGeocodingSubtitle;
 
-  /// No description provided for @weather_azureMapsApiKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Azure Maps API Key'**
-  String get weather_azureMapsApiKey;
-
-  /// No description provided for @weather_azureMapsApiKeySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your Azure Maps subscription key for weather data'**
-  String get weather_azureMapsApiKeySubtitle;
-
-  /// No description provided for @weather_azureMapsKeyConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'Azure Maps key is configured'**
-  String get weather_azureMapsKeyConfigured;
-
-  /// No description provided for @weather_azureMapsKeyNotConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'Azure Maps key not configured - using Open-Meteo fallback'**
-  String get weather_azureMapsKeyNotConfigured;
-
   /// No description provided for @weather_unknown.
   ///
   /// In en, this message translates to:

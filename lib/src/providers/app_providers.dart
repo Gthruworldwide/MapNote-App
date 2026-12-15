@@ -3187,12 +3187,6 @@ final Provider<MotionSnapshot> todayMotionSnapshotProvider =
       );
     });
 
-/// Azure Maps API key provider — configured at build time via environment
-/// variable or left null when the key is not set.
-final Provider<String?> weatherServiceProvider =
-    Provider<String?>((Ref ref) => null);
-
-
 /// Resolves coordinates to human-readable area/neighborhood names (offline-first).
 final FutureProvider<AreaResolverService> areaResolverServiceProvider =
     FutureProvider<AreaResolverService>((Ref ref) async {
@@ -3203,8 +3197,9 @@ final FutureProvider<AreaResolverService> areaResolverServiceProvider =
     return AreaResolverService();
   }
 });
-/// Current weather payload from the weather service for a coordinate/language key.
-/// Uses Open-Meteo fallback when no Azure Maps key is configured.
+
+/// Current weather payload from Open-Meteo for a coordinate/language key.
+/// The record key is value-equal, so the same location/language reuses one request.
 final weatherPayloadProvider = FutureProvider.family<
     WeatherPayload?, ({double lat, double lon, String language})>(
   (Ref ref, ({double lat, double lon, String language}) args) async {
@@ -3214,7 +3209,14 @@ final weatherPayloadProvider = FutureProvider.family<
         lon: args.lon,
         language: args.language,
       );
-    } catch (_) {
+    } catch (e, st) {
+      AppLogger.log(
+        category: 'WEATHER',
+        message: 'Open-Meteo fetch failed',
+        level: LogLevel.warning,
+        error: e,
+        stackTrace: st,
+      );
       return null;
     }
   },
