@@ -203,6 +203,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionPreferences => 'Preferences';
 
   @override
+  String get settingsAccountSubtitle =>
+      'Sign in, sync places, and manage cloud backup';
+
+  @override
+  String get settingsLocationSubtitle =>
+      'Location permission, tracking, and Smart AutoMotion';
+
+  @override
+  String get settingsPreferencesSubtitle =>
+      'Smart Insights, Cloud AI suggestions, and app behavior';
+
+  @override
   String get appearance => 'Appearance';
 
   @override
@@ -2122,7 +2134,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get stationShareWhatsappDriver => 'Share via WhatsApp (driver)';
+  String get stationShareWhatsappDriver => 'Share via WhatsApp';
 
   @override
   String get stationCopyFormattedText => 'Copy full formatted text';

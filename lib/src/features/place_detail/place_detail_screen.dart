@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -200,7 +201,7 @@ class PlaceDetailScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: () => _shareViaWhatsApp(context, ref, l10n, place),
+          onPressed: () => _sharePlace(l10n, place),
           icon: const Icon(Icons.chat_outlined),
           label: Text(l10n.stationShareWhatsappDriver),
           style: OutlinedButton.styleFrom(foregroundColor: AppColors.whatsapp),
@@ -614,14 +615,10 @@ class PlaceDetailScreen extends ConsumerWidget {
         .navigateWithWaze(place.latitude, place.longitude);
   }
 
-  /// Shares station name, ID, and Google Maps location link via WhatsApp.
+  /// Shares station name, ID, and Google Maps location link via the system
+  /// share sheet so the user can pick WhatsApp, WhatsApp Business, or any app.
   /// Does NOT include manager names, phone numbers, or other personal details.
-  Future<void> _shareViaWhatsApp(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-    Place place,
-  ) async {
+  Future<void> _sharePlace(AppLocalizations l10n, Place place) async {
     final String googleMapsLink =
         'https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}';
 
@@ -631,19 +628,7 @@ class PlaceDetailScreen extends ConsumerWidget {
       googleMapsLink,
     );
 
-    final Uri whatsappUri = Uri.parse(
-      'whatsapp://send?text=${Uri.encodeComponent(message)}',
-    );
-
-    if (await canLaunchUrl(whatsappUri)) {
-      await launchUrl(whatsappUri);
-    } else {
-      // Fallback to web WhatsApp
-      final Uri webUri = Uri.parse(
-        'https://wa.me/?text=${Uri.encodeComponent(message)}',
-      );
-      await launchUrl(webUri, mode: LaunchMode.externalApplication);
-    }
+    await SharePlus.instance.share(ShareParams(text: message));
   }
 
   /// Confirms place deletion.

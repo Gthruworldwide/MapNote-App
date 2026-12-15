@@ -204,6 +204,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sectionPreferences => 'التفضيلات';
 
   @override
+  String get settingsAccountSubtitle =>
+      'تسجيل الدخول ومزامنة الأماكن وإدارة النسخ الاحتياطي السحابي';
+
+  @override
+  String get settingsLocationSubtitle =>
+      'إذن الموقع وتتبع المسار وAutoMotion الذكي';
+
+  @override
+  String get settingsPreferencesSubtitle =>
+      'الرؤى الذكية واقتراحات الذكاء السحابي وسلوك التطبيق';
+
+  @override
   String get appearance => 'المظهر';
 
   @override
@@ -2130,7 +2142,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get stationShareWhatsappDriver => 'مشاركة عبر WhatsApp (للسائق)';
+  String get stationShareWhatsappDriver => 'مشاركة عبر واتساب';
 
   @override
   String get stationCopyFormattedText => 'نسخ النص المنسق الكامل';

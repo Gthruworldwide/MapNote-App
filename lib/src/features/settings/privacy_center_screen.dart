@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
-import 'account_settings_screen.dart';
-import 'location_settings_screen.dart';
-import 'preferences_settings_screen.dart';
 
 // Export format options for the privacy center screen.
 enum ExportFormat { csv, json }
 
-// Privacy & Data center screen — edition-aware checklist of what data
-// the app collects and how it's used, with actions to export or delete
-// local/cloud data independently.
+// Privacy & Data center — data controls only: export motion data, delete local
+// or cloud data, and disconnect Google. Account, location, and preferences
+// navigation lives in SettingsScreen.
 class PrivacyCenterScreen extends StatelessWidget {
   const PrivacyCenterScreen({super.key});
 
@@ -34,66 +31,6 @@ class PrivacyCenterScreen extends StatelessWidget {
                   icon: Icons.security_outlined,
                   title: l10n.sectionPrivacyData,
                   subtitle: l10n.sectionPrivacyDataSubtitle,
-                ),
-                const SizedBox(height: 24),
-
-                // --- Location ---
-                _SettingTile(
-                  leading: Icons.my_location_rounded,
-                  title: l10n.locationPermissionTitle,
-                  subtitle: l10n.locationPermissionMessage,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(context, const LocationSettingsScreen()),
-                ),
-                const SizedBox(height: 8),
-
-                // --- Motion sensors ---
-                _SettingTile(
-                  leading: Icons.directions_run_rounded,
-                  title: l10n.smartAutoMotionTitle,
-                  subtitle: l10n.smartAutoMotionSubtitle,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(context, const LocationSettingsScreen()),
-                ),
-                const SizedBox(height: 8),
-
-                // --- Contacts ---
-                _SettingTile(
-                  leading: Icons.person_outlined,
-                  title: l10n.sectionAccount,
-                  subtitle: l10n.signInWithGoogle,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(context, const AccountSettingsScreen()),
-                ),
-                const SizedBox(height: 8),
-
-                // --- Google Drive ---
-                _SettingTile(
-                  leading: Icons.cloud_rounded,
-                  title: l10n.sectionSync,
-                  subtitle: l10n.syncNow,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(context, const AccountSettingsScreen()),
-                ),
-                const SizedBox(height: 8),
-
-                // --- Cloud AI ---
-                _SettingTile(
-                  leading: Icons.smart_toy_rounded,
-                  title: l10n.smartInsightsCloudAi,
-                  subtitle: l10n.smartInsightsCloudAiSubtitle,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(context, const PreferencesSettingsScreen()),
-                ),
-                const SizedBox(height: 8),
-
-                // --- Analytics ---
-                _SettingTile(
-                  leading: Icons.remove_circle_outlined,
-                  title: l10n.sectionSmartInsights,
-                  subtitle: l10n.smartInsightsTitle,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(context, const PreferencesSettingsScreen()),
                 ),
                 const SizedBox(height: 24),
 
@@ -160,14 +97,6 @@ class PrivacyCenterScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  /// Opens a drill-down settings screen. Every chevroned tile must navigate:
-  /// an inert tile with a chevron reads as a broken row.
-  void _push(BuildContext context, Widget screen) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => screen),
     );
   }
 
@@ -365,42 +294,6 @@ class _SectionHeader extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// A standard setting tile with leading icon, title, subtitle, and trailing arrow.
-class _SettingTile extends StatelessWidget {
-  const _SettingTile({
-    required this.leading,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
-    required this.onTap,
-  });
-
-  final IconData leading;
-  final String title;
-  final String subtitle;
-  final Widget trailing;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Icon(leading, color: Theme.of(context).colorScheme.primary),
-        title: Text(title, style: Theme.of(context).textTheme.bodyLarge),
-        subtitle: Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        trailing: trailing,
-        onTap: onTap,
-      ),
     );
   }
 }

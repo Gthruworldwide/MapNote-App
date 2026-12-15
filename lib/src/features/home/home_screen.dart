@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/models/place.dart';
 import '../../data/remote/auth_service.dart';
@@ -260,7 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Opens a Quick Actions bottom sheet on long-press.
   ///
-  /// Provides quick access to WhatsApp sharing, copy formatted text,
+  /// Provides quick access to system sharing, copy formatted text,
   /// copy map link, and navigate in Google Maps.
   Future<void> _showPlaceActions(Place place) async {
     Haptics.light();
@@ -326,7 +326,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Option 1: Share via WhatsApp
+                // Option 1: Share via the system share sheet
                 ListTile(
                   leading: const Icon(
                     Icons.chat_outlined,
@@ -335,7 +335,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   title: Text(l10n.stationShareWhatsappDriver),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _shareViaWhatsAppSheet(context, place, formattedText);
+                    _sharePlaceSheet(formattedText);
                   },
                 ),
                 // Option 2: Copy formatted text
@@ -379,22 +379,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Future<void> _shareViaWhatsAppSheet(
-    BuildContext context,
-    Place place,
-    String message,
-  ) async {
-    final Uri whatsappUri = Uri.parse(
-      'whatsapp://send?text=${Uri.encodeComponent(message)}',
-    );
-    if (await canLaunchUrl(whatsappUri)) {
-      await launchUrl(whatsappUri);
-    } else {
-      final Uri webUri = Uri.parse(
-        'https://wa.me/?text=${Uri.encodeComponent(message)}',
-      );
-      await launchUrl(webUri, mode: LaunchMode.externalApplication);
-    }
+  Future<void> _sharePlaceSheet(String message) async {
+    // Use the system share sheet so the user can pick WhatsApp, WhatsApp
+    // Business, or any other installed app instead of forcing one target.
+    await SharePlus.instance.share(ShareParams(text: message));
   }
 
   @override

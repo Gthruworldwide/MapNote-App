@@ -63,6 +63,9 @@
   "navAppWaze": "ويز",
   "sectionLocationServices": "خدمات الموقع",
   "sectionPreferences": "التفضيلات",
+  "settingsAccountSubtitle": "تسجيل الدخول ومزامنة الأماكن وإدارة النسخ الاحتياطي السحابي",
+  "settingsLocationSubtitle": "إذن الموقع وتتبع المسار وAutoMotion الذكي",
+  "settingsPreferencesSubtitle": "الرؤى الذكية واقتراحات الذكاء السحابي وسلوك التطبيق",
   "appearance": "المظهر",
   "fontScale": "حجم الخط",
   "fontScaleSmall": "صغير",
@@ -1033,7 +1036,7 @@
       "mapLink": { "type": "String" }
     }
   },
-  "stationShareWhatsappDriver": "مشاركة عبر WhatsApp (للسائق)",
+  "stationShareWhatsappDriver": "مشاركة عبر واتساب",
   "stationCopyFormattedText": "نسخ النص المنسق الكامل",
   "stationFormattedTextCopied": "تم نسخ بيانات المحطة بالنص المنسق",
   "stationCopyGoogleMapsLink": "نسخ رابط Google Maps فقط",

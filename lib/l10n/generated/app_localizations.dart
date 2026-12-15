@@ -476,6 +476,24 @@ abstract class AppLocalizations {
   /// **'Preferences'**
   String get sectionPreferences;
 
+  /// No description provided for @settingsAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in, sync places, and manage cloud backup'**
+  String get settingsAccountSubtitle;
+
+  /// No description provided for @settingsLocationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission, tracking, and Smart AutoMotion'**
+  String get settingsLocationSubtitle;
+
+  /// No description provided for @settingsPreferencesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Insights, Cloud AI suggestions, and app behavior'**
+  String get settingsPreferencesSubtitle;
+
   /// No description provided for @appearance.
   ///
   /// In en, this message translates to:
@@ -3767,7 +3785,7 @@ abstract class AppLocalizations {
   /// No description provided for @stationShareWhatsappDriver.
   ///
   /// In en, this message translates to:
-  /// **'Share via WhatsApp (driver)'**
+  /// **'Share via WhatsApp'**
   String get stationShareWhatsappDriver;
 
   /// No description provided for @stationCopyFormattedText.

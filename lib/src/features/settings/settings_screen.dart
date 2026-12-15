@@ -12,8 +12,9 @@ import 'security_vault_settings_screen.dart';
 import 'privacy_center_screen.dart';
 import 'app_lock_settings_screen.dart';
 
-/// Modern Material 3 hub for all settings: four drill-down tiles plus a
-/// standalone About MapNote card at the bottom.
+/// Modern Material 3 hub for all settings: one drill-down tile per destination
+/// screen plus a standalone About MapNote card at the bottom. The Privacy &
+/// Data tile is the single entry point for privacy and data controls.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -29,15 +30,15 @@ class SettingsScreen extends ConsumerWidget {
         children: <Widget>[
           _HubTile(
             icon: Icons.person_outline_rounded,
-            title: l10n.sectionAccount,
-            subtitle: l10n.accountAndBackup,
+            title: l10n.accountAndBackup,
+            subtitle: l10n.settingsAccountSubtitle,
             onTap: () => _push(context, const AccountSettingsScreen()),
           ),
           const SizedBox(height: 12),
           _HubTile(
             icon: Icons.my_location_rounded,
             title: l10n.sectionLocationTracking,
-            subtitle: l10n.sectionLocationServices,
+            subtitle: l10n.settingsLocationSubtitle,
             onTap: () => _push(context, const LocationSettingsScreen()),
           ),
           const SizedBox(height: 12),
@@ -65,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
           _HubTile(
             icon: Icons.tune_rounded,
             title: l10n.sectionPreferences,
-            subtitle: l10n.sectionPreferences,
+            subtitle: l10n.settingsPreferencesSubtitle,
             onTap: () => _push(context, const PreferencesSettingsScreen()),
           ),
           const SizedBox(height: 24),
