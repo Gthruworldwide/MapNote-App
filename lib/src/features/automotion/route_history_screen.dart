@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formats.dart';
 import '../../data/models/daily_motion_summary.dart';
 import '../../data/models/trip_segment.dart';
@@ -11,7 +10,7 @@ import '../../widgets/motion_metric.dart';
 import 'widgets/motion_format.dart';
 import 'widgets/motion_presentation.dart';
 import 'widgets/motion_timeline_widget.dart';
-import 'widgets/route_map_viewer.dart';
+import 'widgets/area_timeline.dart';
 
 /// The Motion history screen: one day of AutoMotion tracking, read as a
 /// timeline of drives, stopovers and walks, or as a colour-coded route map.
@@ -82,17 +81,11 @@ class RouteHistoryScreen extends ConsumerWidget {
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 24),
                   children: const <Widget>[MotionTimelineWidget()],
                 ),
-                MotionHistoryViewMode.map => Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.card),
-                    child: ColoredBox(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      child: const RouteMapViewer(),
-                    ),
-                  ),
+                MotionHistoryViewMode.map => ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 24),
+                  children: <Widget>[
+                    AreaTimeline(segments: ref.watch(motionHistoryProvider)),
+                  ],
                 ),
               },
             ),
@@ -320,8 +313,8 @@ class _ViewToggle extends ConsumerWidget {
         ),
         ButtonSegment<MotionHistoryViewMode>(
           value: MotionHistoryViewMode.map,
-          icon: const Icon(Icons.map_outlined),
-          label: Text(l10n.motionHistoryViewMap),
+          icon: const Icon(Icons.place_outlined),
+          label: Text(l10n.motionHistoryViewAreas),
         ),
       ],
       selected: <MotionHistoryViewMode>{mode},

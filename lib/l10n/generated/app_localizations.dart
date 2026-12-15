@@ -2482,6 +2482,24 @@ abstract class AppLocalizations {
   /// **'{distance} away'**
   String distanceAway(String distance);
 
+  /// No description provided for @distanceAndDirectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance & direction'**
+  String get distanceAndDirectionTitle;
+
+  /// No description provided for @distanceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance unavailable'**
+  String get distanceUnknown;
+
+  /// No description provided for @directionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction unavailable'**
+  String get directionUnknown;
+
   /// No description provided for @accountAndBackup.
   ///
   /// In en, this message translates to:
@@ -2931,6 +2949,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Map'**
   String get motionHistoryViewMap;
+
+  /// No description provided for @motionHistoryViewAreas.
+  ///
+  /// In en, this message translates to:
+  /// **'Areas'**
+  String get motionHistoryViewAreas;
+
+  /// No description provided for @areaTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Area timeline'**
+  String get areaTimelineTitle;
+
+  /// No description provided for @areaTimelineEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No areas recorded for this day yet.'**
+  String get areaTimelineEmpty;
+
+  /// No description provided for @areaTimelineLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolving visited areas...'**
+  String get areaTimelineLoading;
 
   /// No description provided for @motionHistoryTotalDistance.
   ///

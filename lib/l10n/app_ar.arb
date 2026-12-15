@@ -542,6 +542,9 @@
   "currentLocationMarker": "الموقع الحالي",
   "savedLocationMarker": "المكان المحفوظ",
   "distanceAway": "يبعد {distance}",
+  "distanceAndDirectionTitle": "المسافة والاتجاه",
+  "distanceUnknown": "المسافة غير متاحة",
+  "directionUnknown": "الاتجاه غير متاح",
   "@distanceAway": {
     "placeholders": {
       "distance": {
@@ -624,6 +627,10 @@
   "motionHistoryNextDay": "اليوم التالي",
   "motionHistoryViewTimeline": "الخط الزمني",
   "motionHistoryViewMap": "الخريطة",
+  "motionHistoryViewAreas": "المناطق",
+  "areaTimelineTitle": "الجدول الزمني للمناطق",
+  "areaTimelineEmpty": "لم يتم تسجيل مناطق لهذا اليوم بعد.",
+  "areaTimelineLoading": "جارٍ تحديد المناطق التي تمت زيارتها...",
   "motionHistoryTotalDistance": "المسافة",
   "motionHistoryDriveTime": "زمن القيادة",
   "motionHistoryStopoverTime": "زمن التوقف",

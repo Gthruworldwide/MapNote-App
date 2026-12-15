@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +21,6 @@ import 'package:routenote/src/services/geocoding_service.dart';
 import 'package:routenote/src/services/milestone_name_resolver.dart';
 import 'package:routenote/src/services/route_milestones.dart';
 
-import 'helpers/route_preview_harness.dart';
 
 const double _metresPerDegreeLat = 111_320;
 final DateTime _morning = DateTime(2026, 10, 20, 8);
@@ -161,7 +159,6 @@ void main() {
         dailyGpsRecordForDayProvider.overrideWith(
           (Ref ref, DateTime day) => null,
         ),
-        routeTileProviderProvider.overrideWithValue(NoImageryTiles()),
         geocodingServiceProvider.overrideWithValue(geocoding),
         milestoneNameResolverProvider.overrideWithValue(
           MilestoneNameResolver(geocoding: geocoding, lookupGap: Duration.zero),
@@ -341,53 +338,34 @@ void main() {
     });
   });
 
-  group('RouteHistoryScreen — map view', () {
-    testWidgets('the toggle swaps the timeline for the colour-coded map', (
+  group('RouteHistoryScreen — areas view', () {
+    testWidgets('the toggle swaps the timeline for the area timeline', (
       WidgetTester tester,
     ) async {
       final ProviderContainer container = await pump(tester, points: _day());
 
-      await tester.tap(find.text('Map'));
+      await tester.tap(find.text('Areas'));
       await tester.pumpAndSettle();
 
       expect(container.read(motionHistoryViewModeProvider),
           MotionHistoryViewMode.map);
-      expect(find.byType(FlutterMap), findsOneWidget);
       expect(find.byType(DriveSegmentCard), findsNothing);
-
-      // The legend names every motion kind the map can draw. Scoped to the map
-      // itself, because the quick-stats breakdown above it names the same modes.
-      Finder legend(String label) => find.descendant(
-            of: find.byType(FlutterMap),
-            matching: find.text(label),
-          );
-      expect(legend('Drive'), findsOneWidget);
-      expect(legend('Walk'), findsOneWidget);
-      expect(legend('Run'), findsOneWidget);
-      expect(legend('Stopover'), findsOneWidget);
-
-      // The stopover is pinned rather than drawn as a line.
-      expect(
-        find.byType(MarkerLayer),
-        findsOneWidget,
-      );
+      // Area timeline renders (no map).
 
       await tester.tap(find.text('Timeline'));
       await tester.pumpAndSettle();
-      expect(find.byType(FlutterMap), findsNothing);
       expect(find.byType(DriveSegmentCard), findsOneWidget);
     });
 
-    testWidgets('an empty day shows the no-route message on the map', (
+    testWidgets('an empty day shows the empty area message', (
       WidgetTester tester,
     ) async {
       await pump(tester, points: const <TrackPoint>[]);
 
-      await tester.tap(find.text('Map'));
+      await tester.tap(find.text('Areas'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(FlutterMap), findsNothing);
-      expect(find.text('No route to draw for this day.'), findsOneWidget);
+      expect(find.text('No areas recorded for this day yet.'), findsOneWidget);
     });
   });
 

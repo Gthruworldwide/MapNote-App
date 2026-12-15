@@ -14,7 +14,6 @@ import 'package:routenote/src/services/daily_track_engine.dart';
 import 'package:routenote/src/services/location_service.dart';
 import 'package:routenote/src/services/polyline_smoother.dart';
 
-import 'helpers/route_preview_harness.dart';
 
 /// Supplies one saved place without standing up a Hive box.
 class _FixedPlaces extends PlacesNotifier {
@@ -283,7 +282,6 @@ void main() {
         locationServiceProvider.overrideWithValue(
           const _FixedLocationService(),
         ),
-        routeTileProviderProvider.overrideWithValue(NoImageryTiles()),
       ];
 
       await tester.pumpWidget(

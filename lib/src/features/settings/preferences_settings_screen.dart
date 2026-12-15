@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -258,9 +259,8 @@ class PreferencesSettingsScreen extends ConsumerWidget {
                   FilledButton(
                     onPressed: () async {
                       Navigator.of(ctx).pop();
-                      await ref
-                          .read(offlineTileCacheStrategyProvider)
-                          .clearCache();
+                      final box = await Hive.openBox<String>('area_name_cache');
+                      await box.clear();
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(l10n.tileCacheCleared)),

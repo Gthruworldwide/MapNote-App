@@ -13,7 +13,6 @@ import 'package:routenote/src/data/local/auto_motion_data_source.dart';
 import 'package:routenote/src/data/local/hive_database.dart';
 import 'package:routenote/src/data/models/daily_gps_summary.dart';
 import 'package:routenote/src/features/automotion/automotion_screen.dart';
-import 'package:routenote/src/features/automotion/widgets/trip_path_painter.dart';
 import 'package:routenote/src/features/home/widgets/auto_motion_card.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/app_health_logger.dart';
@@ -21,7 +20,7 @@ import 'package:routenote/src/services/auto_motion_service.dart';
 import 'package:routenote/src/services/location_service.dart';
 import 'package:routenote/src/services/motion_profiler.dart';
 
-import 'helpers/route_preview_harness.dart' show NoImageryTiles, QuietNames;
+import 'helpers/route_preview_harness.dart' show QuietNames;
 
 /// Monotonic timestamps for fixes in widget tests. `DateTime.now()` is frozen
 /// inside FakeAsync, and a zero-duration jump is deliberately never credited as
@@ -91,11 +90,6 @@ Future<void> _scrollToHistory(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// Whether the trip-route mini-map is currently mounted anywhere in the tree.
-bool _hasTripPainter(WidgetTester tester) => tester
-    .widgetList<CustomPaint>(find.byType(CustomPaint))
-    .any((CustomPaint paint) => paint.painter is TripPathPainter);
-
 void main() {
   late Directory tempDir;
   late HiveDatabase database;
@@ -150,7 +144,6 @@ void main() {
           autoMotionServiceProvider.overrideWithValue(motion),
           // The route card now mounts a tile map + milestone names: keep both
           // away from the network / platform geocoder in widget tests.
-          routeTileProviderProvider.overrideWithValue(NoImageryTiles()),
           routeMilestoneNamesProvider.overrideWith(() => QuietNames()),
           ...extraOverrides,
         ],
@@ -327,15 +320,8 @@ void main() {
   ) async {
     await pump(tester, _ScriptedMotion(_SilentStore(motionBox)));
 
-    expect(find.text("Today's route"), findsOneWidget);
-    expect(
-      find.text(
-        'No route recorded yet — turn on tracking and drive or walk '
-        'to see it drawn here.',
-      ),
-      findsOneWidget,
-    );
-    expect(_hasTripPainter(tester), isFalse);
+    expect(find.text('Area timeline'), findsOneWidget);
+    expect(find.text('No areas recorded for this day yet.'), findsOneWidget);
   });
 
   // Regression pin for the repaint trigger: `autoMotionFixesProvider` maps
@@ -350,7 +336,6 @@ void main() {
   ) async {
     final _ScriptedMotion motion = _ScriptedMotion(_SilentStore(motionBox));
     await pump(tester, motion);
-    expect(_hasTripPainter(tester), isFalse);
 
     // Three fixes ~1 km apart with a light lateral jitter: a short drive.
     motion.recordPosition(_fix(0, 0, speed: 8));
@@ -359,16 +344,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // The pump itself would rethrow a painter crash; takeException seals it.
+    // The pump itself would rethrow a crash; takeException seals it.
     expect(tester.takeException(), isNull);
-    expect(
-      find.text(
-        'No route recorded yet — turn on tracking and drive or walk '
-        'to see it drawn here.',
-      ),
-      findsNothing,
-    );
-    expect(_hasTripPainter(tester), isTrue);
+    expect(find.text('Area timeline'), findsOneWidget);
   });
 
   testWidgets('the events card shows its empty state on a quiet trip', (
@@ -469,9 +447,8 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.text("Today's route"), findsOneWidget);
+      expect(find.text('Area timeline'), findsOneWidget);
       expect(find.text('Driving events'), findsOneWidget);
-      expect(_hasTripPainter(tester), isTrue);
       expect(find.text('2.4 m/s²'), findsOneWidget);
       expect(find.text('1.8 m/s²'), findsOneWidget);
 

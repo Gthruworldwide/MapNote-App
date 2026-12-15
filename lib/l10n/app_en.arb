@@ -657,6 +657,9 @@
   "currentLocationMarker": "Current location",
   "savedLocationMarker": "Saved place",
   "distanceAway": "{distance} away",
+  "distanceAndDirectionTitle": "Distance & direction",
+  "distanceUnknown": "Distance unavailable",
+  "directionUnknown": "Direction unavailable",
   "@distanceAway": {
     "placeholders": {
       "distance": {
@@ -763,6 +766,10 @@
   "motionHistoryNextDay": "Next day",
   "motionHistoryViewTimeline": "Timeline",
   "motionHistoryViewMap": "Map",
+  "motionHistoryViewAreas": "Areas",
+  "areaTimelineTitle": "Area timeline",
+  "areaTimelineEmpty": "No areas recorded for this day yet.",
+  "areaTimelineLoading": "Resolving visited areas...",
   "motionHistoryTotalDistance": "Distance",
   "motionHistoryDriveTime": "Drive time",
   "motionHistoryStopoverTime": "Idle time",

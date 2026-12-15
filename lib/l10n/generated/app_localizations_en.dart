@@ -1354,6 +1354,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get distanceAndDirectionTitle => 'Distance & direction';
+
+  @override
+  String get distanceUnknown => 'Distance unavailable';
+
+  @override
+  String get directionUnknown => 'Direction unavailable';
+
+  @override
   String get accountAndBackup => 'Account & Cloud Backup';
 
   @override
@@ -1597,6 +1606,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get motionHistoryViewMap => 'Map';
+
+  @override
+  String get motionHistoryViewAreas => 'Areas';
+
+  @override
+  String get areaTimelineTitle => 'Area timeline';
+
+  @override
+  String get areaTimelineEmpty => 'No areas recorded for this day yet.';
+
+  @override
+  String get areaTimelineLoading => 'Resolving visited areas...';
 
   @override
   String get motionHistoryTotalDistance => 'Distance';

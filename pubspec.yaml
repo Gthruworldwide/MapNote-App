@@ -102,8 +102,6 @@ dependencies:
   # heading for the Qibla compass. Fully on-device; no platform channel.
   # Wrapped by lib/src/utils/magnetic_declination.dart.
   geomag: ^0.3.0
-  flutter_map: ^8.3.2
-  latlong2: ^0.9.1
   animations: ^3.0.0
   # Hardware pedometer: streams the device's absolute step count (Android
   # `TYPE_STEP_COUNTER`, iOS `CMPedometer`), which lib/src/services/step_counter_service.dart

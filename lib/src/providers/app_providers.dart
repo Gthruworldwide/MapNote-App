@@ -5,10 +5,10 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:geolocator/geolocator.dart';
+import 'package:hive_ce/hive.dart';
 
 import '../data/local/hive_database.dart';
 import '../data/local/auto_motion_data_source.dart';
@@ -30,6 +30,7 @@ import '../data/repositories/place_repository.dart';
 import '../data/repositories/sync_repository.dart';
 import '../../domain/science/behavioral_models.dart';
 import '../services/weather_service.dart';
+import '../services/area_resolver_service.dart';
 import '../data/services/sync_merge.dart';
 import '../features/motion_analytics/data/ml_classifier_isolate.dart';
 import '../features/motion_analytics/data/motion_event_mapper.dart';
@@ -44,8 +45,6 @@ import '../core/motion/activity_state_manager.dart';
 import '../core/motion/motion_gate.dart';
 import '../core/motion/stationary_idle_detector.dart';
 import '../core/orchestrator/adaptive_engine_orchestrator.dart';
-import '../core/offline/offline_first_tile_provider.dart';
-import '../core/offline/offline_map_provider.dart';
 import '../core/security/device_lock_detector.dart';
 import '../core/security/session_guard.dart';
 import '../core/security/secure_session_token_store.dart';
@@ -84,7 +83,6 @@ import '../services/polyline_smoother.dart';
 import '../services/sampling_target.dart';
 import '../services/manager_contact_service.dart';
 import '../services/navigation_service.dart';
-import '../services/offline_tile_cache_strategy.dart';
 import '../services/route_milestones.dart';
 import '../services/share_intent_service.dart';
 import '../services/smart_clipboard_service.dart';
@@ -577,12 +575,6 @@ final Provider<HomeShortcutService> homeShortcutServiceProvider =
 /// Keeps the launcher icon's light/dark variant in sync with the theme.
 final Provider<DynamicIconService> dynamicIconServiceProvider =
     Provider<DynamicIconService>((Ref ref) => const DynamicIconService());
-
-/// flutter_map's offline tile cache (used by the settings "clear cache" action).
-final Provider<OfflineTileCacheStrategy> offlineTileCacheStrategyProvider =
-    Provider<OfflineTileCacheStrategy>(
-      (Ref ref) => OfflineTileCacheStrategy(),
-    );
 
 final Provider<AuthService> authServiceProvider = Provider<AuthService>(
   (Ref ref) => GoogleAuthService(),
@@ -2931,42 +2923,6 @@ class RouteMilestoneNames extends Notifier<Map<String, String?>> {
   }
 }
 
-/// One [MapController] shared by the route map and its tests — fitting the
-/// camera is imperative, so the widget and the assertions must agree on the
-/// instance.
-final Provider<MapController> routeMapControllerProvider =
-    Provider<MapController>((Ref ref) {
-      final MapController controller = MapController();
-      ref.onDispose(controller.dispose);
-      return controller;
-    });
-
-/// The route map's tile source. The default checks whether the requested tile
-/// is available in offline storage (backed by `OfflineMapNotifier`) before
-/// falling back to OpenStreetMap raster tiles. Tests override it so no test
-/// ever reaches the network (the offline fallback path is asserted through
-/// the same override).
-final Provider<TileProvider> routeTileProviderProvider = Provider<TileProvider>(
-  (Ref ref) {
-    final TileProvider online = NetworkTileProvider(
-      cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
-        maxCacheSize: 100 * 1024 * 1024,
-      ),
-      headers: {'User-Agent': 'MapNote-AutoMotion/1.0 (com.routenote.routenote)'},
-    );
-    return OfflineFirstTileProvider(
-      online: online,
-      readOfflineTile:
-          ({required int zoom, required int x, required int y}) {
-            final OfflineMapNotifier offline = ref.read(
-              offlineMapProvider.notifier,
-            );
-            return offline.readTile(zoom: zoom, x: x, y: y);
-          },
-    );
-  },
-);
-
 /// Detected maneuvers (hard braking / harsh acceleration from the speed
 /// timeline, plus classified turns and road-surface events) so far in the
 /// current trip, oldest-first — a mirror of the analyzer's own history.
@@ -3236,6 +3192,17 @@ final Provider<MotionSnapshot> todayMotionSnapshotProvider =
 final Provider<String?> weatherServiceProvider =
     Provider<String?>((Ref ref) => null);
 
+
+/// Resolves coordinates to human-readable area/neighborhood names (offline-first).
+final FutureProvider<AreaResolverService> areaResolverServiceProvider =
+    FutureProvider<AreaResolverService>((Ref ref) async {
+  try {
+    final box = await Hive.openBox<String>(AreaResolverService.cacheBoxName);
+    return AreaResolverService(cacheBox: box);
+  } catch (_) {
+    return AreaResolverService();
+  }
+});
 /// Current weather payload from the weather service for a coordinate/language key.
 /// Uses Open-Meteo fallback when no Azure Maps key is configured.
 final weatherPayloadProvider = FutureProvider.family<

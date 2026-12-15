@@ -1352,6 +1352,15 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get distanceAndDirectionTitle => 'المسافة والاتجاه';
+
+  @override
+  String get distanceUnknown => 'المسافة غير متاحة';
+
+  @override
+  String get directionUnknown => 'الاتجاه غير متاح';
+
+  @override
   String get accountAndBackup => 'الحساب والنسخ السحابي';
 
   @override
@@ -1594,6 +1603,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get motionHistoryViewMap => 'الخريطة';
+
+  @override
+  String get motionHistoryViewAreas => 'المناطق';
+
+  @override
+  String get areaTimelineTitle => 'الجدول الزمني للمناطق';
+
+  @override
+  String get areaTimelineEmpty => 'لم يتم تسجيل مناطق لهذا اليوم بعد.';
+
+  @override
+  String get areaTimelineLoading => 'جارٍ تحديد المناطق التي تمت زيارتها...';
 
   @override
   String get motionHistoryTotalDistance => 'المسافة';
