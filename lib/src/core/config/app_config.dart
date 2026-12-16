@@ -130,6 +130,8 @@ class AppConfig {
   static const String placesBoxName = 'places';
   static const String settingsBoxName = 'settings';  static const String gpsDailyBoxName = 'gps_daily';
   static const String autoMotionBoxName = 'auto_motion_box';
+  static const String roadHazardsBoxName = 'road_hazards_box';
+  static const String roadTilesBoxName = 'road_tiles_box';
 
   /// Settings key holding the version of the bundled station catalogue that has
   /// already been seeded into [placesBoxName].

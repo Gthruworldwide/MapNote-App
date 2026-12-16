@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../data/local/hive_database.dart';
 import '../data/local/auto_motion_data_source.dart';
 import '../data/local/gps_daily_data_source.dart';
 import '../data/local/parked_car_store.dart';
+import '../data/local/road_hazard_repository.dart';
 import '../data/local/place_local_data_source.dart';
 import '../data/local/settings_repository.dart';
 import '../data/models/agent_insight.dart';
@@ -69,6 +71,9 @@ import '../services/dynamic_icon_service.dart';
 import '../services/foreground_tracking_service.dart';
 import '../services/fused_location_service.dart';
 import '../services/gap_recovery_service.dart';
+import '../services/osm_road_enricher_service.dart';
+import '../services/road_awareness_engine.dart';
+import '../services/speed_bump_detector.dart';
 import '../services/gemini_client.dart';
 import '../services/geocoding_service.dart';
 import '../services/geoapify_client.dart';
@@ -400,6 +405,129 @@ final Provider<ParkedCarStore> parkedCarStoreProvider =
         ref.watch(hiveDatabaseProvider).autoMotionBox,
       );
     });
+
+/// Offline road-hazard and Overpass-tile storage over Hive.
+final Provider<RoadHazardRepository> roadHazardRepositoryProvider =
+    Provider<RoadHazardRepository>((Ref ref) {
+      final HiveDatabase database = ref.watch(hiveDatabaseProvider);
+      return RoadHazardRepository(
+        hazardsBox: database.roadHazardsBox,
+        tilesBox: database.roadTilesBox,
+      );
+    });
+
+/// Headless OpenStreetMap / Overpass road enricher (silent offline fallback).
+final Provider<OsmRoadEnricherService> osmRoadEnricherServiceProvider =
+    Provider<OsmRoadEnricherService>((Ref ref) {
+      final OsmRoadEnricherService service = OsmRoadEnricherService(
+        repository: ref.watch(roadHazardRepositoryProvider),
+      );
+      ref.onDispose(() => unawaited(service.dispose()));
+      return service;
+    });
+
+/// Self-learning Z-axis speed-bump detector over the shared accelerometer.
+final Provider<SpeedBumpDetector> speedBumpDetectorProvider =
+    Provider<SpeedBumpDetector>((Ref ref) {
+      final LiveTelemetryEngine telemetry = ref.watch(
+        liveTelemetryEngineProvider,
+      );
+      return SpeedBumpDetector(
+        repository: ref.watch(roadHazardRepositoryProvider),
+        speedKmhProvider: () => telemetry.state.smoothedSpeedKmh,
+        positionProvider: () {
+          final double? latitude = telemetry.state.latitude;
+          final double? longitude = telemetry.state.longitude;
+          if (latitude == null || longitude == null) return null;
+          return (latitude: latitude, longitude: longitude);
+        },
+      );
+    });
+
+/// Forward look-ahead hazard, saved-place radar and fatigue engine.
+final Provider<RoadAwarenessEngine> roadAwarenessEngineProvider =
+    Provider<RoadAwarenessEngine>((Ref ref) {
+      final PlaceLocalDataSource places = ref.watch(
+        placeLocalDataSourceProvider,
+      );
+      final RoadAwarenessEngine engine = RoadAwarenessEngine(
+        repository: ref.watch(roadHazardRepositoryProvider),
+        enricher: ref.watch(osmRoadEnricherServiceProvider),
+        savedPlaces: places.getAllSync,
+        onChime: () {
+          try {
+            unawaited(
+              SystemSound.play(
+                SystemSoundType.click,
+              ).catchError((Object _) {}),
+            );
+          } catch (_) {
+            // Best-effort gentle chime; never interrupt audio or the UI.
+          }
+        },
+      );
+      ref.onDispose(() => unawaited(engine.dispose()));
+      return engine;
+    });
+
+/// Riverpod mirror of [RoadAwarenessEngine.state].
+class RoadAwarenessNotifier extends Notifier<RoadAwarenessState> {
+  @override
+  RoadAwarenessState build() {
+    if (!ref.watch(automotionAvailableProvider)) {
+      return const RoadAwarenessState();
+    }
+    final RoadAwarenessEngine engine = ref.watch(roadAwarenessEngineProvider);
+    final Locale? locale = ref.watch(localeControllerProvider);
+    final String languageCode =
+        locale?.languageCode ?? PlatformDispatcher.instance.locale.languageCode;
+    engine.setLanguageCode(languageCode);
+
+    final StreamSubscription<RoadAwarenessState> states = engine.changes.listen(
+      (RoadAwarenessState next) {
+        if (ref.mounted) state = next;
+      },
+    );
+    ref.onDispose(states.cancel);
+
+    final LiveTelemetryEngine telemetry = ref.watch(
+      liveTelemetryEngineProvider,
+    );
+    final StreamSubscription<LiveTelemetryState> fixes = telemetry.changes
+        .listen((LiveTelemetryState fix) {
+          final double? latitude = fix.latitude;
+          final double? longitude = fix.longitude;
+          if (latitude == null || longitude == null) return;
+          engine.observeFix(
+            latitude: latitude,
+            longitude: longitude,
+            speedKmh: fix.smoothedSpeedKmh,
+            headingDeg: fix.headingDeg,
+            timestamp: fix.lastFixAt ?? DateTime.now(),
+          );
+        });
+    ref.onDispose(fixes.cancel);
+
+    final MotionSensorHub hub = ref.watch(motionSensorHubProvider);
+    final SpeedBumpDetector detector = ref.watch(speedBumpDetectorProvider);
+    final StreamSubscription<AccelerometerSample> accelerometer = hub
+        .accelerometer
+        .listen(detector.observeSample);
+    ref.onDispose(accelerometer.cancel);
+    final StreamSubscription<GyroscopeSample> gyroscope = hub.gyroscope.listen(
+      engine.observeGyroscope,
+    );
+    ref.onDispose(gyroscope.cancel);
+
+    return engine.state;
+  }
+}
+
+final NotifierProvider<RoadAwarenessNotifier, RoadAwarenessState>
+roadAwarenessProvider =
+    NotifierProvider<RoadAwarenessNotifier, RoadAwarenessState>(
+      RoadAwarenessNotifier.new,
+    );
 
 /// Phase-2 reactive telemetry engine (single instance per app session).
 final Provider<LiveTelemetryEngine> liveTelemetryEngineProvider =

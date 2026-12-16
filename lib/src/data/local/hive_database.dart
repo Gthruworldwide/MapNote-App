@@ -9,8 +9,12 @@ class HiveDatabase {
     Box<dynamic>? stationBox,
     Box<dynamic>? gpsDailyBox,
     Box<dynamic>? autoMotionBox,
+    Box<dynamic>? roadHazardsBox,
+    Box<dynamic>? roadTilesBox,
   })  : gpsDailyBox = gpsDailyBox ?? settingsBox,
        autoMotionBox = autoMotionBox ?? settingsBox,
+       roadHazardsBox = roadHazardsBox ?? settingsBox,
+       roadTilesBox = roadTilesBox ?? settingsBox,
        stationBox = stationBox ?? settingsBox;
 
   /// Box keyed by place id, values are JSON-compatible maps.
@@ -31,4 +35,11 @@ class HiveDatabase {
   /// dedicated `auto_motion_box`; other constructors fall back to the settings
   /// box so nothing extra needs to be opened.
   final Box<dynamic> autoMotionBox;
+
+  /// Learned/OSM/manual road hazards, keyed by [RoadHazard.id]. Falls back to
+  /// the settings box when no dedicated box was passed (tests/background).
+  final Box<dynamic> roadHazardsBox;
+
+  /// Cached Overpass grid tiles, keyed `(lat * 33).floor()_(lon * 33).floor()`.
+  final Box<dynamic> roadTilesBox;
 }

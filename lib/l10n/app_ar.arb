@@ -1188,5 +1188,12 @@
   "liveTelemetryUTurn": "🔄 دوران للخلف",
   "liveTelemetryParkedCar": "🅿️ سيارة مركونة",
   "liveTelemetryEcoIndex": "مؤشر القيادة البيئية",
-  "liveTelemetryDrivingScore": "درجة القيادة"
+  "liveTelemetryDrivingScore": "درجة القيادة",
+  "roadAlertSpeedBump": "⚠️ مطب صناعي بعد {dist}م",
+  "@roadAlertSpeedBump": {"placeholders": {"dist": {"type": "int"}}},
+  "roadAlertRoundabout": "🔄 صينية / دوران بعد {dist}م",
+  "@roadAlertRoundabout": {"placeholders": {"dist": {"type": "int"}}},
+  "roadAlertPlaceAhead": "{emoji} {name} قدامك بعد {dist}م",
+  "@roadAlertPlaceAhead": {"placeholders": {"emoji": {"type": "String"}, "name": {"type": "String"}, "dist": {"type": "int"}}},
+  "roadAlertFatigue": "☕ بقى لك ساعة ونص سايق — خد استراحة قهوة"
 }

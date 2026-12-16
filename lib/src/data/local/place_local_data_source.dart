@@ -21,6 +21,25 @@ class PlaceLocalDataSource {
 
   /// Returns active places, newest first. Tombstones are retained in Hive for
   /// sync but never shown to the user.
+  /// Synchronous cached read for live features that run on every GPS fix
+  /// (forward saved-place radar). Excludes tombstones, hidden, locked and
+  /// vaulted places so a radar banner can never reveal protected content.
+  List<Place> getAllSync() {
+    final List<Place> places = <Place>[];
+    for (final Object? raw in _database.placesBox.values) {
+      if (raw is! Map) continue;
+      final Place place = Place.fromMap(Map<String, dynamic>.from(raw));
+      if (place.isDeleted ||
+          place.isHidden ||
+          place.isLocked ||
+          place.isVaulted) {
+        continue;
+      }
+      places.add(place);
+    }
+    return places;
+  }
+
   Future<List<Place>> getAll() async {
     final List<Place> places = (await getAllIncludingDeleted())
         .where((Place place) => !place.isDeleted)

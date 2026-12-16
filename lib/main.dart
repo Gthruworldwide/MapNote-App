@@ -86,6 +86,10 @@ Future<void> main() async {
     autoMotionBox: automotionEnabled
         ? await Hive.openBox<dynamic>(AppConfig.autoMotionBoxName)
         : null,
+    roadHazardsBox: await Hive.openBox<dynamic>(
+      AppConfig.roadHazardsBoxName,
+    ),
+    roadTilesBox: await Hive.openBox<dynamic>(AppConfig.roadTilesBoxName),
   );
 
   // --- First‑launch seed engine ------------------------------------------------

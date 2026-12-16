@@ -1220,5 +1220,12 @@
   "liveTelemetryUTurn": "🔄 U-turn",
   "liveTelemetryParkedCar": "🅿️ Parked car",
   "liveTelemetryEcoIndex": "Eco index",
-  "liveTelemetryDrivingScore": "Driving score"
+  "liveTelemetryDrivingScore": "Driving score",
+  "roadAlertSpeedBump": "⚠️ Speed bump in {dist}m",
+  "@roadAlertSpeedBump": {"placeholders": {"dist": {"type": "int"}}},
+  "roadAlertRoundabout": "🔄 Roundabout in {dist}m",
+  "@roadAlertRoundabout": {"placeholders": {"dist": {"type": "int"}}},
+  "roadAlertPlaceAhead": "{emoji} {name} ahead in {dist}m",
+  "@roadAlertPlaceAhead": {"placeholders": {"emoji": {"type": "String"}, "name": {"type": "String"}, "dist": {"type": "int"}}},
+  "roadAlertFatigue": "☕ Driving 90m+ — take a coffee break"
 }

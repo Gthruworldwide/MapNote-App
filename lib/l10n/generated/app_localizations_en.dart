@@ -2437,4 +2437,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveTelemetryDrivingScore => 'Driving score';
+
+  @override
+  String roadAlertSpeedBump(int dist) {
+    return '⚠️ Speed bump in ${dist}m';
+  }
+
+  @override
+  String roadAlertRoundabout(int dist) {
+    return '🔄 Roundabout in ${dist}m';
+  }
+
+  @override
+  String roadAlertPlaceAhead(String emoji, String name, int dist) {
+    return '$emoji $name ahead in ${dist}m';
+  }
+
+  @override
+  String get roadAlertFatigue => '☕ Driving 90m+ — take a coffee break';
 }

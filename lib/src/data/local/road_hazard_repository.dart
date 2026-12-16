@@ -1,0 +1,249 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:hive_ce/hive.dart';
+
+import '../../core/utils/geo_distance.dart';
+import '../models/road_hazard.dart';
+import '../models/road_segment.dart';
+
+/// Offline persistence for learned road hazards, OSM hazards and cached
+/// Overpass tiles (`road_hazards_box` and `road_tiles_box`).
+///
+/// Hazards of the same [RoadHazardType] within [dedupRadiusMeters] of an
+/// existing record are merged into that record by incrementing
+/// [RoadHazard.confirmations] instead of creating a duplicate.
+class RoadHazardRepository {
+  RoadHazardRepository({
+    required this._hazardsBox,
+    required this._tilesBox,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  /// Same-type hazards closer than this are treated as one physical hazard.
+  static const double dedupRadiusMeters = 25.0;
+
+  /// Grid size factor for Overpass tiles (~3.3 km at the equator).
+  static const double tileGridFactor = 33.0;
+
+  /// Search radius around a GPS fix for the closest cached road segment.
+  static const double roadMatchRadiusMeters = 35.0;
+
+  final Box<dynamic> _hazardsBox;
+  final Box<dynamic> _tilesBox;
+  final DateTime Function() _clock;
+
+  Future<void> _writeTail = Future<void>.value();
+  int _idSequence = 0;
+
+  /// Stable grid tile key: `(lat * 33).floor()_(lon * 33).floor()`.
+  static String tileKey(double latitude, double longitude) {
+    final int latTile = (latitude * tileGridFactor).floor();
+    final int lonTile = (longitude * tileGridFactor).floor();
+    return '${latTile}_$lonTile';
+  }
+
+  /// All persisted road hazards (newest lastSeenAt first).
+  List<RoadHazard> allHazards() {
+    final List<RoadHazard> hazards = <RoadHazard>[];
+    for (final Object? raw in _hazardsBox.values) {
+      final RoadHazard? hazard = RoadHazard.fromMap(raw);
+      if (hazard != null) hazards.add(hazard);
+    }
+    hazards.sort(
+      (RoadHazard a, RoadHazard b) => b.lastSeenAt.compareTo(a.lastSeenAt),
+    );
+    return hazards;
+  }
+
+  /// Adds a hazard, or confirms the closest same-type hazard within 25 m.
+  ///
+  /// Returns the created or updated record.
+  Future<RoadHazard> addOrConfirm({
+    required RoadHazardType type,
+    required double latitude,
+    required double longitude,
+    required RoadHazardSource source,
+    DateTime? at,
+    String? id,
+  }) {
+    return _serialize(() async {
+      final DateTime seenAt = at ?? _clock();
+      RoadHazard? nearest;
+      double nearestMeters = double.infinity;
+      for (final RoadHazard existing in allHazards()) {
+        if (existing.type != type) continue;
+        final double meters =
+            haversineKm(
+              existing.latitude,
+              existing.longitude,
+              latitude,
+              longitude,
+            ) *
+            1000.0;
+        if (meters <= dedupRadiusMeters && meters < nearestMeters) {
+          nearestMeters = meters;
+          nearest = existing;
+        }
+      }
+
+      final RoadHazard next;
+      if (nearest != null) {
+        next = nearest.copyWith(
+          confirmations: nearest.confirmations + 1,
+          lastSeenAt: seenAt,
+        );
+      } else {
+        final String resolvedId =
+            id ??
+            '${type.name}_${seenAt.toUtc().microsecondsSinceEpoch}_${_idSequence++}';
+        next = RoadHazard(
+          id: resolvedId,
+          type: type,
+          latitude: latitude,
+          longitude: longitude,
+          source: source,
+          confirmations: 1,
+          lastSeenAt: seenAt,
+        );
+      }
+      await _hazardsBox.put(next.id, next.toMap());
+      await _hazardsBox.flush();
+      return next;
+    });
+  }
+
+  /// Inserts or confirms a batch of hazards (e.g. parsed from Overpass).
+  Future<List<RoadHazard>> addAll(Iterable<RoadHazard> hazards) async {
+    final List<RoadHazard> results = <RoadHazard>[];
+    for (final RoadHazard hazard in hazards) {
+      results.add(
+        await addOrConfirm(
+          type: hazard.type,
+          latitude: hazard.latitude,
+          longitude: hazard.longitude,
+          source: hazard.source,
+          at: hazard.lastSeenAt,
+          id: hazard.id,
+        ),
+      );
+    }
+    return results;
+  }
+
+  /// Whether [key] has a cached Overpass tile (including an empty tile, so a
+  /// rural area is not re-queried on every fix).
+  bool hasCachedTile(String key) => _tilesBox.containsKey(key);
+
+  /// Parsed cached tile contents, or `null` when not cached yet.
+  RoadTileData? cachedTile(String key) =>
+      RoadTileData.fromMap(_tilesBox.get(key));
+
+  /// Cached road segments for [key] (empty when absent).
+  List<RoadSegment> cachedSegmentsForTile(String key) =>
+      cachedTile(key)?.segments ?? const <RoadSegment>[];
+
+  /// Persists a fetched Overpass tile.
+  Future<void> cacheTile(String key, RoadTileData data) {
+    return _serialize(() async {
+      await _tilesBox.put(key, data.toMap());
+      await _tilesBox.flush();
+    });
+  }
+
+  /// Closest cached road segment to ([latitude], [longitude]) within
+  /// [maxDistanceMeters], searching the surrounding 3×3 tiles.
+  RoadSegment? closestSegment(
+    double latitude,
+    double longitude, {
+    double maxDistanceMeters = roadMatchRadiusMeters,
+  }) {
+    final int latTile = (latitude * tileGridFactor).floor();
+    final int lonTile = (longitude * tileGridFactor).floor();
+    final Set<String> seenIds = <String>{};
+    RoadSegment? best;
+    double bestMeters = double.infinity;
+
+    for (int dLat = -1; dLat <= 1; dLat++) {
+      for (int dLon = -1; dLon <= 1; dLon++) {
+        final String key = '${latTile + dLat}_${lonTile + dLon}';
+        if (!_tilesBox.containsKey(key)) continue;
+        for (final RoadSegment segment in cachedSegmentsForTile(key)) {
+          if (!seenIds.add(segment.id)) continue;
+          final double meters = _distanceToPolylineMeters(
+            latitude,
+            longitude,
+            segment.points,
+          );
+          if (meters < bestMeters) {
+            bestMeters = meters;
+            best = segment;
+          }
+        }
+      }
+    }
+    if (best == null || bestMeters > maxDistanceMeters) return null;
+    return best;
+  }
+
+  /// Localized name of the closest cached road segment (< 35 m), or `null`.
+  String? roadNameAt(
+    double latitude,
+    double longitude, {
+    required String languageCode,
+  }) {
+    final RoadSegment? segment = closestSegment(latitude, longitude);
+    return segment?.localizedName(languageCode);
+  }
+
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final Completer<T> completer = Completer<T>();
+    _writeTail = _writeTail.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  static double _distanceToPolylineMeters(
+    double lat,
+    double lon,
+    List<RoadPoint> points,
+  ) {
+    if (points.isEmpty) return double.infinity;
+    final double metersPerDegLat = 111320.0;
+    final double metersPerDegLon =
+        metersPerDegLat * math.cos(lat * math.pi / 180.0).abs();
+    double bestSq = double.infinity;
+    double ax = 0;
+    double ay = 0;
+    for (int i = 0; i < points.length; i++) {
+      final double bx = (points[i].longitude - lon) * metersPerDegLon;
+      final double by = (points[i].latitude - lat) * metersPerDegLat;
+      if (i == 0) {
+        ax = bx;
+        ay = by;
+        final double dSq = bx * bx + by * by;
+        if (dSq < bestSq) bestSq = dSq;
+        continue;
+      }
+      final double dx = bx - ax;
+      final double dy = by - ay;
+      final double lengthSq = dx * dx + dy * dy;
+      double t = 0;
+      if (lengthSq > 0) {
+        t = (-(ax * dx + ay * dy) / lengthSq).clamp(0.0, 1.0);
+      }
+      final double px = ax + t * dx;
+      final double py = ay + t * dy;
+      final double dSq = px * px + py * py;
+      if (dSq < bestSq) bestSq = dSq;
+      ax = bx;
+      ay = by;
+    }
+    return math.sqrt(bestSq);
+  }
+}

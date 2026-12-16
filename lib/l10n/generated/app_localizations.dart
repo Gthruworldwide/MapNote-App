@@ -4273,6 +4273,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Driving score'**
   String get liveTelemetryDrivingScore;
+
+  /// No description provided for @roadAlertSpeedBump.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠️ Speed bump in {dist}m'**
+  String roadAlertSpeedBump(int dist);
+
+  /// No description provided for @roadAlertRoundabout.
+  ///
+  /// In en, this message translates to:
+  /// **'🔄 Roundabout in {dist}m'**
+  String roadAlertRoundabout(int dist);
+
+  /// No description provided for @roadAlertPlaceAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'{emoji} {name} ahead in {dist}m'**
+  String roadAlertPlaceAhead(String emoji, String name, int dist);
+
+  /// No description provided for @roadAlertFatigue.
+  ///
+  /// In en, this message translates to:
+  /// **'☕ Driving 90m+ — take a coffee break'**
+  String get roadAlertFatigue;
 }
 
 class _AppLocalizationsDelegate

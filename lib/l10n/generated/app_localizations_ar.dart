@@ -2447,4 +2447,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveTelemetryDrivingScore => 'درجة القيادة';
+
+  @override
+  String roadAlertSpeedBump(int dist) {
+    return '⚠️ مطب صناعي بعد $distم';
+  }
+
+  @override
+  String roadAlertRoundabout(int dist) {
+    return '🔄 صينية / دوران بعد $distم';
+  }
+
+  @override
+  String roadAlertPlaceAhead(String emoji, String name, int dist) {
+    return '$emoji $name قدامك بعد $distم';
+  }
+
+  @override
+  String get roadAlertFatigue => '☕ بقى لك ساعة ونص سايق — خد استراحة قهوة';
 }

@@ -43,6 +43,9 @@ class LiveTelemetryState {
     this.idlePowerSaver = false,
     this.pollingInterval = LiveTelemetryEngine.drivingPollingInterval,
     this.lastFixAt,
+    this.latitude,
+    this.longitude,
+    this.headingDeg,
   });
 
   /// Smoothed GPS speed, km/h.
@@ -90,6 +93,13 @@ class LiveTelemetryState {
   final Duration pollingInterval;
 
   final DateTime? lastFixAt;
+
+  /// Latest accepted fix coordinate (additive; null before the first fix).
+  final double? latitude;
+  final double? longitude;
+
+  /// Latest valid GPS heading in degrees `[0, 360)`, when the fix supplied one.
+  final double? headingDeg;
 
   /// Whether [latestTurn] is still fresh enough to show to the driver.
   bool isTurnActiveAt(DateTime now, {Duration ttl = const Duration(seconds: 6)}) {
@@ -172,6 +182,7 @@ class LiveTelemetryEngine {
   DateTime? _lastAcceptedAt;
   double? _lastLat;
   double? _lastLon;
+  double? _lastHeadingDeg;
   double? _prevRawSpeedMs;
   double _distanceKm = 0;
 
@@ -278,6 +289,7 @@ class LiveTelemetryEngine {
 
     // --- Turn / U-turn detection (2 s bearing window + lateral G) -------
     if (headingDeg != null && headingDeg.isFinite) {
+      _lastHeadingDeg = headingDeg;
       _headings.add(_HeadingSample(timestamp, headingDeg));
       _headings.removeWhere(
         (h) => timestamp.difference(h.at) > const Duration(seconds: 5),
@@ -288,6 +300,7 @@ class LiveTelemetryEngine {
         lateralG: lateralG,
       );
     } else {
+      _lastHeadingDeg = null;
       _headings.removeWhere(
         (h) => timestamp.difference(h.at) > const Duration(seconds: 5),
       );
@@ -590,6 +603,9 @@ class LiveTelemetryEngine {
       idlePowerSaver: _idlePowerSaver,
       pollingInterval: pollingInterval,
       lastFixAt: timestamp,
+      latitude: _lastLat,
+      longitude: _lastLon,
+      headingDeg: _lastHeadingDeg,
     );
   }
 

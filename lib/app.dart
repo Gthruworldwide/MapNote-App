@@ -16,6 +16,7 @@ import 'src/core/utils/haversine.dart';
 import 'src/core/utils/haptics.dart';
 import 'src/data/models/place.dart';
 import 'src/features/add_place/add_place_screen.dart';
+import 'src/features/automotion/widgets/road_awareness_banner.dart';
 import 'src/features/home/home_screen.dart';
 import 'src/features/place_detail/place_detail_screen.dart';
 import 'src/features/saved_places/presentation/providers/saved_places_providers.dart';
@@ -609,7 +610,19 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
           data: mq.copyWith(
             textScaler: TextScaler.linear(fontScaleFactor(fontScale)),
           ),
-          child: BrandSplash(child: child ?? const SizedBox.shrink()),
+          child: BrandSplash(
+            child: Stack(
+              children: <Widget>[
+                child ?? const SizedBox.shrink(),
+                const PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  child: IgnorePointer(child: RoadAwarenessBanner()),
+                ),
+              ],
+            ),
+          ),
         );
       },
       home: firstLaunch ? const WelcomeScreen() : const HomeScreen(),
