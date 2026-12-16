@@ -1145,6 +1145,7 @@
   "quickNoteParkedHere": "🅿️ ركنت هنا",
   "quickNoteAdded": "اتحفظت: {note}",
   "@quickNoteAdded": {"placeholders": {"note": {"type": "String"}}},
+  "exitCockpit": "خروج الكبينة",
   "moodTitle": "إيه إحساس المكان؟",
   "moodSmooth": "😍 رايق",
   "moodOkay": "😐 عادي",
@@ -1168,6 +1169,8 @@
   "@weatherCareHeatInline": {"placeholders": {"temp": {"type": "String"}}},
   "weatherCareNiceInline": "🌤️ {temp} الجو رايق ومناسب للسواقة.",
   "@weatherCareNiceInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherDrivingFriendly": "🌤️ {temp} الجو رايق ومناسب للسواقة",
+  "@weatherDrivingFriendly": {"placeholders": {"temp": {"type": "String"}}},
   "weatherCareRainSoon": "مطر جاي كمان شوية — {details}. اطمن على المسّاحات وسيب مسافة.",
   "@weatherCareRainSoon": {"placeholders": {"details": {"type": "String"}}}
   ,"liveAreaTitle": "المنطقة الحالية",

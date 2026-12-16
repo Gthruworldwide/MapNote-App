@@ -73,6 +73,7 @@ dependencies:
   qr_flutter: ^4.1.0
   
   quick_actions: ^1.1.0
+  wakelock_plus: 1.8.0
   # Modern replacement for the removed `flutter_dynamic_icon` (whose legacy
   # Android plugin broke the Gradle build). Drives the light/dark launcher-icon
   # switch in lib/src/services/dynamic_icon_service.dart. Upstream still applies

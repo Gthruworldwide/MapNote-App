@@ -1177,6 +1177,7 @@
   "quickNoteParkedHere": "🅿️ Parked here",
   "quickNoteAdded": "Saved: {note}",
   "@quickNoteAdded": {"placeholders": {"note": {"type": "String"}}},
+  "exitCockpit": "Exit Cockpit",
   "moodTitle": "How was this place?",
   "moodSmooth": "😍 Smooth",
   "moodOkay": "😐 Okay",
@@ -1200,6 +1201,8 @@
   "@weatherCareHeatInline": {"placeholders": {"temp": {"type": "String"}}},
   "weatherCareNiceInline": "🌤️ {temp} Nice weather — perfect for a smooth drive.",
   "@weatherCareNiceInline": {"placeholders": {"temp": {"type": "String"}}},
+  "weatherDrivingFriendly": "🌤️ {temp} Nice weather — suitable for driving",
+  "@weatherDrivingFriendly": {"placeholders": {"temp": {"type": "String"}}},
   "weatherCareRainSoon": "Rain coming soon — {details}. Check your wipers and leave space.",
   "@weatherCareRainSoon": {"placeholders": {"details": {"type": "String"}}}
   ,"liveAreaTitle": "Current area",

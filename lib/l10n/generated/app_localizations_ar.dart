@@ -2325,6 +2325,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get exitCockpit => 'خروج الكبينة';
+
+  @override
   String get moodTitle => 'إيه إحساس المكان؟';
 
   @override
@@ -2387,6 +2390,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String weatherCareNiceInline(String temp) {
     return '🌤️ $temp الجو رايق ومناسب للسواقة.';
+  }
+
+  @override
+  String weatherDrivingFriendly(String temp) {
+    return '🌤️ $temp الجو رايق ومناسب للسواقة';
   }
 
   @override

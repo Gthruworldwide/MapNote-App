@@ -208,7 +208,7 @@ void main() {
     expect(find.text('Driver mode'), findsOneWidget);
     expect(find.byType(LiveCurrentAreaCard), findsOneWidget);
     expect(find.textContaining('Cairo'), findsOneWidget);
-      expect(find.text('Trip driving score'), findsOneWidget);
+    expect(find.text('Trip driving score'), findsOneWidget);
 
     final double driverY = tester.getTopLeft(find.text('Driver mode')).dy;
     final double liveY = tester.getTopLeft(find.byType(LiveCurrentAreaCard)).dy;

@@ -2314,6 +2314,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get exitCockpit => 'Exit Cockpit';
+
+  @override
   String get moodTitle => 'How was this place?';
 
   @override
@@ -2376,6 +2379,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String weatherCareNiceInline(String temp) {
     return '🌤️ $temp Nice weather — perfect for a smooth drive.';
+  }
+
+  @override
+  String weatherDrivingFriendly(String temp) {
+    return '🌤️ $temp Nice weather — suitable for driving';
   }
 
   @override

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +14,7 @@ import '../../data/models/place.dart';
 import '../../providers/app_providers.dart';
 import '../../services/weather_service.dart';
 import '../add_place/add_place_screen.dart';
+import 'driver_cockpit_screen.dart';
 import '../place_detail/place_detail_screen.dart';
 
 import '../../widgets/motion_metric.dart';
@@ -117,15 +118,24 @@ class _DriverModeCard extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                AutoMotionBadge(
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const DriverCockpitScreen(),
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  AutoMotionBadge(
                   isActive: state.active,
                   isUnavailable: state.unavailable,
                   size: 48,
@@ -243,6 +253,7 @@ class _DriverModeCard extends ConsumerWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }

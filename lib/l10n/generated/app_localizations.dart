@@ -4076,6 +4076,12 @@ abstract class AppLocalizations {
   /// **'Saved: {note}'**
   String quickNoteAdded(String note);
 
+  /// No description provided for @exitCockpit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Cockpit'**
+  String get exitCockpit;
+
   /// No description provided for @moodTitle.
   ///
   /// In en, this message translates to:
@@ -4171,6 +4177,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'🌤️ {temp} Nice weather — perfect for a smooth drive.'**
   String weatherCareNiceInline(String temp);
+
+  /// No description provided for @weatherDrivingFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'🌤️ {temp} Nice weather — suitable for driving'**
+  String weatherDrivingFriendly(String temp);
 
   /// No description provided for @weatherCareRainSoon.
   ///
