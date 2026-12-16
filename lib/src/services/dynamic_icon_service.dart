@@ -1,16 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dynamic_icon_plus/flutter_dynamic_icon_plus.dart';
 
+import '../core/theme/solar_theme_engine.dart';
 import 'app_logger.dart';
 
-/// Keeps the Android launcher icon in sync with the effective app theme.
+/// Keeps the Android launcher icon in sync with the automatic solar theme.
 ///
-/// MapNote ships a light launcher icon (`.ic_launcher`, white backdrop +
-/// blue pin) and a dark variant (`.ic_launcher_dark`, AMOLED-black backdrop).
+/// MapNote ships a daylight launcher icon (`.ic_launcher`, white backdrop +
+/// blue pin) and a night variant (`.ic_launcher_dark`, AMOLED-black backdrop).
 /// Both are declared as a pair of `<activity-alias>` entries in
 /// AndroidManifest.xml; [apply] enables the alias matching the requested
-/// brightness via `flutter_dynamic_icon_plus`, which disables the other alias
+/// palette via `flutter_dynamic_icon_plus`, which disables the other alias
 /// so the launcher always shows exactly one entry.
 ///
 /// [lightIconName]/[darkIconName] must stay **fully qualified**
@@ -40,22 +40,15 @@ class DynamicIconService {
   static const String darkIconName =
       'com.routenote.routenote.ic_launcher_dark';
 
-  /// Maps a [themeMode] + system [brightness] to the icon variant that should
-  /// be active. In forced light/dark the explicit mode wins; in system mode the
-  /// icon follows the OS brightness. Pure function, unit-tested.
-  static String iconNameFor(ThemeMode themeMode, Brightness brightness) {
-    return switch (themeMode) {
-      ThemeMode.light => lightIconName,
-      ThemeMode.dark => darkIconName,
-      ThemeMode.system => brightness == Brightness.dark
-          ? darkIconName
-          : lightIconName,
-    };
+  /// Maps the active [SolarThemeMode] to the launcher icon variant. Pure
+  /// function, unit-tested.
+  static String iconNameFor(SolarThemeMode mode) {
+    return mode == SolarThemeMode.nightAmber ? darkIconName : lightIconName;
   }
 
-  /// True when the dark variant should be active for [themeMode]/[brightness].
-  static bool isDark(ThemeMode themeMode, Brightness brightness) =>
-      iconNameFor(themeMode, brightness) == darkIconName;
+  /// True when the night variant should be active for [mode].
+  static bool isDark(SolarThemeMode mode) =>
+      iconNameFor(mode) == darkIconName;
 
   /// Switches the launcher icon to the variant matching [dark].
   Future<void> apply(bool dark) async {

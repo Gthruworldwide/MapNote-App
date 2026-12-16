@@ -50,6 +50,7 @@ import '../core/orchestrator/adaptive_engine_orchestrator.dart';
 import '../core/security/device_lock_detector.dart';
 import '../core/security/session_guard.dart';
 import '../core/security/secure_session_token_store.dart';
+import '../core/theme/solar_theme_engine.dart';
 import '../services/adaptive_sampling_manager.dart';
 import '../services/agent_service.dart';
 import '../services/analytics_service.dart';
@@ -1005,9 +1006,32 @@ final NotifierProvider<SyncController, SyncState> syncControllerProvider =
 final NotifierProvider<LocaleController, Locale?> localeControllerProvider =
     NotifierProvider<LocaleController, Locale?>(LocaleController.new);
 
-/// App theme mode, persisted.
-final NotifierProvider<ThemeModeController, ThemeMode> themeModeProvider =
-    NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
+/// Automatic Circadian & Solar-Adaptive theme state.
+///
+/// Derived from the sun's elevation at the latest known coordinates (falling
+/// back to Cairo) and re-evaluated every minute, plus immediately when a new
+/// position arrives or a tunnel GPS blackout begins/ends. Manual
+/// Light/Dark/System selection no longer exists.
+final NotifierProvider<SolarThemeController, SolarThemeState>
+solarThemeProvider = NotifierProvider<SolarThemeController, SolarThemeState>(
+  SolarThemeController.new,
+);
+
+/// The active palette mode only. Widgets that just need the palette (including
+/// the root `MaterialApp` and launcher-icon sync) watch this so the
+/// minute-by-minute elevation refresh does not rebuild the app.
+final Provider<SolarThemeMode> solarThemeModeProvider =
+    Provider<SolarThemeMode>(
+      (Ref ref) => ref.watch(
+        solarThemeProvider.select(
+          (SolarThemeState state) => state.mode,
+        ),
+      ),
+    );
+
+/// Clock used by the solar theme engine. Overridable in tests.
+final Provider<DateTime Function()> solarClockProvider =
+    Provider<DateTime Function()>((Ref ref) => DateTime.now);
 
 /// Font scale preset, persisted.
 final NotifierProvider<FontScaleController, FontScalePreset> fontScaleProvider =
@@ -1876,19 +1900,168 @@ class LocaleController extends Notifier<Locale?> {
   }
 }
 
-class ThemeModeController extends Notifier<ThemeMode> {
+/// Keeps the automatic solar theme in step with the clock, the latest known
+/// coordinates, Doppler speed and active tunnel GPS blackouts.
+class SolarThemeController extends Notifier<SolarThemeState> {
+  /// How often the sun elevation is re-evaluated while the app is alive.
+  static const Duration refreshInterval = Duration(minutes: 1);
+
+  double _latitude = SolarThemeEngine.fallbackLatitude;
+  double _longitude = SolarThemeEngine.fallbackLongitude;
+  double _speedKmh = 0;
+  DateTime? _lastFixAt;
+  bool _engineTunnel = false;
+  Timer? _refreshTimer;
+  Timer? _blackoutTimer;
+  StreamSubscription<Position>? _positionsSub;
+  StreamSubscription<EngineProfile>? _orchestratorSub;
+
+  DateTime _now() => ref.read(solarClockProvider)();
+
   @override
-  ThemeMode build() {
-    final int? index = ref.watch(settingsRepositoryProvider).themeModeIndex;
-    if (index == null || index < 0 || index >= ThemeMode.values.length) {
-      return ThemeMode.system;
+  SolarThemeState build() {
+    // Reuse the persisted live-area coordinate only if its box is already
+    // open; the theme must never open Hive just to paint the first frame.
+    if (Hive.isBoxOpen(LiveAreaTracker.boxName)) {
+      final LiveAreaState? saved = LiveAreaState.fromMap(
+        Hive.box<dynamic>(
+          LiveAreaTracker.boxName,
+        ).get(LiveAreaTracker.stateKey),
+      );
+      if (saved != null) {
+        _latitude = saved.latitude;
+        _longitude = saved.longitude;
+      }
     }
-    return ThemeMode.values[index];
+
+    // Passive listener on the shared broadcast feed: the theme acquires no OS
+    // location handle of its own, yet receives every fix any active tracker
+    // publishes (coordinates and Doppler speed).
+    _positionsSub = ref
+        .read(locationHubProvider)
+        .positions
+        .listen(_onPosition);
+
+    final AdaptiveEngineOrchestrator orchestrator = ref.read(
+      adaptiveEngineOrchestratorProvider,
+    );
+    _engineTunnel = orchestrator.state == EngineState.tunnelDeadReckoning;
+    _orchestratorSub = orchestrator.profiles.listen((EngineProfile profile) {
+      if (!ref.mounted) return;
+      final bool tunnel = profile.state == EngineState.tunnelDeadReckoning;
+      if (tunnel == _engineTunnel) return;
+      _engineTunnel = tunnel;
+      _recompute();
+    });
+
+    // Cheap preference read (does not start tracking). Turning tracking off
+    // clears any stale tunnel state so the theme cannot stick in night mode.
+    ref.listen<bool>(autoMotionEnabledProvider, (bool? previous, bool next) {
+      if (!ref.mounted || next) return;
+      _clearTunnel();
+    });
+
+    // Seed from the OS last-known fix when no live stream is open yet. No
+    // permission / no platform channel (widget tests) simply keeps the Cairo
+    // fallback.
+    unawaited(_loadLastKnownPosition());
+
+    _refreshTimer = Timer.periodic(refreshInterval, (_) {
+      if (!ref.mounted) return;
+      _recompute();
+    });
+
+    ref.onDispose(() {
+      _positionsSub?.cancel();
+      _orchestratorSub?.cancel();
+      _refreshTimer?.cancel();
+      _blackoutTimer?.cancel();
+    });
+
+    return _evaluate();
   }
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    await ref.read(settingsRepositoryProvider).setThemeModeIndex(mode.index);
-    state = mode;
+  /// Re-evaluates immediately (used when the app returns to the foreground).
+  void refresh() {
+    if (!ref.mounted) return;
+    _recompute();
+  }
+
+  Future<void> _loadLastKnownPosition() async {
+    try {
+      final Position? position = await ref
+          .read(locationServiceProvider)
+          .lastKnownPosition();
+      if (position == null || !ref.mounted) return;
+      _applyCoordinates(position.latitude, position.longitude);
+      _recompute();
+    } catch (_) {
+      // Permission denied or unsupported platform: keep the fallback.
+    }
+  }
+
+  void _onPosition(Position position) {
+    if (!ref.mounted) return;
+    _applyCoordinates(position.latitude, position.longitude);
+    _lastFixAt = _now();
+    final double speed = position.speed;
+    if (speed.isFinite && speed >= 0) {
+      _speedKmh = speed * 3.6;
+    }
+    _scheduleBlackoutCheck();
+    _recompute();
+  }
+
+  void _applyCoordinates(double latitude, double longitude) {
+    if (latitude < -90 || latitude > 90) return;
+    if (longitude < -180 || longitude > 180) return;
+    _latitude = latitude;
+    _longitude = longitude;
+  }
+
+  void _scheduleBlackoutCheck() {
+    _blackoutTimer?.cancel();
+    _blackoutTimer = null;
+    if (_speedKmh <= SolarThemeEngine.tunnelSpeedThresholdKmh) return;
+    // If no newer fix arrives before the stale threshold while still driving
+    // above the threshold, the GPS blackout is treated as a tunnel.
+    _blackoutTimer = Timer(SolarThemeEngine.tunnelFixStaleAfter, () {
+      if (!ref.mounted) return;
+      _recompute();
+    });
+  }
+
+  void _clearTunnel() {
+    _blackoutTimer?.cancel();
+    _blackoutTimer = null;
+    _lastFixAt = null;
+    _speedKmh = 0;
+    _recompute();
+  }
+
+  bool _isBlackoutActive(DateTime now) {
+    if (_engineTunnel) return true;
+    final DateTime? lastFixAt = _lastFixAt;
+    if (lastFixAt == null) return false;
+    if (_speedKmh <= SolarThemeEngine.tunnelSpeedThresholdKmh) return false;
+    return now.difference(lastFixAt) >= SolarThemeEngine.tunnelFixStaleAfter;
+  }
+
+  SolarThemeState _evaluate() {
+    final DateTime now = _now();
+    return SolarThemeEngine.evaluate(
+      dateTime: now,
+      latitude: _latitude,
+      longitude: _longitude,
+      currentSpeedKmh: _speedKmh,
+      tunnelBlackout: _isBlackoutActive(now),
+    );
+  }
+
+  void _recompute() {
+    if (!ref.mounted) return;
+    final SolarThemeState next = _evaluate();
+    if (next != state) state = next;
   }
 }
 

@@ -156,7 +156,7 @@ class _AppLockOption extends StatelessWidget {
       trailing: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
         child: isSelected
-            ? const Icon(Icons.check_circle, color: Color(0xFF38FFB0))
+            ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
             : const Icon(Icons.radio_button_unchecked),
       ),
       onTap: onSelect,

@@ -39,7 +39,7 @@ void main() {
       ProviderScope(
         overrides: overrides,
         child: MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.daylight(),
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,

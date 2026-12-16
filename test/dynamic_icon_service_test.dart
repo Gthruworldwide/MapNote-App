@@ -1,52 +1,26 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:routenote/src/core/theme/solar_theme_engine.dart';
 import 'package:routenote/src/services/dynamic_icon_service.dart';
 
 void main() {
   group('DynamicIconService.iconNameFor', () {
-    test('forced light mode always selects the light alias', () {
+    test('daylight mode selects the light alias', () {
       expect(
-        DynamicIconService.iconNameFor(ThemeMode.light, Brightness.light),
-        DynamicIconService.lightIconName,
-      );
-      // Explicit light overrides a dark OS setting.
-      expect(
-        DynamicIconService.iconNameFor(ThemeMode.light, Brightness.dark),
+        DynamicIconService.iconNameFor(SolarThemeMode.daylight),
         DynamicIconService.lightIconName,
       );
     });
 
-    test('forced dark mode always selects the dark alias', () {
+    test('night amber mode selects the dark alias', () {
       expect(
-        DynamicIconService.iconNameFor(ThemeMode.dark, Brightness.dark),
-        DynamicIconService.darkIconName,
-      );
-      // Explicit dark overrides a light OS setting.
-      expect(
-        DynamicIconService.iconNameFor(ThemeMode.dark, Brightness.light),
-        DynamicIconService.darkIconName,
-      );
-    });
-
-    test('system mode follows the OS brightness', () {
-      expect(
-        DynamicIconService.iconNameFor(ThemeMode.system, Brightness.light),
-        DynamicIconService.lightIconName,
-      );
-      expect(
-        DynamicIconService.iconNameFor(ThemeMode.system, Brightness.dark),
+        DynamicIconService.iconNameFor(SolarThemeMode.nightAmber),
         DynamicIconService.darkIconName,
       );
     });
 
     test('isDark mirrors the selected alias', () {
-      expect(DynamicIconService.isDark(ThemeMode.dark, Brightness.light), isTrue);
-      expect(DynamicIconService.isDark(ThemeMode.light, Brightness.dark), isFalse);
-      expect(DynamicIconService.isDark(ThemeMode.system, Brightness.dark), isTrue);
-      expect(
-        DynamicIconService.isDark(ThemeMode.system, Brightness.light),
-        isFalse,
-      );
+      expect(DynamicIconService.isDark(SolarThemeMode.nightAmber), isTrue);
+      expect(DynamicIconService.isDark(SolarThemeMode.daylight), isFalse);
     });
 
     test('alias names are fully qualified so the plugin can resolve them', () {

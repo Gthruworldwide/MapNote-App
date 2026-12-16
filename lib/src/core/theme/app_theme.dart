@@ -1,52 +1,66 @@
 import 'package:flutter/material.dart';
 
 import 'app_motion.dart';
+import 'solar_theme_engine.dart';
 
-/// The MapNote colour tokens.
+/// The MapNote colour tokens for the automatic Circadian & Solar-Adaptive
+/// palettes.
 ///
-/// Every colour used across the app resolves back to one of these values (via
-/// the [ThemeData] built by [AppTheme]) so the light and AMOLED dark palettes
-/// stay in lock-step.
+/// Every colour used across the app resolves back to one of these tokens via
+/// the [ThemeData] built by [AppTheme] and selected by [SolarThemeEngine]:
+///
+/// * **Daylight Alabaster** — high-luminance canvas and cobalt/emerald accents
+///   for direct-sunlight legibility.
+/// * **Night BMW Amber** — pure-black OLED canvas with amber accents and warm
+///   low-blue text so rhodopsin night vision is preserved.
 class AppColors {
   const AppColors._();
 
-  // --- Brand accents -------------------------------------------------------
-  /// Primary accent — used for primary actions, focus rings and highlights.
-  ///
-  /// This is the *only* accent in light mode: it keeps every on-white surface
-  /// at WCAG AA/AAA contrast.
-  static const Color primaryBlue = Color(0xFF145CFF);
-
-  /// Glow accent reserved for the AMOLED dark palette (borders, highlights and
-  /// glows). It is never used on white, where cyan would drop below AA.
-  static const Color secondaryCyan = Color(0xFF00CFFF);
-
-  /// WhatsApp brand green, used only to mark share affordances. Declared here
-  /// so widgets resolve colours through the theme token set rather than raw
-  /// literals.
+  // --- Shared brand / semantic tokens -------------------------------------
+  /// WhatsApp brand green, used only to mark share affordances.
   static const Color whatsapp = Color(0xFF25D366);
 
   /// Clears the AA/AAA bar for normal body text on a light/white surface.
   static const double minTextContrast = 4.5;
 
-  // --- Light palette -------------------------------------------------------
-  static const Color lightBackground = Color(0xFFFFFFFF);
-  static const Color lightSurface = Color(0xFFF9F9FB);
-  static const Color lightTextPrimary = Color(0xFF0A0A0A);
-  static const Color lightTextMuted = Color(0xFF4A4A4A);
-
-  // --- Dark palette (AMOLED) ----------------------------------------------
-  /// Pure black so dark screens draw the least possible power on OLED panels.
-  static const Color darkBackground = Color(0xFF000000);
-
-  /// Deep dark — one step above the background so cards still read as raised.
-  static const Color darkSurface = Color(0xFF0A0A0A);
-  static const Color darkTextPrimary = Color(0xFFFFFFFF);
-  static const Color darkTextMuted = Color(0xFF8E8E93);
-
   static const Color error = Color(0xFFE5484D);
 
-  // --- Motion palette (history timeline & route map) ------------------------
+  /// Pure white used as the on-accent foreground in daylight mode.
+  static const Color onLightAccent = Color(0xFFFFFFFF);
+
+  /// Near-black used as the on-accent foreground in night mode.
+  static const Color onNightAccent = Color(0xFF0B0908);
+
+  // --- Daylight Alabaster palette -----------------------------------------
+  static const Color daylightBackground = Color(0xFFF4F6F8);
+  static const Color daylightSurface = Color(0xFFFFFFFF);
+  static const Color daylightBorder = Color(0xFFDCE2E8);
+  static const Color daylightBorderStrong = Color(0xFFB8C4D0);
+  static const Color daylightTextPrimary = Color(0xFF111418);
+  static const Color daylightTextSecondary = Color(0xFF4A5568);
+
+  /// Cobalt primary accent for active controls and key values.
+  static const Color daylightAccent = Color(0xFF005FB8);
+
+  /// Emerald secondary accent.
+  static const Color daylightSecondaryAccent = Color(0xFF00796B);
+  static const Color daylightSnackBarBackground = Color(0xFF111418);
+  static const Color daylightSnackBarAction = Color(0xFF9CCBFF);
+
+  // --- Night BMW Amber palette --------------------------------------------
+  /// Pure black so OLED pixels are off and night vision is preserved.
+  static const Color nightBackground = Color(0xFF000000);
+  static const Color nightSurface = Color(0xFF0B0908);
+  static const Color nightBorder = Color(0xFF2A180C);
+  static const Color nightBorderStrong = Color(0xFF4A2C14);
+  static const Color nightTextPrimary = Color(0xFFF5EBE0);
+  static const Color nightTextSecondary = Color(0xFFB89F8D);
+
+  /// BMW Amber primary accent for active controls and key values.
+  static const Color nightAccent = Color(0xFFFF6A00);
+  static const Color nightSnackBarBackground = Color(0xFF1C130C);
+
+  // --- Motion palette (history timeline & route map) ----------------------
   /// Drive accent — the blue used by the drive card's rail and the vehicle
   /// polyline, so a trip reads as one colour in both surfaces.
   static const Color motionDrive = Color(0xFF1E6BFF);
@@ -63,17 +77,6 @@ class AppColors {
 
   /// Stopover accent — amber. Deliberately not [error]: a stop is not a fault.
   static const Color motionStop = Color(0xFFB26A00);
-
-  /// Subtle 1px card border in light mode (electric blue @ 15%).
-  static final Color lightBorder = primaryBlue.withValues(alpha: 0.15);
-
-  /// Slightly stronger border, e.g. outlines and focus affordances.
-  static final Color lightBorderStrong = primaryBlue.withValues(alpha: 0.25);
-
-  /// Subtle 1px card border in dark mode (cyan @ 20%).
-  static final Color darkBorder = secondaryCyan.withValues(alpha: 0.20);
-
-  static final Color darkBorderStrong = secondaryCyan.withValues(alpha: 0.30);
 }
 
 /// Corner radii used throughout the design system.
@@ -88,75 +91,89 @@ class AppRadii {
 }
 
 /// Centralised "MapNote" Material 3 theme: colours, Manrope typography and the
-/// component shapes (pill buttons, 20px cards, 16px inputs) that give the app
-/// its Apple-style minimal look.
+/// component shapes (pill buttons, 20px cards, 16px inputs).
+///
+/// The active palette is automatic: [SolarThemeEngine] chooses
+/// [SolarThemeMode.daylight] or [SolarThemeMode.nightAmber], and
+/// [forMode] resolves the matching [ThemeData].
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData light() => _build(Brightness.light);
+  /// Daylight Alabaster theme (sun elevation >= -0.83 deg).
+  static ThemeData daylight() => _build(SolarThemeMode.daylight);
 
-  static ThemeData dark() => _build(Brightness.dark);
+  /// Night BMW Amber theme (sun elevation < -0.83 deg or tunnel blackout).
+  static ThemeData nightAmber() => _build(SolarThemeMode.nightAmber);
 
-  static ThemeData _build(Brightness brightness) {
-    final bool isLight = brightness == Brightness.light;
+  /// Resolves the active theme for [mode].
+  static ThemeData forMode(SolarThemeMode mode) => _build(mode);
 
-    final Color background = isLight
-        ? AppColors.lightBackground
-        : AppColors.darkBackground;
-    final Color surface = isLight
-        ? AppColors.lightSurface
-        : AppColors.darkSurface;
-    final Color textPrimary = isLight
-        ? AppColors.lightTextPrimary
-        : AppColors.darkTextPrimary;
-    final Color textMuted = isLight
-        ? AppColors.lightTextMuted
-        : AppColors.darkTextMuted;
-    final Color border = isLight ? AppColors.lightBorder : AppColors.darkBorder;
-    final Color borderStrong = isLight
-        ? AppColors.lightBorderStrong
-        : AppColors.darkBorderStrong;
+  static ThemeData _build(SolarThemeMode mode) {
+    final bool isDaylight = mode == SolarThemeMode.daylight;
+    final Brightness brightness =
+        isDaylight ? Brightness.light : Brightness.dark;
 
-    // Cyan is an AMOLED-only accent. In light mode every accent resolves back
-    // to Electric Blue so text, icons and borders keep WCAG AA/AAA contrast on
-    // white instead of washing out to a low-contrast cyan.
-    final Color accent = isLight
-        ? AppColors.primaryBlue
-        : AppColors.secondaryCyan;
-    final Color onAccent = isLight ? Colors.white : const Color(0xFF00131A);
+    final Color background = isDaylight
+        ? AppColors.daylightBackground
+        : AppColors.nightBackground;
+    final Color surface = isDaylight
+        ? AppColors.daylightSurface
+        : AppColors.nightSurface;
+    final Color textPrimary = isDaylight
+        ? AppColors.daylightTextPrimary
+        : AppColors.nightTextPrimary;
+    final Color textSecondary = isDaylight
+        ? AppColors.daylightTextSecondary
+        : AppColors.nightTextSecondary;
+    final Color border = isDaylight
+        ? AppColors.daylightBorder
+        : AppColors.nightBorder;
+    final Color borderStrong = isDaylight
+        ? AppColors.daylightBorderStrong
+        : AppColors.nightBorderStrong;
+
+    final Color accent = isDaylight
+        ? AppColors.daylightAccent
+        : AppColors.nightAccent;
+    final Color secondaryAccent = isDaylight
+        ? AppColors.daylightSecondaryAccent
+        : AppColors.nightAccent;
+    final Color onAccent = isDaylight
+        ? AppColors.onLightAccent
+        : AppColors.onNightAccent;
+    final Color snackBarBackground = isDaylight
+        ? AppColors.daylightSnackBarBackground
+        : AppColors.nightSnackBarBackground;
+    final Color snackBarAction = isDaylight
+        ? AppColors.daylightSnackBarAction
+        : AppColors.nightAccent;
 
     final ColorScheme scheme =
         ColorScheme.fromSeed(
-          seedColor: AppColors.primaryBlue,
+          seedColor: accent,
           brightness: brightness,
         ).copyWith(
-          primary: AppColors.primaryBlue,
-          onPrimary: Colors.white,
-          primaryContainer: AppColors.primaryBlue.withValues(alpha: 0.12),
-          onPrimaryContainer: isLight
-              ? AppColors.primaryBlue
-              : AppColors.secondaryCyan,
-          secondary: accent,
+          primary: accent,
+          onPrimary: onAccent,
+          primaryContainer: accent.withValues(alpha: 0.12),
+          onPrimaryContainer: accent,
+          secondary: secondaryAccent,
           onSecondary: onAccent,
-          secondaryContainer: isLight
-              ? AppColors.primaryBlue.withValues(alpha: 0.10)
-              : AppColors.secondaryCyan.withValues(alpha: 0.16),
-          onSecondaryContainer: isLight
-              ? AppColors.primaryBlue
-              : AppColors.secondaryCyan,
-          tertiary: accent,
+          secondaryContainer: secondaryAccent.withValues(alpha: 0.10),
+          onSecondaryContainer: secondaryAccent,
+          tertiary: secondaryAccent,
           onTertiary: onAccent,
           error: AppColors.error,
-          onError: Colors.white,
+          onError: AppColors.onLightAccent,
           surface: surface,
           onSurface: textPrimary,
-          onSurfaceVariant: textMuted,
+          onSurfaceVariant: textSecondary,
           outline: borderStrong,
           outlineVariant: border,
           surfaceContainerHighest: surface,
         );
 
-    final TextTheme text = _textTheme(brightness, textPrimary, textMuted);
+    final TextTheme text = _textTheme(brightness, textPrimary, textSecondary);
 
     return ThemeData(
       useMaterial3: true,
@@ -168,12 +185,12 @@ class AppTheme {
       dividerColor: border,
       textTheme: text,
       primaryTextTheme: text,
-      splashColor: AppColors.primaryBlue.withValues(alpha: 0.08),
-      highlightColor: AppColors.primaryBlue.withValues(alpha: 0.04),
+      splashColor: accent.withValues(alpha: 0.08),
+      highlightColor: accent.withValues(alpha: 0.04),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: AppColors.primaryBlue,
-        selectionColor: AppColors.primaryBlue.withValues(alpha: 0.25),
-        selectionHandleColor: AppColors.primaryBlue,
+        cursorColor: accent,
+        selectionColor: accent.withValues(alpha: 0.25),
+        selectionHandleColor: accent,
       ),
       appBarTheme: AppBarTheme(
         centerTitle: false,
@@ -207,14 +224,14 @@ class AppTheme {
           horizontal: 18,
           vertical: 16,
         ),
-        hintStyle: TextStyle(color: textMuted, fontWeight: FontWeight.w400),
-        labelStyle: TextStyle(color: textMuted),
-        floatingLabelStyle: const TextStyle(
-          color: AppColors.primaryBlue,
+        hintStyle: TextStyle(color: textSecondary, fontWeight: FontWeight.w400),
+        labelStyle: TextStyle(color: textSecondary),
+        floatingLabelStyle: TextStyle(
+          color: accent,
           fontWeight: FontWeight.w600,
         ),
-        prefixIconColor: textMuted,
-        suffixIconColor: textMuted,
+        prefixIconColor: textSecondary,
+        suffixIconColor: textSecondary,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
           borderSide: BorderSide(color: border),
@@ -225,10 +242,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: const BorderSide(
-            color: AppColors.primaryBlue,
-            width: 1.6,
-          ),
+          borderSide: BorderSide(color: accent, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
@@ -267,10 +281,8 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ButtonStyle(
           elevation: const WidgetStatePropertyAll<double>(0),
-          backgroundColor: const WidgetStatePropertyAll<Color>(
-            AppColors.primaryBlue,
-          ),
-          foregroundColor: const WidgetStatePropertyAll<Color>(Colors.white),
+          backgroundColor: WidgetStatePropertyAll<Color>(accent),
+          foregroundColor: WidgetStatePropertyAll<Color>(onAccent),
           minimumSize: const WidgetStatePropertyAll<Size>(Size(64, 54)),
           padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
             EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -317,9 +329,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: const WidgetStatePropertyAll<Color>(
-            AppColors.primaryBlue,
-          ),
+          foregroundColor: WidgetStatePropertyAll<Color>(accent),
           padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
             EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
@@ -329,13 +339,14 @@ class AppTheme {
               fontFamily: 'Manrope',
               fontWeight: FontWeight.w600,
               fontSize: 15,
+              letterSpacing: 0.1,
             ),
           ),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surface,
-        selectedColor: AppColors.primaryBlue.withValues(alpha: 0.12),
+        selectedColor: accent.withValues(alpha: 0.12),
         disabledColor: surface,
         side: BorderSide(color: border),
         shape: const StadiumBorder(),
@@ -349,7 +360,7 @@ class AppTheme {
         ),
         secondaryLabelStyle: TextStyle(
           fontFamily: 'Manrope',
-          color: AppColors.primaryBlue,
+          color: accent,
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
@@ -367,7 +378,7 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
-        contentTextStyle: text.bodyMedium?.copyWith(color: textMuted),
+        contentTextStyle: text.bodyMedium?.copyWith(color: textSecondary),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surface,
@@ -385,28 +396,26 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isLight
-            ? const Color(0xFF0A0A0A)
-            : const Color(0xFF1C1C1E),
-        contentTextStyle: const TextStyle(
-          color: Colors.white,
+        backgroundColor: snackBarBackground,
+        contentTextStyle: TextStyle(
+          color: isDaylight
+              ? AppColors.onLightAccent
+              : AppColors.nightTextPrimary,
           fontWeight: FontWeight.w500,
         ),
-        // Drawn on the near-black snackbar surface, so this is a dark-surface
-        // highlight (≈11:1) rather than a light-palette accent.
-        actionTextColor: AppColors.secondaryCyan,
+        actionTextColor: snackBarAction,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.row),
         ),
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: AppColors.primaryBlue,
+        iconColor: accent,
         textColor: textPrimary,
         titleTextStyle: text.titleMedium?.copyWith(
           color: textPrimary,
           fontWeight: FontWeight.w600,
         ),
-        subtitleTextStyle: text.bodySmall?.copyWith(color: textMuted),
+        subtitleTextStyle: text.bodySmall?.copyWith(color: textSecondary),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.row),
@@ -414,17 +423,16 @@ class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? AppColors.primaryBlue
-              : null,
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? accent : null,
         ),
         thumbColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) =>
-              states.contains(WidgetState.selected) ? Colors.white : null,
+              states.contains(WidgetState.selected) ? onAccent : null,
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: AppColors.primaryBlue,
+        color: accent,
         linearTrackColor: border,
       ),
       dividerTheme: DividerThemeData(space: 1, thickness: 1, color: border),
@@ -445,7 +453,7 @@ class AppTheme {
   static TextTheme _textTheme(
     Brightness brightness,
     Color textPrimary,
-    Color textMuted,
+    Color textSecondary,
   ) {
     // Use the locally bundled Manrope family (declared in pubspec.yaml) rather
     // than any runtime font loader, so text paints correctly offline.
@@ -486,11 +494,11 @@ class AppTheme {
         fontWeight: FontWeight.w400,
       ),
       bodyMedium: base.bodyMedium?.copyWith(
-        color: textMuted,
+        color: textSecondary,
         fontWeight: FontWeight.w400,
       ),
       bodySmall: base.bodySmall?.copyWith(
-        color: textMuted,
+        color: textSecondary,
         fontWeight: FontWeight.w400,
       ),
       labelLarge: base.labelLarge?.copyWith(
@@ -498,12 +506,12 @@ class AppTheme {
         fontWeight: FontWeight.w600,
       ),
       labelMedium: base.labelMedium?.copyWith(
-        color: textMuted,
+        color: textSecondary,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.2,
       ),
       labelSmall: base.labelSmall?.copyWith(
-        color: textMuted,
+        color: textSecondary,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.4,
       ),

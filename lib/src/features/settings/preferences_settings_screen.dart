@@ -10,7 +10,7 @@ import '../../data/local/settings_repository.dart';
 import '../../providers/app_providers.dart';
 import 'settings_shared.dart';
 
-/// Preferences settings: navigation app, language, theme, and haptics.
+/// Preferences settings: navigation app, language, text scale, and haptics.
 class PreferencesSettingsScreen extends ConsumerWidget {
   const PreferencesSettingsScreen({super.key});
 
@@ -18,7 +18,6 @@ class PreferencesSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final Locale? locale = ref.watch(localeControllerProvider);
-    final ThemeMode themeMode = ref.watch(themeModeProvider);
     final PreferredNavApp navApp = ref.watch(preferredNavAppProvider);
 
     return Scaffold(
@@ -28,14 +27,7 @@ class PreferencesSettingsScreen extends ConsumerWidget {
         children: <Widget>[
           SettingsSection(
             title: l10n.sectionPreferences,
-            child: _buildPreferencesCard(
-              context,
-              ref,
-              l10n,
-              locale,
-              themeMode,
-              navApp,
-            ),
+            child: _buildPreferencesCard(context, ref, l10n, locale, navApp),
           ),
           SettingsSection(
             title: l10n.sectionSmartInsights,
@@ -51,7 +43,6 @@ class PreferencesSettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     AppLocalizations l10n,
     Locale? locale,
-    ThemeMode themeMode,
     PreferredNavApp navApp,
   ) {
     final ThemeData theme = Theme.of(context);
@@ -116,45 +107,6 @@ class PreferencesSettingsScreen extends ConsumerWidget {
                 }
               },
             ),
-          ),
-          const Divider(height: 24),
-          Row(
-            children: <Widget>[
-              const Icon(Icons.dark_mode_outlined, size: 20),
-              const SizedBox(width: 12),
-              Text(l10n.appearance, style: theme.textTheme.titleSmall),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              ThemeChoice(
-                label: l10n.themeSystem,
-                icon: Icons.brightness_auto,
-                value: ThemeMode.system,
-                selected: themeMode,
-                onSelected: (ThemeMode value) =>
-                    ref.read(themeModeProvider.notifier).setThemeMode(value),
-              ),
-              ThemeChoice(
-                label: l10n.themeLight,
-                icon: Icons.light_mode,
-                value: ThemeMode.light,
-                selected: themeMode,
-                onSelected: (ThemeMode value) =>
-                    ref.read(themeModeProvider.notifier).setThemeMode(value),
-              ),
-              ThemeChoice(
-                label: l10n.themeDark,
-                icon: Icons.dark_mode,
-                value: ThemeMode.dark,
-                selected: themeMode,
-                onSelected: (ThemeMode value) =>
-                    ref.read(themeModeProvider.notifier).setThemeMode(value),
-              ),
-            ],
           ),
           const Divider(height: 24),
           Row(

@@ -103,30 +103,3 @@ class StatusRow extends StatelessWidget {
   }
 }
 
-/// One option in the theme-mode selector.
-class ThemeChoice extends StatelessWidget {
-  const ThemeChoice({
-    required this.label,
-    required this.icon,
-    required this.value,
-    required this.selected,
-    required this.onSelected,
-    super.key,
-  });
-
-  final String label;
-  final IconData icon;
-  final ThemeMode value;
-  final ThemeMode selected;
-  final ValueChanged<ThemeMode> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      avatar: Icon(icon, size: 18),
-      label: Text(label),
-      selected: value == selected,
-      onSelected: (_) => onSelected(value),
-    );
-  }
-}

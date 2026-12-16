@@ -215,9 +215,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Smart Insights, Cloud AI suggestions, and app behavior';
 
   @override
-  String get appearance => 'Appearance';
-
-  @override
   String get fontScale => 'Font size';
 
   @override
@@ -237,15 +234,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiDensityCompact => 'Compact UI density';
-
-  @override
-  String get themeSystem => 'System';
-
-  @override
-  String get themeLight => 'Light';
-
-  @override
-  String get themeDark => 'Dark';
 
   @override
   String get sectionAccount => 'Account';

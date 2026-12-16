@@ -171,7 +171,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: theme ?? AppTheme.light(),
+          theme: theme ?? AppTheme.daylight(),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const RouteHistoryScreen(),
@@ -241,7 +241,7 @@ void main() {
     testWidgets('renders in dark mode without losing any segment', (
       WidgetTester tester,
     ) async {
-      await pump(tester, points: _day(), theme: AppTheme.dark());
+      await pump(tester, points: _day(), theme: AppTheme.nightAmber());
 
       expect(find.byType(DriveSegmentCard), findsOneWidget);
       expect(find.byType(StopoverCard), findsOneWidget);

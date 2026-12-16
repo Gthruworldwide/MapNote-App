@@ -11,6 +11,7 @@ import 'src/core/memory/self_diagnostic_monitor.dart';
 import 'src/core/security/device_lock_detector.dart';
 import 'src/core/security/session_guard.dart';
 import 'src/core/theme/app_theme.dart';
+import 'src/core/theme/solar_theme_engine.dart';
 import 'src/core/utils/haversine.dart';
 import 'src/core/utils/haptics.dart';
 import 'src/data/models/place.dart';
@@ -232,6 +233,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
         // turn the first post-resume samples into false maneuvers.
         ref.read(mlClassifierIsolateProvider).realignAfterResume();
       }
+      // Recompute the automated daylight / night palette on resume: timers are
+      // throttled while backgrounded, so catch the clock up immediately.
+      ref.read(solarThemeProvider.notifier).refresh();
       // Visible again: restore best-available accuracy for live tracking.
       unawaited(applyTrackingPowerMode(ref, backgrounded: false));
       // They may also have copied a Plus Code from Maps or a chat app.
@@ -279,33 +283,26 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     }
   }
 
-  @override
-  void didChangePlatformBrightness() {
-    // Fires when the OS flips dark mode; only matters while ThemeMode.system is
-    // active, but recomputing in every mode is harmless (apply() no-ops when the
-    // active icon already matches).
-    _syncLauncherIcon();
-  }
-
-  /// Keeps the launcher icon variant in step with the effective theme: manual
-  /// light/dark/system changes from Settings (listenManual) plus OS dark-mode
-  /// flips while in system mode (didChangePlatformBrightness).
+  /// Keeps the launcher icon variant in step with the automatic solar theme:
+  /// switches when the sun crosses the daylight threshold or a tunnel override
+  /// changes the active palette.
   void _listenForThemeIconChanges() {
-    ref.listenManual<ThemeMode>(
-      themeModeProvider,
-      (ThemeMode? previous, ThemeMode next) => _syncLauncherIcon(),
+    ref.listenManual<SolarThemeMode>(
+      solarThemeModeProvider,
+      (SolarThemeMode? previous, SolarThemeMode next) {
+        if (previous == next) return;
+        _syncLauncherIcon();
+      },
     );
     // Sync once after the first frame so the icon matches on cold start.
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncLauncherIcon());
   }
 
   Future<void> _syncLauncherIcon() async {
-    final ThemeMode mode = ref.read(themeModeProvider);
-    final Brightness brightness =
-        WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    await ref
-        .read(dynamicIconServiceProvider)
-        .apply(DynamicIconService.isDark(mode, brightness));
+    final SolarThemeMode mode = ref.read(solarThemeModeProvider);
+    await ref.read(dynamicIconServiceProvider).apply(
+      DynamicIconService.isDark(mode),
+    );
   }
 
   // --- Clipboard Plus Code import ---------------------------------------------
@@ -575,7 +572,7 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   @override
   Widget build(BuildContext context) {
     final Locale? locale = ref.watch(localeControllerProvider);
-    final ThemeMode themeMode = ref.watch(themeModeProvider);
+    final SolarThemeMode solarMode = ref.watch(solarThemeModeProvider);
     final FontScalePreset fontScale = ref.watch(fontScaleProvider);
     final bool firstLaunch = ref.read(settingsRepositoryProvider).firstLaunch;
 
@@ -597,9 +594,7 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
       onGenerateTitle: (BuildContext context) =>
           '${AppLocalizations.of(context).appTitle} BETA',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: themeMode,
+      theme: AppTheme.forMode(solarMode),
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

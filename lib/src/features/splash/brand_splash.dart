@@ -177,10 +177,8 @@ class _SplashCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Light brand background is pure white, dark is pure AMOLED black. The
-    // resolved theme already folds in the app's light/dark preference, so the
-    // splash matches the app from its very first frame with no flash.
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    // Match the resolved theme from the very first frame with no flash.
+    final Color background = Theme.of(context).scaffoldBackgroundColor;
 
     // Reduce Motion: show the finished lockup immediately. The timeline still
     // runs, as a plain timer, so the splash keeps its shape on screen.
@@ -195,7 +193,7 @@ class _SplashCover extends StatelessWidget {
             .toDouble();
 
     return ColoredBox(
-      color: dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+      color: background,
       child: SafeArea(
         child: Center(
           child: Padding(

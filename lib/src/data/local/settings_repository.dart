@@ -20,7 +20,6 @@ class SettingsRepository {
   final Box<dynamic> _box;
 
   static const String _localeKey = 'locale';
-  static const String _themeModeKey = 'theme_mode';
   static const String _lastSyncedKey = 'last_synced';
   static const String _isLoggedInKey = 'is_logged_in';
   static const String _authUserKey = 'auth_user';
@@ -50,12 +49,6 @@ class SettingsRepository {
     } else {
       await _box.put(_localeKey, code);
     }
-  }
-
-  int? get themeModeIndex => _box.get(_themeModeKey) as int?;
-
-  Future<void> setThemeModeIndex(int index) async {
-    await _box.put(_themeModeKey, index);
   }
 
   DateTime? get lastSynced {

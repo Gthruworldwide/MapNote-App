@@ -216,9 +216,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'الرؤى الذكية واقتراحات الذكاء السحابي وسلوك التطبيق';
 
   @override
-  String get appearance => 'المظهر';
-
-  @override
   String get fontScale => 'حجم الخط';
 
   @override
@@ -238,15 +235,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get uiDensityCompact => 'واجهة مضغوطة';
-
-  @override
-  String get themeSystem => 'النظام';
-
-  @override
-  String get themeLight => 'فاتح';
-
-  @override
-  String get themeDark => 'داكن';
 
   @override
   String get sectionAccount => 'الحساب';

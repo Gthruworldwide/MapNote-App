@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:routenote/src/core/theme/app_motion.dart';
 import 'package:routenote/src/core/theme/app_theme.dart';
+import 'package:routenote/src/core/theme/solar_theme_engine.dart';
 
 /// WCAG 2.1 relative luminance for a single sRGB channel.
 double _linear(double channel) {
@@ -29,39 +30,39 @@ void main() {
   // The bundled-font test below reads from rootBundle.
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('MapNote design system — light theme', () {
-    final ThemeData theme = AppTheme.light();
+  group('MapNote design system — Daylight Alabaster', () {
+    final ThemeData theme = AppTheme.daylight();
 
-    test('uses the pure-white background and off-white surface', () {
-      expect(theme.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
-      expect(theme.cardColor, const Color(0xFFF9F9FB));
-      expect(theme.colorScheme.surface, const Color(0xFFF9F9FB));
+    test('uses the alabaster canvas and white surface', () {
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFF4F6F8));
+      expect(theme.cardColor, const Color(0xFFFFFFFF));
+      expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
       expect(theme.brightness, Brightness.light);
     });
 
-    test('exposes the brand accents and text tokens', () {
-      expect(theme.colorScheme.primary, const Color(0xFF145CFF));
-      // Cyan is AMOLED-only: light mode resolves every accent to Electric Blue.
-      expect(theme.colorScheme.secondary, const Color(0xFF145CFF));
-      expect(theme.colorScheme.tertiary, const Color(0xFF145CFF));
-      expect(theme.colorScheme.onSurface, const Color(0xFF0A0A0A));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF4A4A4A));
+    test('exposes cobalt/emerald accents and high-contrast text', () {
+      expect(theme.colorScheme.primary, const Color(0xFF005FB8));
+      expect(theme.colorScheme.secondary, const Color(0xFF00796B));
+      expect(theme.colorScheme.tertiary, const Color(0xFF00796B));
+      expect(theme.colorScheme.onSurface, const Color(0xFF111418));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF4A5568));
     });
 
-    test('cards are 20px, flat, with a subtle electric-blue border', () {
+    test('cards are 20px, flat, with the daylight border', () {
       final RoundedRectangleBorder shape =
           theme.cardTheme.shape! as RoundedRectangleBorder;
       expect(shape.borderRadius, BorderRadius.circular(AppRadii.card));
       expect(theme.cardTheme.elevation, 0);
-      expect((shape.side.color), AppColors.lightBorder);
+      expect(shape.side.color, const Color(0xFFDCE2E8));
+      expect(shape.side.color, AppColors.daylightBorder);
       expect(shape.side.width, 1);
     });
 
-    test('inputs are 16px with an electric-blue focus ring', () {
+    test('inputs are 16px with a cobalt focus ring', () {
       final OutlineInputBorder focused =
           theme.inputDecorationTheme.focusedBorder! as OutlineInputBorder;
       expect(focused.borderRadius, BorderRadius.circular(AppRadii.input));
-      expect(focused.borderSide.color, const Color(0xFF145CFF));
+      expect(focused.borderSide.color, const Color(0xFF005FB8));
       expect(focused.borderSide.width, 1.6);
     });
 
@@ -72,33 +73,37 @@ void main() {
     });
   });
 
-  group('MapNote design system — AMOLED dark theme', () {
-    final ThemeData theme = AppTheme.dark();
+  group('MapNote design system — Night BMW Amber', () {
+    final ThemeData theme = AppTheme.nightAmber();
 
-    test('draws on pure black with a deep-dark surface', () {
+    test('draws on pure black with the warm near-black surface', () {
       expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
-      expect(theme.cardColor, const Color(0xFF0A0A0A));
-      expect(theme.colorScheme.surface, const Color(0xFF0A0A0A));
+      expect(theme.cardColor, const Color(0xFF0B0908));
+      expect(theme.colorScheme.surface, const Color(0xFF0B0908));
       expect(theme.brightness, Brightness.dark);
     });
 
-    test('uses white primary text and the muted grey token', () {
-      expect(theme.colorScheme.onSurface, const Color(0xFFFFFFFF));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF8E8E93));
+    test('uses warm text tokens and BMW Amber accents', () {
+      expect(theme.colorScheme.primary, const Color(0xFFFF6A00));
+      expect(theme.colorScheme.secondary, const Color(0xFFFF6A00));
+      expect(theme.colorScheme.tertiary, const Color(0xFFFF6A00));
+      expect(theme.colorScheme.onSurface, const Color(0xFFF5EBE0));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFB89F8D));
     });
 
-    test('cards carry a subtle cyan border', () {
+    test('cards carry the amber-tinted border', () {
       final RoundedRectangleBorder shape =
           theme.cardTheme.shape! as RoundedRectangleBorder;
-      expect(shape.side.color, AppColors.darkBorder);
+      expect(shape.side.color, const Color(0xFF2A180C));
+      expect(shape.side.color, AppColors.nightBorder);
     });
   });
 
   group('MapNote design system — typography & motion', () {
     test('applies Manrope across heading and body styles', () {
       for (final ThemeData theme in <ThemeData>[
-        AppTheme.light(),
-        AppTheme.dark(),
+        AppTheme.daylight(),
+        AppTheme.nightAmber(),
       ]) {
         expect(theme.textTheme.headlineMedium?.fontFamily, 'Manrope');
         expect(theme.textTheme.bodyLarge?.fontFamily, 'Manrope');
@@ -135,14 +140,14 @@ void main() {
     );
 
     test('headlines are bold with tight tracking', () {
-      final TextStyle headline = AppTheme.light().textTheme.headlineMedium!;
+      final TextStyle headline = AppTheme.daylight().textTheme.headlineMedium!;
       expect(headline.fontWeight, FontWeight.w700);
       expect(headline.letterSpacing, -0.5);
     });
 
     test('routes every platform through the ease-out transition', () {
       final PageTransitionsTheme transitions =
-          AppTheme.light().pageTransitionsTheme;
+          AppTheme.daylight().pageTransitionsTheme;
       for (final TargetPlatform platform in TargetPlatform.values) {
         expect(
           transitions.builders[platform],
@@ -153,93 +158,88 @@ void main() {
   });
 
   group('MapNote design system — WCAG contrast & accent policy', () {
-    test('light mode text meets WCAG AA/AAA on every surface', () {
-      final ThemeData theme = AppTheme.light();
+    test('daylight text meets WCAG AA/AAA on every surface', () {
+      final ThemeData theme = AppTheme.daylight();
       final Color surface = theme.cardColor;
       final Color background = theme.scaffoldBackgroundColor;
 
+      for (final Color host in <Color>[surface, background]) {
+        expect(
+          _contrast(theme.colorScheme.onSurface, host),
+          greaterThanOrEqualTo(AppColors.minTextContrast),
+        );
+        expect(
+          _contrast(theme.colorScheme.onSurfaceVariant, host),
+          greaterThanOrEqualTo(AppColors.minTextContrast),
+        );
+        expect(
+          _contrast(theme.colorScheme.primary, host),
+          greaterThanOrEqualTo(AppColors.minTextContrast),
+        );
+        expect(
+          _contrast(theme.colorScheme.secondary, host),
+          greaterThanOrEqualTo(AppColors.minTextContrast),
+        );
+      }
       expect(
-        _contrast(theme.colorScheme.onSurface, background),
-        greaterThanOrEqualTo(AppColors.minTextContrast),
-      );
-      expect(
-        _contrast(theme.colorScheme.onSurface, surface),
-        greaterThanOrEqualTo(AppColors.minTextContrast),
-      );
-      expect(
-        _contrast(theme.colorScheme.onSurfaceVariant, background),
-        greaterThanOrEqualTo(AppColors.minTextContrast),
-      );
-      expect(
-        _contrast(theme.colorScheme.onSurfaceVariant, surface),
+        _contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
         greaterThanOrEqualTo(AppColors.minTextContrast),
       );
     });
 
-    test('AMOLED text meets WCAG AA/AAA on black', () {
-      final ThemeData theme = AppTheme.dark();
-      for (final Color surface in <Color>[
+    test('night text meets WCAG AA/AAA on black and warm surface', () {
+      final ThemeData theme = AppTheme.nightAmber();
+      for (final Color host in <Color>[
         theme.scaffoldBackgroundColor,
         theme.cardColor,
       ]) {
         expect(
-          _contrast(theme.colorScheme.onSurface, surface),
+          _contrast(theme.colorScheme.onSurface, host),
           greaterThanOrEqualTo(AppColors.minTextContrast),
         );
         expect(
-          _contrast(theme.colorScheme.onSurfaceVariant, surface),
+          _contrast(theme.colorScheme.onSurfaceVariant, host),
+          greaterThanOrEqualTo(AppColors.minTextContrast),
+        );
+        expect(
+          _contrast(theme.colorScheme.primary, host),
           greaterThanOrEqualTo(AppColors.minTextContrast),
         );
       }
+      expect(
+        _contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
+        greaterThanOrEqualTo(AppColors.minTextContrast),
+      );
     });
 
-    test('cyan is reserved for the AMOLED palette', () {
-      // Cyan must never leak into the light scheme.
+    test('solar modes resolve to their automatic palettes', () {
       expect(
-        AppTheme.light().colorScheme.secondary,
-        isNot(AppColors.secondaryCyan),
+        AppTheme.forMode(SolarThemeMode.daylight).scaffoldBackgroundColor,
+        AppColors.daylightBackground,
       );
       expect(
-        AppTheme.light().colorScheme.tertiary,
-        isNot(AppColors.secondaryCyan),
+        AppTheme.forMode(SolarThemeMode.nightAmber).colorScheme.primary,
+        AppColors.nightAccent,
       );
-      // …and is the accent of choice in dark mode.
-      expect(AppTheme.dark().colorScheme.secondary, AppColors.secondaryCyan);
     });
 
-    test('light cards and inputs use 10–15% electric blue, never cyan', () {
-      final Color border = AppColors.lightBorder;
-      expect(border.r, AppColors.primaryBlue.r);
-      expect(border.g, AppColors.primaryBlue.g);
-      expect(border.b, AppColors.primaryBlue.b);
-      expect(border.a, inInclusiveRange(0.10, 0.15));
-
-      final ThemeData theme = AppTheme.light();
-      final OutlineInputBorder enabled =
-          theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder;
-      expect(enabled.borderSide.color, AppColors.lightBorder);
-    });
-
-    test('the dark card border is cyan, the light one is blue', () {
+    test('card borders follow the active palette tokens', () {
       RoundedRectangleBorder shapeOf(ThemeData theme) =>
           theme.cardTheme.shape! as RoundedRectangleBorder;
 
-      expect(shapeOf(AppTheme.light()).side.color, AppColors.lightBorder);
-      expect(shapeOf(AppTheme.dark()).side.color, AppColors.darkBorder);
-    });
+      expect(
+        shapeOf(AppTheme.daylight()).side.color,
+        AppColors.daylightBorder,
+      );
+      expect(
+        shapeOf(AppTheme.nightAmber()).side.color,
+        AppColors.nightBorder,
+      );
 
-    test('primary pill borders follow the accent policy (blue / cyan)', () {
-      Color borderOf(ThemeData theme) => theme.filledButtonTheme.style!.shape!
-          .resolve(<WidgetState>{})!
-          .side
-          .color;
-
-      final Color light = borderOf(AppTheme.light());
-      expect(light.r, AppColors.primaryBlue.r);
-      expect(light.b, AppColors.primaryBlue.b);
-
-      final Color dark = borderOf(AppTheme.dark());
-      expect(dark, AppColors.secondaryCyan.withValues(alpha: 0.30));
+      final OutlineInputBorder enabled =
+          AppTheme.daylight().inputDecorationTheme.enabledBorder!
+              as OutlineInputBorder;
+      expect(enabled.borderSide.color, AppColors.daylightBorder);
     });
   });
 }
