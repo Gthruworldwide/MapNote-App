@@ -1213,5 +1213,12 @@
   "@hoursMinutesShort": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
   "refresh": "Refresh",
   "liveAreaQuickNote": "Quick note for this place",
-  "liveAreaSavePlace": "Save this place"
+  "liveAreaSavePlace": "Save this place",
+  "liveTelemetryHeavyTraffic": "🚦 Heavy traffic",
+  "liveTelemetryTurnRight": "↪️ Right turn",
+  "liveTelemetryTurnLeft": "↩️ Left turn",
+  "liveTelemetryUTurn": "🔄 U-turn",
+  "liveTelemetryParkedCar": "🅿️ Parked car",
+  "liveTelemetryEcoIndex": "Eco index",
+  "liveTelemetryDrivingScore": "Driving score"
 }

@@ -223,11 +223,11 @@ class AdaptiveEngineOrchestrator {
     this.tunnelLocationInterval = const Duration(seconds: 5),
     this.idleDistanceFilterMeters = 200,
     this.trackingDistanceFilterMeters = 15,
-    this.drivingDistanceFilterMeters = 5,
+    this.drivingDistanceFilterMeters = 0,
     this.tunnelDistanceFilterMeters = 30,
     this.idleAccuracy = LocationAccuracy.lowest,
     this.trackingAccuracy = LocationAccuracy.medium,
-    this.drivingAccuracy = LocationAccuracy.high,
+    this.drivingAccuracy = LocationAccuracy.bestForNavigation,
     this.tunnelAccuracy = LocationAccuracy.low,
   })  : assert(speedThresholdKmh >= 0),
         assert(idleLocationInterval > Duration.zero),
@@ -250,6 +250,10 @@ class AdaptiveEngineOrchestrator {
   /// 15 m movement filter: enough to follow a walk, coarse enough that a
   /// parked phone does not wake the GNSS receiver every few seconds.
   final Duration trackingLocationInterval;
+
+  /// Phase-2 driving cadence: a 1 s request at `bestForNavigation`
+  /// (`PRIORITY_HIGH_ACCURACY`) with a 0 m movement filter so GNSS wakes
+  /// independently of any map surface.
   final Duration drivingLocationInterval;
   final Duration tunnelLocationInterval;
 
@@ -270,6 +274,9 @@ class AdaptiveEngineOrchestrator {
   /// reserved for a confirmed drive — a coarser tier would also starve the
   /// distance tally, whose accuracy gate is 35 m.
   final LocationAccuracy trackingAccuracy;
+
+  /// `bestForNavigation` — geolocator's highest-precision driving tier
+  /// (Android `PRIORITY_HIGH_ACCURACY`, 1 s interval, no distance filter).
   final LocationAccuracy drivingAccuracy;
   final LocationAccuracy tunnelAccuracy;
 

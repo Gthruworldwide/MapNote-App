@@ -1181,5 +1181,12 @@
   "@hoursMinutesShort": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
   "refresh": "تحديث",
   "liveAreaQuickNote": "ملاحظة سريعة للمكان ده",
-  "liveAreaSavePlace": "احفظ المكان ده"
+  "liveAreaSavePlace": "احفظ المكان ده",
+  "liveTelemetryHeavyTraffic": "🚦 زحمة مرورية",
+  "liveTelemetryTurnRight": "↪️ منعطف يمين",
+  "liveTelemetryTurnLeft": "↩️ منعطف يسار",
+  "liveTelemetryUTurn": "🔄 دوران للخلف",
+  "liveTelemetryParkedCar": "🅿️ سيارة مركونة",
+  "liveTelemetryEcoIndex": "مؤشر القيادة البيئية",
+  "liveTelemetryDrivingScore": "درجة القيادة"
 }

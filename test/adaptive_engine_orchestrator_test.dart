@@ -500,7 +500,12 @@ void main() {
         } else {
           expect(entry.value.locationInterval, greaterThan(const Duration(seconds: 1)));
         }
-        expect(entry.value.distanceFilterMeters, greaterThan(0));
+        if (entry.key == EngineState.activeDriveAnalytics) {
+          // Driving now requests every fix (0 m filter) for reactive turns.
+          expect(entry.value.distanceFilterMeters, 0);
+        } else {
+          expect(entry.value.distanceFilterMeters, greaterThan(0));
+        }
       }
     });
 
@@ -551,8 +556,8 @@ void main() {
       );
       expect(driving.state, EngineState.activeDriveAnalytics);
       expect(driving.locationPaused, isFalse);
-      expect(driving.accuracy, LocationAccuracy.high);
-      expect(driving.distanceFilterMeters, lessThanOrEqualTo(5));
+      expect(driving.accuracy, LocationAccuracy.bestForNavigation);
+      expect(driving.distanceFilterMeters, 0);
       expect(driving.locationInterval, const Duration(seconds: 1));
     });
 

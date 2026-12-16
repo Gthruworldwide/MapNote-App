@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -13,6 +14,7 @@ import 'package:hive_ce/hive.dart';
 import '../data/local/hive_database.dart';
 import '../data/local/auto_motion_data_source.dart';
 import '../data/local/gps_daily_data_source.dart';
+import '../data/local/parked_car_store.dart';
 import '../data/local/place_local_data_source.dart';
 import '../data/local/settings_repository.dart';
 import '../data/models/agent_insight.dart';
@@ -73,6 +75,7 @@ import '../services/geoapify_client.dart';
 import '../services/gps_tracker_service.dart';
 import '../services/home_shortcut_service.dart';
 import '../services/key_rotation_service.dart';
+import '../services/live_telemetry_engine.dart';
 import '../services/local_insight_engine.dart';
 import '../services/location_hub.dart';
 import '../services/location_service.dart';
@@ -390,6 +393,46 @@ final Provider<GpsTrackerService> gpsTrackerProvider =
       );
     });
 
+/// Hive-backed store for the auto-detected parked car.
+final Provider<ParkedCarStore> parkedCarStoreProvider =
+    Provider<ParkedCarStore>((Ref ref) {
+      return HiveParkedCarStore(
+        ref.watch(hiveDatabaseProvider).autoMotionBox,
+      );
+    });
+
+/// Phase-2 reactive telemetry engine (single instance per app session).
+final Provider<LiveTelemetryEngine> liveTelemetryEngineProvider =
+    Provider<LiveTelemetryEngine>((Ref ref) {
+      final LiveTelemetryEngine engine = LiveTelemetryEngine(
+        store: ref.watch(parkedCarStoreProvider),
+      );
+      unawaited(engine.restore());
+      ref.onDispose(engine.dispose);
+      return engine;
+    });
+
+/// Bridges [LiveTelemetryEngine] into a Riverpod-readable snapshot for the
+/// dashboard and the upcoming Landscape Driver Cockpit.
+class LiveTelemetryNotifier extends Notifier<LiveTelemetryState> {
+  @override
+  LiveTelemetryState build() {
+    final LiveTelemetryEngine engine = ref.watch(liveTelemetryEngineProvider);
+    final StreamSubscription<LiveTelemetryState> subscription = engine.changes
+        .listen((LiveTelemetryState next) {
+          if (ref.mounted) state = next;
+        });
+    ref.onDispose(subscription.cancel);
+    return engine.state;
+  }
+}
+
+final NotifierProvider<LiveTelemetryNotifier, LiveTelemetryState>
+liveTelemetryProvider =
+    NotifierProvider<LiveTelemetryNotifier, LiveTelemetryState>(
+      LiveTelemetryNotifier.new,
+    );
+
 /// Phase-1 AutoMotion tracker (distance + max speed while the app is open).
 final Provider<AutoMotionService> autoMotionServiceProvider =
     Provider<AutoMotionService>((Ref ref) {
@@ -410,6 +453,7 @@ final Provider<AutoMotionService> autoMotionServiceProvider =
         behavior: ref.watch(motionBehaviorAnalyzerProvider),
         fused: ref.watch(fusedLocationServiceProvider),
         hub: ref.watch(locationHubProvider),
+        telemetry: ref.watch(liveTelemetryEngineProvider),
         stationaryDetector: ref.watch(stationaryIdleDetectorProvider),
         // The pedometer: drained once per accepted fix, so every recorded
         // point carries the steps since the previous one.
@@ -2708,7 +2752,8 @@ class AutoMotionController extends Notifier<AutoMotionState> {
     // adaptive profile, because it knows more — it has the activity gate's
     // verdict and the fix age, not just a transport mode. Idle closes the
     // stream outright (the OS "frequently checks your location" warning),
-    // driving tightens it to 1 s / 5 m at GPS grade to capture turns and
+    // driving tightens it to 1 s / 0 m at `bestForNavigation` GPS grade to
+    // capture turns and
     // braking, and a tunnel keeps asking at a middle cadence without hammering
     // the radio.
     final StreamSubscription<EngineProfile> engineProfiles = ref
@@ -2750,6 +2795,42 @@ class AutoMotionController extends Notifier<AutoMotionState> {
         ),
       );
     });
+    _lastIdleRelaxed = false;
+
+    /// Phase-2 telemetry wiring: accelerometer motion is the wake signal for
+    /// the idle power saver (linear acceleration = |a| − 1 g), and the
+    /// engine's relaxed verdict is applied to the tracker's poll interval.
+    final LiveTelemetryEngine liveEngine = ref.read(
+      liveTelemetryEngineProvider,
+    );
+    final StreamSubscription<AccelerometerSample> accelerometerSub = ref
+        .read(motionSensorHubProvider)
+        .accelerometer
+        .listen((AccelerometerSample sample) {
+          final double magnitude = math.sqrt(
+            sample.x * sample.x + sample.y * sample.y + sample.z * sample.z,
+          );
+          liveEngine.observeAcceleration(
+            linearAccelerationMs2: (magnitude - 9.81).abs(),
+            timestamp: sample.at,
+          );
+        });
+    ref.onDispose(accelerometerSub.cancel);
+    final StreamSubscription<LiveTelemetryState> telemetrySub = liveEngine
+        .changes
+        .listen((LiveTelemetryState telemetry) {
+          if (!ref.mounted) return;
+          final AutoMotionService watched = ref.read(
+            autoMotionServiceProvider,
+          );
+          if (!watched.isTracking) return;
+          final bool relaxed = telemetry.idlePowerSaver;
+          if (relaxed == _lastIdleRelaxed) return;
+          _lastIdleRelaxed = relaxed;
+          unawaited(queue.add(() => watched.setIdlePowerSaver(relaxed)));
+        });
+    ref.onDispose(telemetrySub.cancel);
+
     // Start/stop is driven purely by the enabled flag and every action is
     // chained onto the shared queue, so an on→off→on flick can no longer race
     // a stray stop against the next start on the one shared tracker.
@@ -2760,6 +2841,9 @@ class AutoMotionController extends Notifier<AutoMotionState> {
   /// The gate's activity verdicts, while a trip records. Lives here rather than
   /// in a provider because it must be created and cancelled with the trip.
   StreamSubscription<ActivityState>? _gateStates;
+
+  /// Last idle-power-saver verdict handed to the tracker.
+  bool _lastIdleRelaxed = false;
 
   /// Hands the gate the Doppler speed of the fix that just landed.
   ///

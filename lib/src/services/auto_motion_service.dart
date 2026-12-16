@@ -9,6 +9,7 @@ import 'dead_reckoning_service.dart';
 import 'foreground_tracking_service.dart';
 import 'fused_location_service.dart';
 import 'gap_recovery_service.dart';
+import 'live_telemetry_engine.dart';
 import 'location_hub.dart';
 import 'location_service.dart';
 import 'motion_profiler.dart';
@@ -60,6 +61,7 @@ class AutoMotionService implements SamplingTarget {
     this._otherTrackerRecording,
     this._fused,
     this._hub,
+    this.telemetry,
     Duration flushEvery = persistInterval,
   }) : _stepCounter = stepCounter,
        _engine = DailyTrackEngine(
@@ -81,7 +83,33 @@ class AutoMotionService implements SamplingTarget {
          // AutoMotion's dashboard, aggregates and export all read the
          // persisted three-category breakdown, so this tracker computes it.
          trackBreakdown: true,
+         onFix: telemetry == null
+             ? null
+             : (Position position, double speedMps, double accuracy) {
+                 final double? heading =
+                     position.heading.isFinite &&
+                         (position.heading != 0 || position.headingAccuracy > 0)
+                     ? position.heading
+                     : null;
+                 unawaited(
+                   telemetry.observeFix(
+                     latitude: position.latitude,
+                     longitude: position.longitude,
+                     speedKmh: speedMps * 3.6,
+                     timestamp: position.timestamp,
+                     accuracyMeters: accuracy,
+                     headingDeg: heading,
+                   ),
+                 );
+               },
        );
+
+  /// Phase-2 reactive telemetry engine; `null` in legacy unit tests that do
+  /// not wire it.
+  final LiveTelemetryEngine? telemetry;
+
+  StreamSubscription<int>? _telemetryStepsSub;
+  bool _idleRelaxed = false;
 
   /// Persistence for daily metrics.
   final AutoMotionDataSource dailyStore;
@@ -253,6 +281,13 @@ class AutoMotionService implements SamplingTarget {
     // here would ask twice (two dialogs on a denial) and register the sensor
     // twice. Resume/post-grant reattachment goes through `refreshSensors()`.
     await _stepCounter?.start();
+    await _telemetryStepsSub?.cancel();
+    final LiveTelemetryEngine? live = telemetry;
+    if (live != null) {
+      _telemetryStepsSub = _stepCounter?.increments.listen((int delta) {
+        unawaited(live.observeSteps(delta, DateTime.now()));
+      });
+    }
     // A live session without the native foreground service can only record
     // while MapNote is on screen: Android suspends a backgrounded app's
     // location and sensor callbacks. Starting it is therefore part of the
@@ -268,6 +303,8 @@ class AutoMotionService implements SamplingTarget {
   /// Tallies stay in memory afterwards so the dashboard card does not drop to
   /// zero; the next [start] re-seeds them from the store.
   Future<void> stop() async {
+    await _telemetryStepsSub?.cancel();
+    _telemetryStepsSub = null;
     await _stepCounter?.stop();
     await _releaseHub();
     await _engine.detach();
@@ -368,6 +405,18 @@ class AutoMotionService implements SamplingTarget {
     await _engine.reopen(_openFixes(locations));
   }
 
+  /// Applies the Phase-2 idle power saver verdict from the telemetry engine:
+  /// stationary speed for two minutes relaxes polling to 30 s, and
+  /// accelerometer motion snaps it back to 1 s.
+  Future<void> setIdlePowerSaver(bool relaxed) async {
+    if (relaxed == _idleRelaxed) return;
+    _idleRelaxed = relaxed;
+    final LocationService? locations = _activeLocations;
+    if (!_engine.isTracking || locations == null || _streamPaused) return;
+    await _engine.flush();
+    await _engine.reopen(_openFixes(locations));
+  }
+
   /// Opens the platform position stream for the current power mode and
   /// sampling profile. When a [FusedLocationService] is wired in (the
   /// production wiring), the session also falls back to the low-power network
@@ -434,10 +483,12 @@ class AutoMotionService implements SamplingTarget {
   /// foreground baseline — or, once MapNote is backgrounded, the *background*
   /// tier (15 s), which asks the receiver far less often.
   Duration get _effectiveInterval =>
-      _sampleInterval ??
-      (_backgrounded
-          ? LocationService.backgroundTrackingInterval
-          : defaultInterval);
+      _idleRelaxed
+          ? LiveTelemetryEngine.idlePollingInterval
+          : _sampleInterval ??
+                (_backgrounded
+                    ? LocationService.backgroundTrackingInterval
+                    : defaultInterval);
 
   /// The movement filter the live stream runs with: the sampling profile's
   /// tier (the stationary tier's 50 m swallows jitter outright), or the

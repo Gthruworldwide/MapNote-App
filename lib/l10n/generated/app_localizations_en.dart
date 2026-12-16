@@ -2416,4 +2416,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveAreaSavePlace => 'Save this place';
+
+  @override
+  String get liveTelemetryHeavyTraffic => '🚦 Heavy traffic';
+
+  @override
+  String get liveTelemetryTurnRight => '↪️ Right turn';
+
+  @override
+  String get liveTelemetryTurnLeft => '↩️ Left turn';
+
+  @override
+  String get liveTelemetryUTurn => '🔄 U-turn';
+
+  @override
+  String get liveTelemetryParkedCar => '🅿️ Parked car';
+
+  @override
+  String get liveTelemetryEcoIndex => 'Eco index';
+
+  @override
+  String get liveTelemetryDrivingScore => 'Driving score';
 }

@@ -72,6 +72,7 @@ class DailyTrackEngine {
     this.takeSteps,
     this.stepIncrements,
     this.trackBreakdown = false,
+    this.onFix,
   }) : _motion = motion ?? const NoMotionSignal(),
        _gapRecovery = gapRecovery ?? const GapRecoveryService(),
        _deadReckoning = deadReckoning ?? const NoopDistanceEstimator(),
@@ -137,6 +138,16 @@ class DailyTrackEngine {
   /// what it wrote before the breakdown existed; `AutoMotionService` turns it
   /// on because its dashboard, aggregates and export all read those fields.
   final bool trackBreakdown;
+
+  /// Optional hook invoked for every **accepted** fix (after the accuracy
+  /// gate) with the raw position and its Doppler speed in m/s. Used by
+  /// `AutoMotionService` to feed the reactive Phase-2 telemetry engine.
+  final void Function(
+    Position position,
+    double smoothedSpeedMps,
+    double accuracyMeters,
+  )?
+  onFix;
 
   /// How often the periodic flush runs. Defaults to [persistInterval]; tests
   /// pass a short value so the cadence can be observed without waiting 10 s.
@@ -642,6 +653,14 @@ class DailyTrackEngine {
         steps: takeSteps?.call(),
         speedMps: position.hasSpeed ? effectiveSpeedMps : null,
       ),
+    );
+
+    // Hand the accepted fix to the Phase-2 live telemetry engine (speed
+    // smoother, score, turns, congestion, eco, auto-parking, idle saver).
+    onFix?.call(
+      position,
+      position.hasSpeed ? position.speed : effectiveSpeedMps,
+      position.accuracy,
     );
 
     // An accepted fix is the end of the outage, so judge the skipped span

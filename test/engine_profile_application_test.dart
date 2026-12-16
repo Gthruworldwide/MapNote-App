@@ -90,8 +90,8 @@ void main() {
       final Map<String, Object?> call = target.calls.single;
       expect(call['paused'], isFalse);
       expect(call['transportSpeed'], isTrue);
-      expect(call['accuracy'], LocationAccuracy.high);
-      expect(call['distanceFilter'], 5);
+      expect(call['accuracy'], LocationAccuracy.bestForNavigation);
+      expect(call['distanceFilter'], 0);
       expect(call['interval'], const Duration(seconds: 1));
     });
 

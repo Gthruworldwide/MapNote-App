@@ -4231,6 +4231,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save this place'**
   String get liveAreaSavePlace;
+
+  /// No description provided for @liveTelemetryHeavyTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'🚦 Heavy traffic'**
+  String get liveTelemetryHeavyTraffic;
+
+  /// No description provided for @liveTelemetryTurnRight.
+  ///
+  /// In en, this message translates to:
+  /// **'↪️ Right turn'**
+  String get liveTelemetryTurnRight;
+
+  /// No description provided for @liveTelemetryTurnLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'↩️ Left turn'**
+  String get liveTelemetryTurnLeft;
+
+  /// No description provided for @liveTelemetryUTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'🔄 U-turn'**
+  String get liveTelemetryUTurn;
+
+  /// No description provided for @liveTelemetryParkedCar.
+  ///
+  /// In en, this message translates to:
+  /// **'🅿️ Parked car'**
+  String get liveTelemetryParkedCar;
+
+  /// No description provided for @liveTelemetryEcoIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Eco index'**
+  String get liveTelemetryEcoIndex;
+
+  /// No description provided for @liveTelemetryDrivingScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving score'**
+  String get liveTelemetryDrivingScore;
 }
 
 class _AppLocalizationsDelegate

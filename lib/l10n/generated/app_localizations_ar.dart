@@ -2426,4 +2426,25 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveAreaSavePlace => 'احفظ المكان ده';
+
+  @override
+  String get liveTelemetryHeavyTraffic => '🚦 زحمة مرورية';
+
+  @override
+  String get liveTelemetryTurnRight => '↪️ منعطف يمين';
+
+  @override
+  String get liveTelemetryTurnLeft => '↩️ منعطف يسار';
+
+  @override
+  String get liveTelemetryUTurn => '🔄 دوران للخلف';
+
+  @override
+  String get liveTelemetryParkedCar => '🅿️ سيارة مركونة';
+
+  @override
+  String get liveTelemetryEcoIndex => 'مؤشر القيادة البيئية';
+
+  @override
+  String get liveTelemetryDrivingScore => 'درجة القيادة';
 }
