@@ -314,6 +314,22 @@ class RoadAwarenessEngine {
     _emit();
   }
 
+  /// Persists a user-tagged hazard (e.g. a manual speed bump) at the given
+  /// coordinates. Deduplication within 25 m is handled by the repository.
+  Future<RoadHazard> recordManualHazard(
+    double latitude,
+    double longitude,
+    RoadHazardType type,
+  ) {
+    return _repository.addOrConfirm(
+      type: type,
+      latitude: latitude,
+      longitude: longitude,
+      source: RoadHazardSource.manual,
+      at: _clock(),
+    );
+  }
+
   /// Consumes one gyroscope sample for sudden steering corrections (`ω_z`).
   void observeGyroscope(GyroscopeSample sample) {
     final double omegaZ = sample.z;
