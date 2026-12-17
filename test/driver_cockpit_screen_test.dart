@@ -124,6 +124,7 @@ void main() {
       turnDetectedAt: DateTime.now(),
       latitude: 30.0,
       longitude: 31.0,
+      distanceKm: 12.3,
     );
     final road = RoadAwarenessState(
       currentRoadName: 'Test Road',
@@ -163,9 +164,15 @@ void main() {
     expect(find.byKey(const Key('cockpitScore')), findsOneWidget);
     expect(find.textContaining('96%'), findsOneWidget);
     expect(find.textContaining('🚦'), findsWidgets);
-    expect(find.byKey(const Key('cockpitAlertBanner')), findsOneWidget);
+    expect(find.byKey(const Key('cockpitRadar')), findsOneWidget);
+    expect(find.byKey(const Key('cockpitRadarLabel')), findsOneWidget);
+    expect(find.textContaining('150'), findsWidgets);
     expect(find.textContaining('⚠️'), findsWidgets);
     expect(find.byKey(const Key('cockpitFatigue')), findsOneWidget);
+    expect(find.byKey(const Key('cockpitTripComputer')), findsOneWidget);
+    expect(find.byKey(const Key('cockpitGearP')), findsOneWidget);
+    expect(find.byKey(const Key('cockpitGearD')), findsOneWidget);
+    expect(find.byKey(const Key('cockpitClose')), findsOneWidget);
   });
 
   testWidgets('quick note tap persists to Hive (cockpit quick log fallback)', (WidgetTester tester) async {
@@ -193,7 +200,7 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('⛽').first);
+    await tester.tap(find.byKey(const Key('cockpitFuelKey')));
     // Let the async quick-note handler complete.
     await tester.pump();
     await tester.runAsync(() async {
@@ -209,7 +216,7 @@ void main() {
     expect(stored, contains('⛽'));
   });
 
-  testWidgets('swipe left persists manual speed bump to road hazards Hive box', (WidgetTester tester) async {
+  testWidgets('speed bump key persists manual speed bump to road hazards Hive box', (WidgetTester tester) async {
     final telemetry = const LiveTelemetryState(
       smoothedSpeedKmh: 30,
       latitude: 30.05,
@@ -236,7 +243,7 @@ void main() {
 
     expect(hazardRepo.allHazards(), isEmpty);
 
-    await tester.drag(find.byType(GestureDetector).first, const Offset(-500, 0));
+    await tester.tap(find.byKey(const Key('cockpitBumpKey')));
     await tester.pump();
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -271,4 +278,3 @@ void main() {
     expect(find.byType(Transform), findsWidgets);
   });
 }
-
