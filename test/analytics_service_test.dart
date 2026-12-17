@@ -221,16 +221,14 @@ void main() {
   // Offline-first degradation (AGENT_SKILLS.md §1.1)
   // ---------------------------------------------------------------------------
 
-  test('without Firebase every event is a silent no-op, never a crash', () async {
+  test('without a backend sink every event is a silent no-op, never a crash', () async {
     final AnalyticsService service = AnalyticsService();
 
-    expect(service.analytics, isNull,
-        reason: 'no Firebase app is initialised inside tests');
     expect(service.isEnabled, isFalse);
     await expectLater(
       service.logEvent(AnalyticsEvents.placeSaved),
       completes,
-      reason: 'a build without google-services.json must still boot and run',
+      reason: 'a build without analytics backend must still boot and run',
     );
   });
 

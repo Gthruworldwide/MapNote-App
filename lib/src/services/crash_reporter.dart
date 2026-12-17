@@ -1,11 +1,10 @@
-import 'dart:async';
+﻿import 'dart:async';
 
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
 import 'diagnostic_redaction.dart';
 
-/// The only Crashlytics operation MapNote needs.
+/// The only crash-report operation MapNote needs.
 ///
 /// The sink receives already-redacted strings, never the original exception or
 /// stack object, so a future caller cannot accidentally forward a live token.
@@ -17,22 +16,19 @@ abstract interface class CrashReportSink {
   });
 }
 
-class FirebaseCrashReportSink implements CrashReportSink {
-  const FirebaseCrashReportSink(this._crashlytics);
-
-  final FirebaseCrashlytics _crashlytics;
+/// Local-only sink (no Firebase). Keeps crash reporting best-effort and
+/// offline-safe after the Supabase migration.
+class LogCrashReportSink implements CrashReportSink {
+  const LogCrashReportSink();
 
   @override
   Future<void> record({
     required String error,
     required String stack,
     required bool fatal,
-  }) =>
-      _crashlytics.recordError(
-        error,
-        StackTrace.fromString(stack),
-        fatal: fatal,
-      );
+  }) async {
+    debugPrint('[CRASH${fatal ? '/FATAL' : ''}] $error\n$stack');
+  }
 }
 
 /// Global-handler-facing reporter that redacts before handing anything over.

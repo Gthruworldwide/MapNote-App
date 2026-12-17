@@ -11,7 +11,6 @@ import 'package:routenote/src/data/models/backup_data.dart';
 import 'package:routenote/src/data/models/backup_validator.dart';
 import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/domain/science/behavioral_models.dart';
-import 'package:routenote/src/data/models/station_manager.dart';
 import 'package:routenote/src/data/remote/auth_service.dart';
 import 'package:routenote/src/data/remote/drive_service.dart';
 import 'package:routenote/src/data/repositories/place_repository.dart';
@@ -263,9 +262,6 @@ void main() {
         speedLimitZone: 60,
         isDefault: true,
         isCustom: false,
-        managers: const <StationManager>[
-          StationManager(name: 'Supervisor', phone: '0100', role: 'supervisor'),
-        ],
       );
       final String raw = BackupData(
         places: <Place>[place],
@@ -282,7 +278,6 @@ void main() {
       expect(back.speedLimitZone, 60);
       expect(back.isDefault, isTrue);
       expect(back.isCustom, isFalse);
-      expect(back.managers.single.role, 'supervisor');
     });
 
     test('checksum excludes last_synced so it cannot become trust evidence', () {
@@ -490,3 +485,4 @@ void main() {
     });
   });
 }
+

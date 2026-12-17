@@ -23,14 +23,9 @@ plugins {
     // Legacy Kotlin Gradle Plugin (KGP). Built-in Kotlin is enabled
     // (`android.builtInKotlin=true` — see android/gradle.properties), so no
     // module applies KGP in the default build; it stays on the classpath only so
-    // the conditional `apply plugin: 'kotlin-android'` fallbacks in
-    // firebase_* / workmanager_android / the vendored flutter_dynamic_icon_plus
-    // still resolve when a build opts back into the legacy path.
+    // conditional `apply plugin: 'kotlin-android'` fallbacks in vendored /
+    // third-party plugins still resolve when a build opts back into the legacy path.
     id("org.jetbrains.kotlin.android") version "2.4.21" apply false
-    id("com.google.gms.google-services") version "4.5.0" apply false
-    // Uploads the release mapping/symbol files so Crashlytics can deobfuscate
-    // stack traces. Must be applied after the Google Services plugin.
-    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
 
 include(":app")

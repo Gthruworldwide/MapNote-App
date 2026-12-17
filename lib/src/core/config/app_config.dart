@@ -79,15 +79,22 @@ class AppConfig {
     }
   }
 
-  /// Web / server OAuth client id. Required on Android for `google_sign_in`.
+  /// Web OAuth client id used for Google Sign-In and Supabase ID-token auth.
   ///
   /// Defaults to the MapNote Web client; override with
-  /// `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`.
-  static const String googleServerClientId = String.fromEnvironment(
-    'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue:
-        '679774190551-ojvh4k0r769c77osa7n0v3a3itlvsfr4.apps.googleusercontent.com',
+  /// `--dart-define=GOOGLE_WEB_CLIENT_ID=...` (or legacy
+  /// `GOOGLE_SERVER_CLIENT_ID`).
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: String.fromEnvironment(
+      'GOOGLE_SERVER_CLIENT_ID',
+      defaultValue:
+          '679774190551-ojvh4k0r769c77osa7n0v3a3itlvsfr4.apps.googleusercontent.com',
+    ),
   );
+
+  /// Backward-compatible alias for [googleWebClientId].
+  static const String googleServerClientId = googleWebClientId;
 
   /// iOS OAuth client id. Required on iOS. Public identifier; see
   /// [googleServerClientId]. Override with `--dart-define=GOOGLE_IOS_CLIENT_ID=...`.
@@ -133,17 +140,6 @@ class AppConfig {
   static const String roadHazardsBoxName = 'road_hazards_box';
   static const String roadTilesBoxName = 'road_tiles_box';
 
-  /// Settings key holding the version of the bundled station catalogue that has
-  /// already been seeded into [placesBoxName].
-  ///
-  /// The seeder is additive and version-gated: a catalogue update (a new
-  /// `assets/data/stations.json`) bumps [stationsSeedVersion], existing places
-  /// keep their ids and are never overwritten, and stations the user deleted
-  /// stay deleted instead of reappearing on every launch.
-  static const String stationsSeedVersionKey = 'stations_seed_version';
-
-  /// Current version of the bundled station catalogue.
-  static const int stationsSeedVersion = 1;
 
   /// AES-256 encrypted box holding the biometric-gated "encrypted vault"
   /// places. Additive: the plain [placesBoxName] box is never touched, so it
@@ -290,6 +286,33 @@ class AppConfig {
 
   /// Maximum number of health events kept on device.
   static const int healthLogCapacity = 200;
+
+  // ---------------------------------------------------------------------------
+  // Supabase (cloud backend: auth/sync/shared data)
+  // ---------------------------------------------------------------------------
+
+  /// Supabase project URL. Override with:
+  /// `--dart-define=SUPABASE_URL=https://<project-ref>.supabase.co`
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://oeevvyifyqhwhvzbwkxk.supabase.co',
+  );
+
+  /// Supabase anon/publishable key. Override with:
+  /// `--dart-define=SUPABASE_ANON_KEY=<anon-key>`
+  ///
+  /// This is a public client key; Row-Level Security protects data.
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: 'sb_publishable__uOMsst9TB9go-A7-Q9Bpw_Zzr-Vk2y',
+  );
+
+  /// Whether Supabase has been configured with real values (not placeholders).
+  static bool get isSupabaseConfigured =>
+      supabaseUrl.isNotEmpty &&
+      !supabaseUrl.contains('YOUR_PROJECT_ID') &&
+      supabaseAnonKey.isNotEmpty &&
+      supabaseAnonKey != 'YOUR_ANON_KEY';
 
   /// How long a cached Google session is trusted without re-asking the platform.
   ///

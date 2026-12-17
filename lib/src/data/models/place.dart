@@ -1,6 +1,5 @@
 import '../../core/utils/plus_code.dart';
 import '../../../domain/science/behavioral_models.dart';
-import 'station_manager.dart';
 
 /// A saved location. This is the core domain entity of MapNote.
 ///
@@ -44,7 +43,6 @@ class Place {
     this.vibe,
     this.isDefault,
     this.isCustom,
-    this.managers = const <StationManager>[],
     this.emoji,
   });
 
@@ -133,19 +131,6 @@ class Place {
   /// sync cycles. A place that is neither default nor custom is transient.
   final bool? isCustom;
 
-  /// The station manager(s) shipped with the seeded catalogue, in the order the
-  /// station sheet lists them (primary first). Empty for user-created places and
-  /// for seeded stations whose manager could not be matched with certainty.
-  ///
-  /// A station may legitimately have two or three managers, so this is a list
-  /// rather than a single name: the detail screen shows one contact row each,
-  /// and a phone number can be added per manager without a schema change.
-  final List<StationManager> managers;
-
-  /// The primary manager's name, or null when none is known.
-  String? get managerName =>
-      managers.isEmpty ? null : managers.first.name;
-
   /// Returns a copy stamped as a local edit. The caller must not mutate a
   /// record in place: Hive rows are immutable maps.
   Place withLocalEdit({DateTime? now}) {
@@ -194,7 +179,6 @@ class Place {
     String? phoneNumber,
     bool? isDefault,
     bool? isCustom,
-    List<StationManager>? managers,
     String? emoji,
   }) {
     return Place(
@@ -221,7 +205,6 @@ class Place {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       isDefault: isDefault ?? this.isDefault,
       isCustom: isCustom ?? this.isCustom,
-      managers: managers ?? this.managers,
       emoji: clearEmoji ? null : (emoji ?? this.emoji),
     );
   }
@@ -307,10 +290,7 @@ class Place {
       'phoneNumber': phoneNumber,
       'isDefault': isDefault,
       'isCustom': isCustom,
-      'emoji': emoji,
-      if (managers.isNotEmpty)
-        'managers':
-            managers.map((StationManager m) => m.toMap()).toList(growable: false),
+      'emoji': emoji
     };
   }
 
@@ -382,7 +362,6 @@ class Place {
       phoneNumber: map['phoneNumber']?.toString(),
       isDefault: map['isDefault'] != null ? map['isDefault'] == true : null,
       isCustom: map['isCustom'] != null ? map['isCustom'] == true : null,
-      managers: _toManagers(map['managers']),
       emoji: resolvedEmoji,
     );
   }
@@ -391,18 +370,6 @@ class Place {
   ///
   /// Older records have no `managers` key at all, so anything that is not a
   /// list degrades to empty rather than throwing on read.
-  static List<StationManager> _toManagers(Object? value) {
-    if (value is! List) return const <StationManager>[];
-    final List<StationManager> managers = <StationManager>[];
-    for (final Object? entry in value) {
-      if (entry is! Map) continue;
-      final StationManager manager =
-          StationManager.fromMap(Map<String, dynamic>.from(entry));
-      if (manager.name.isEmpty) continue;
-      managers.add(manager);
-    }
-    return List<StationManager>.unmodifiable(managers);
-  }
 
   factory Place.fromJson(Map<String, dynamic> json) => Place.fromMap(json);
 
@@ -482,18 +449,8 @@ class Place {
       other.contactId == contactId &&
       other.displayName == displayName &&
       other.phoneNumber == phoneNumber &&
-      other.emoji == emoji &&
-      _sameManagers(other.managers);
+      other.emoji == emoji;
 
-  /// Element-wise comparison; [List] has identity equality by default, so two
-  /// places with the same managers must not compare unequal.
-  bool _sameManagers(List<StationManager> other) {
-    if (other.length != managers.length) return false;
-    for (int i = 0; i < managers.length; i++) {
-      if (managers[i] != other[i]) return false;
-    }
-    return true;
-  }
 
   @override
   int get hashCode => Object.hash(
@@ -520,15 +477,11 @@ class Place {
       contactId,
       displayName,
       phoneNumber,
-      Object.hashAll(managers),
       emoji,
     ),
   );
 
   @override
   String toString() =>
-      'Place($id, $name, $latitude, $longitude, '
-      'pinned: $isPinned, hidden: $isHidden, locked: $isLocked, vaulted: $isVaulted, '
-      'rev: $syncVersion, deleted: $isDeleted, category: $category, locked: $isCategoryLocked, contactId: $contactId, '
-      'displayName: $displayName, emoji: $emoji, managers: $managers)';
+      'Place($id, $name, $latitude, $longitude, pinned: $isPinned, hidden: $isHidden, locked: $isLocked, vaulted: $isVaulted, rev: $syncVersion, deleted: $isDeleted, category: $category)';
 }

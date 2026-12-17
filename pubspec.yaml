@@ -88,10 +88,6 @@ dependencies:
 
   flutter_localizations:
     sdk: flutter
-  firebase_core: ^5.3.0
-  cloud_firestore: ^7.3.0
-  firebase_crashlytics: ^6.2.0
-  firebase_analytics: ^13.2.0
   # Pure-Dart Open Location Code (Plus Code) encode/decode, computed entirely
   # on-device so capturing or pasting a location never needs a network call.
   # Wrapped by lib/src/core/utils/plus_code.dart.
@@ -115,6 +111,7 @@ dependencies:
     path: ./motion_smooth
   flutter_contacts: ^2.6.0
   share_plus: ^13.3.1
+  supabase_flutter: ^2.18.5
 
 dev_dependencies:
   flutter_test:
@@ -175,7 +172,6 @@ flutter:
   assets:
     - assets/app_icon_animated.gif
     - assets/brand/
-    - assets/data/stations.json
     - assets/icons/
 
   # Manrope is bundled locally (assets/fonts/) instead of being downloaded at

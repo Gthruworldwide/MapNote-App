@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/services.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1039,38 +1037,13 @@ int _readProcessMemory() {
 
 /// Firebase Analytics facade.
 ///
-/// Null-backed when Firebase never initialised (offline-first: a missing
-/// `google-services.json` must not break launch), in which case every event
-/// degrades to a silent no-op. Resolved once, right after `main()`'s
-/// best-effort `Firebase.initializeApp()`.
+/// Analytics facade (privacy-safe, no-op by default after Firebase removal).
 final Provider<AnalyticsService> analyticsServiceProvider =
-    Provider<AnalyticsService>((Ref ref) {
-      FirebaseAnalytics? analytics;
-      try {
-        if (Firebase.apps.isNotEmpty) {
-          analytics = FirebaseAnalytics.instance;
-        }
-      } catch (_) {
-        // Firebase is unavailable: fall back to the no-op service.
-        analytics = null;
-      }
-      return AnalyticsService(analytics: analytics);
-    });
+    Provider<AnalyticsService>((Ref ref) => AnalyticsService());
 
-/// [FirebaseAnalyticsObserver] wired into [MaterialApp.navigatorObservers] for
-/// automatic `screen_view` events.
-///
-/// Empty when Firebase is unavailable, so navigation never depends on it.
+/// Navigator observers for analytics. Empty after Firebase removal.
 final Provider<List<NavigatorObserver>> analyticsNavigatorObserversProvider =
-    Provider<List<NavigatorObserver>>((Ref ref) {
-      final FirebaseAnalytics? analytics = ref
-          .watch(analyticsServiceProvider)
-          .analytics;
-      if (analytics == null) return const <NavigatorObserver>[];
-      return <NavigatorObserver>[
-        FirebaseAnalyticsObserver(analytics: analytics),
-      ];
-    });
+    Provider<List<NavigatorObserver>>((Ref ref) => const <NavigatorObserver>[]);
 
 /// Pure, offline rule engine.
 final Provider<LocalInsightEngine> localInsightEngineProvider =

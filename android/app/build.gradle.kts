@@ -3,12 +3,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    // Processes android/app/google-services.json into the app's resources.
-    // Must be applied after com.android.application.
-    id("com.google.gms.google-services")
-    // Deobfuscates Crashlytics stack traces. Must be applied after the Google
-    // Services plugin.
-    id("com.google.firebase.crashlytics")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -140,20 +134,6 @@ android {
     }
 }
 
-dependencies {
-    // Import the Firebase BoM: it pins compatible versions for every Firebase
-    // Android library below, so no explicit versions are needed there.
-    implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
-
-    // Firebase SDKs used by the app (versions pinned by the BoM above):
-    // Crashlytics for crash/ANR reporting, Analytics for breadcrumb logs.
-    // https://firebase.google.com/docs/crashlytics/android/get-started#add-sdk
-    implementation("com.google.firebase:firebase-crashlytics")
-    implementation("com.google.firebase:firebase-analytics")
-
-    // https://firebase.google.com/docs/android/setup#available-libraries
-}
-
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -162,27 +142,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-// ---------------------------------------------------------------------------
-// Crashlytics mapping upload (opt-in)
-// ---------------------------------------------------------------------------
-//
-// Uploading the release mapping file is a post-build network step. Local
-// release builds — offline machines, CI without Firebase credentials, and
-// flaky DNS — must not fail just because the symbol host is unreachable, so
-// the upload only runs when explicitly requested:
-//
-//   Gradle property:  ./gradlew assembleRelease -PuploadCrashlytics
-//   Environment var:  UPLOAD_CRASHLYTICS=true flutter build apk --release
-//
-// Standard `flutter build apk --release` skips it.
-val crashlyticsUploadEnabled =
-    System.getenv("UPLOAD_CRASHLYTICS") == "true" ||
-        project.hasProperty("uploadCrashlytics")
-
-tasks.configureEach {
-    if (name == "uploadCrashlyticsMappingFileRelease") {
-        enabled = crashlyticsUploadEnabled
-    }
 }

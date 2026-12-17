@@ -113,33 +113,5 @@ void main() {
       _assertPinnedActions(workflow, 'android-release.yml');
     });
 
-    test('Firebase distribution validates secrets and shortens artifact links',
-        () {
-      final String workflow = _workflow('firebase-distribution.yml');
-
-      expect(workflow, contains('permissions:\n  contents: read'));
-      expect(workflow, contains("'v[0-9]+.[0-9]+.[0-9]+'"));
-      expect(workflow, isNot(contains("- 'v*'")));
-      expect(workflow, contains('retention-days: 1'));
-      expect(workflow, contains('if-no-files-found: error'));
-      expect(workflow, contains("type == \"service_account\""));
-      expect(workflow, contains('FIREBASE_SERVICE_ACCOUNT_KEY'));
-      _assertSingleEditionBuild(workflow, 'firebase-distribution.yml');
-      expect(
-        workflow,
-        contains(r'--dart-define="MAPNOTE_EDITION=$MAPNOTE_EDITION"'),
-      );
-      expect(workflow, isNot(contains('APP_EDITION')));
-      expect(workflow, contains('Record artifact digest'));
-      expect(workflow, contains('Verify distributed APK digest'));
-      expect(workflow, contains('apk.sha256'));
-      expect(
-        workflow,
-        contains('build/app/outputs/flutter-apk/app-release.apk'),
-      );
-      expect(workflow, isNot(contains('needs.build.outputs.apk_sha256')));
-      _assertNoDirectSecretShellExpansion(workflow, 'firebase-distribution.yml');
-      _assertPinnedActions(workflow, 'firebase-distribution.yml');
-    });
   });
 }

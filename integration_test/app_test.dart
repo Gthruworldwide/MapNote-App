@@ -54,7 +54,6 @@ void main() {
     database = HiveDatabase(
     placesBox: placesBox,
     settingsBox: settingsBox,
-    stationBox: await Hive.openBox<dynamic>('it_stations'),
   );
     dataSource = PlaceLocalDataSource(database);
   });

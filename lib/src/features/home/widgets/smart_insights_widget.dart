@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../data/models/place.dart';
 import '../../../providers/app_providers.dart';
-import '../../admin/admin_approval_card.dart';
 
 /// Work Edition "Smart Insights": an offline, `placesProvider`-driven summary of
 /// fleet/operations stats, plus the pending admin approval count (best-effort,
@@ -28,10 +27,8 @@ class SmartInsightsWidget extends ConsumerWidget {
     final List<Place> places =
         ref.watch(placesProvider).value ?? const <Place>[];
     final _WorkStats stats = _WorkStats.fromPlaces(places);
-    // Best-effort: Firestore may be unavailable/offline/uninitialized in tests;
-    // core fleet stats above remain fully offline.
-    final int pendingApprovals =
-        ref.watch(pendingApprovalsCountProvider).asData?.value ?? 0;
+    // Station/admin pending-approval flow removed.
+    const int pendingApprovals = 0;
 
     return Card(
       margin: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
@@ -166,13 +163,10 @@ class _WorkStats {
     for (final Place place in places) {
       if (place.isHidden) continue;
       visibleCount++;
-      managers += place.managers.length;
       final bool hasManagerName =
-          (place.displayName?.trim().isNotEmpty ?? false) ||
-              place.managers.any((m) => m.name.trim().isNotEmpty);
+          (place.displayName?.trim().isNotEmpty ?? false);
       final bool hasPhone =
-          (place.phoneNumber?.trim().isNotEmpty ?? false) ||
-              place.managers.any((m) => m.hasPhone);
+          (place.phoneNumber?.trim().isNotEmpty ?? false);
       if (!hasManagerName && !hasPhone) {
         missingManagerDetails++;
       }
@@ -187,3 +181,5 @@ class _WorkStats {
     );
   }
 }
+
+

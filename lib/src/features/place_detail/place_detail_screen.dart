@@ -3,19 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:routenote/src/core/theme/app_theme.dart';
 import 'package:routenote/src/core/utils/date_formats.dart';
 import 'package:routenote/src/core/utils/haptics.dart';
 import 'package:routenote/src/core/utils/place_emoji_resolver.dart';
 import 'package:routenote/src/core/utils/quick_note_formatter.dart';
 import 'package:routenote/src/data/models/place.dart';
-import 'package:routenote/src/data/models/station_manager.dart';
 import 'package:routenote/domain/science/behavioral_models.dart';
 import 'package:routenote/domain/science/scientific_insight_engine.dart';
-import 'package:routenote/src/features/admin/admin_approval_screen.dart';
 import 'package:routenote/l10n/generated/app_localizations.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/lock_gate.dart';
@@ -25,8 +20,6 @@ import 'package:routenote/src/features/places/widgets/category_picker_sheet.dart
 import 'package:routenote/src/features/places/widgets/vibe_chip_selector.dart';
 import 'package:routenote/src/features/saved_places/domain/usecases/unlock_vault.dart';
 import 'package:routenote/src/features/saved_places/presentation/providers/saved_places_providers.dart';
-import 'package:routenote/src/features/home/widgets/nearby_stations_card.dart';
-import 'package:routenote/src/features/place_detail/widgets/modern_contact_dialog.dart';
 import 'package:routenote/src/features/place_detail/widgets/place_visit_history_card.dart';
 import 'package:routenote/src/features/place_detail/widgets/route_preview_card.dart';
 import 'package:routenote/src/services/daily_track_engine.dart';
@@ -60,7 +53,7 @@ class PlaceDetailScreen extends ConsumerWidget {
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               tooltip: l10n.editPlaceTitle,
-              onPressed: () => _submitStationUpdate(context, ref, l10n, place),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(place: place))),
             ),
         ],
       ),
@@ -103,9 +96,6 @@ class PlaceDetailScreen extends ConsumerWidget {
         // directly below it.
         RoutePreviewCard(place: place),
         const SizedBox(height: 20),
-        NearbyStationsCard(currentPlace: place),
-        const SizedBox(height: 20),
-        _buildModernContactsSection(context, ref, l10n, place),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -251,9 +241,8 @@ class PlaceDetailScreen extends ConsumerWidget {
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => _sharePlace(l10n, place),
-          icon: const Icon(Icons.chat_outlined),
-          label: Text(l10n.stationShareWhatsappDriver),
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.whatsapp),
+          icon: const Icon(Icons.share_outlined),
+          label: Text(l10n.shareViaSystem),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -282,253 +271,6 @@ class PlaceDetailScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  /// Localized label for a stored contact role tag.
-  String _contactRoleLabel(AppLocalizations l10n, String role) {
-    switch (role) {
-      case 'supervisor':
-        return l10n.roleSupervisor;
-      case 'support':
-        return l10n.roleSupport;
-      case 'staff':
-        return l10n.roleStaff;
-      case 'manager':
-      default:
-        return l10n.roleManager;
-    }
-  }
-
-  /// Displays the station's internal contacts (manager/supervisor/support).
-  /// No device contacts permission required.
-  Widget _buildModernContactsSection(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-    Place place,
-  ) {
-    final theme = Theme.of(context);
-    final List<StationManager> managers = place.managers.isNotEmpty
-        ? place.managers
-        : (place.displayName != null && place.displayName!.isNotEmpty
-              ? <StationManager>[
-                  StationManager(
-                    name: place.displayName!,
-                    phone: place.phoneNumber ?? '',
-                  ),
-                ]
-              : <StationManager>[]);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.contacts_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.stationContactsSectionTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(
-                  icon: const Icon(Icons.add, size: 20),
-                  onPressed: () => _showContactDialog(context, place),
-                ),
-              ],
-            ),
-            const Divider(),
-            if (managers.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Center(
-                  child: TextButton.icon(
-                    onPressed: () {
-                      _showContactDialog(context, place).then((bool? updated) {
-                        if (updated == true && context.mounted) {
-                          ref.invalidate(placesProvider);
-                        }
-                      });
-                    },
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.stationContactAdd),
-                  ),
-                ),
-              )
-            else
-              ...managers.asMap().entries.map((entry) {
-                final int index = entry.key;
-                final StationManager m = entry.value;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.person,
-                      color: theme.colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                  title: Text(
-                    m.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    <String?>[
-                          m.role == null
-                              ? null
-                              : _contactRoleLabel(l10n, m.role!),
-                          m.phone,
-                        ]
-                        .where((String? s) => s != null && s.isNotEmpty)
-                        .join(' · '),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.phone_outlined),
-                        onPressed: () {
-                          _makePhoneCall(m.phone);
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                        onPressed: () {
-                          _removeManager(context, ref, place, index);
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Opens the modern contact dialog for the given place.
-  Future<bool?> _showContactDialog(BuildContext context, Place place) {
-    return showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) =>
-          ModernContactDialog(place: place),
-    );
-  }
-
-  /// Starts a phone call for the given manager phone number.
-  Future<void> _makePhoneCall(String? phone) async {
-    final String cleaned = (phone ?? '').trim();
-    if (cleaned.isEmpty) {
-      return;
-    }
-    final Uri uri = Uri(scheme: 'tel', path: cleaned);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
-  /// Removes a manager from the station contact list.
-  /// - Admins remove locally + to Firestore immediately.
-  /// - Non-admins (including Work edition) remove locally first, then
-  ///   surface a pending proposal to Firestore for later sync.
-  Future<void> _removeManager(
-    BuildContext context,
-    WidgetRef ref,
-    Place place,
-    int index,
-  ) async {
-    if (place.managers.length <= index) {
-      return;
-    }
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final StationManager removedManager = place.managers[index];
-    final List<StationManager> remaining = List<StationManager>.from(
-      place.managers,
-    )..removeAt(index);
-
-    final Place updatedPlace = remaining.isNotEmpty
-        ? place.copyWith(
-            displayName: remaining.first.name,
-            phoneNumber: remaining.first.phone,
-            managers: remaining,
-          )
-        : place.copyWith(displayName: '', phoneNumber: '', managers: remaining);
-
-    final ProviderContainer container = ProviderScope.containerOf(context);
-    final bool isAdmin = container.read(adminSession);
-
-    // Always save locally first (source of truth, survives restarts).
-    final placeRepository = ref.read(placeRepositoryProvider);
-    final hiveDb = ref.read(hiveDatabaseProvider);
-    await placeRepository.saveLocalEdit(updatedPlace);
-    final Place? saved = await placeRepository.getById(place.id);
-    final Map<String, dynamic> placeData = (saved ?? updatedPlace).toMap();
-    await hiveDb.stationBox.put(place.id, placeData);
-
-    if (isAdmin) {
-      // Admin: also write to Firestore immediately and refresh.
-      await FirebaseFirestore.instance
-          .collection('master_stations')
-          .doc(place.id)
-          .set(<String, dynamic>{
-            'stationId': place.id,
-            'managerName': updatedPlace.displayName,
-            'managerPhone': updatedPlace.phoneNumber,
-            'status': 'approved',
-            'timestamp': FieldValue.serverTimestamp(),
-          });
-      ref.invalidate(placesProvider);
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.stationContactDeleted)));
-      }
-    } else {
-      // Non-admin (including Work edition): surface a pending proposal to
-      // Firestore so the change is eventually consistent when the device is
-      // back online. Local Hive copy is already authoritative.
-      await FirebaseFirestore.instance.collection('pending_updates').add({
-        'stationId': place.id,
-        'stationName': place.name,
-        'type': 'manager_removal',
-        'managerName': removedManager.name,
-        'managerPhone': removedManager.phone ?? '',
-        'managerRole': 'manager',
-        'proposedData': {
-          'managerName': removedManager.name,
-          'managerPhone': removedManager.phone ?? '',
-          'managerRole': 'manager',
-        },
-        'status': 'pending',
-        'timestamp': FieldValue.serverTimestamp(),
-      });
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.stationContactProposalSent)),
-        );
-      }
-    }
   }
 
   /// Moves the place into the AES-256 encrypted vault.
@@ -716,19 +458,11 @@ class PlaceDetailScreen extends ConsumerWidget {
         .navigateWithWaze(place.latitude, place.longitude);
   }
 
-  /// Shares station name, ID, and Google Maps location link via the system
-  /// share sheet so the user can pick WhatsApp, WhatsApp Business, or any app.
-  /// Does NOT include manager names, phone numbers, or other personal details.
+  /// Shares the place name and Google Maps location link via the system share sheet.
   Future<void> _sharePlace(AppLocalizations l10n, Place place) async {
     final String googleMapsLink =
         'https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}';
-
-    final String message = l10n.stationShareFormattedText(
-      place.name,
-      place.id,
-      googleMapsLink,
-    );
-
+    final String message = '${place.name}\n$googleMapsLink';
     await SharePlus.instance.share(ShareParams(text: message));
   }
 
@@ -796,37 +530,6 @@ class PlaceDetailScreen extends ConsumerWidget {
     );
   }
 
-  /// Submits a station update proposal to the admin channel.
-  Future<void> _submitStationUpdate(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-    Place place,
-  ) async {
-    Haptics.light();
-
-    // 1️⃣ Check that this is a default station (isCustom == false) and isDefault == true.
-    // Custom user places should never show this button (kept 100% private).
-    if (place.isCustom == true) {
-      // Should not reach here, but guard anyway.
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.stationCustomPlacePrivate)));
-      return;
-    }
-
-    if (place.isDefault != true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.stationOnlyDefaultSubmittable)),
-      );
-      return;
-    }
-
-    // Open the AddPlaceScreen pre-filled with the current place data.
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(place: place)),
-    );
-  }
 }
 
 /// A widget that displays when no place is found.

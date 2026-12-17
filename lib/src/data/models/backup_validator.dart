@@ -4,7 +4,6 @@ import '../../core/config/app_config.dart';
 import 'backup_data.dart';
 import 'place.dart';
 import '../../../domain/science/behavioral_models.dart';
-import 'station_manager.dart';
 
 /// Opaque validation failure for a downloaded backup.
 ///
@@ -74,7 +73,6 @@ const Set<String> _placeKeys = <String>{
   'phoneNumber',
   'isDefault',
   'isCustom',
-  'managers',
   'emoji',
 };
 
@@ -265,7 +263,6 @@ BackupEnvelope parseBackupEnvelope(
         ),
         isDefault: _readOptionalFlag(record['isDefault']),
         isCustom: _readOptionalFlag(record['isCustom']),
-        managers: _readManagers(record['managers']),
         emoji: _readOptionalString(
           record['emoji'],
           BackupValidationException.badName, // reuse a simple string error
@@ -460,44 +457,6 @@ int? _readOptionalSpeedLimit(Object? value) {
     throw const BackupValidationException(BackupValidationException.badFlag);
   }
   return limit;
-}
-
-const Set<String> _managerKeys = <String>{'name', 'phone', 'role'};
-const int _maxManagersPerPlace = 16;
-
-List<StationManager> _readManagers(Object? value) {
-  if (value == null) return const <StationManager>[];
-  if (value is! List || value.length > _maxManagersPerPlace) {
-    throw const BackupValidationException(BackupValidationException.badManager);
-  }
-  final List<StationManager> managers = <StationManager>[];
-  for (final Object? entry in value) {
-    if (entry is! Map) {
-      throw const BackupValidationException(BackupValidationException.badManager);
-    }
-    final Map<String, dynamic> map = Map<String, dynamic>.from(entry);
-    if (map.keys.any((String key) => !_managerKeys.contains(key))) {
-      throw const BackupValidationException(BackupValidationException.badManager);
-    }
-    final Object? name = map['name'];
-    if (name is! String ||
-        name.trim().isEmpty ||
-        name.length > AppConfig.maxPlaceNameLength) {
-      throw const BackupValidationException(BackupValidationException.badManager);
-    }
-    if (map['phone'] != null &&
-        (map['phone'] is! String ||
-            (map['phone']! as String).length > AppConfig.maxPlaceNameLength)) {
-      throw const BackupValidationException(BackupValidationException.badManager);
-    }
-    if (map['role'] != null &&
-        (map['role'] is! String ||
-            (map['role']! as String).length > AppConfig.maxPlaceNameLength)) {
-      throw const BackupValidationException(BackupValidationException.badManager);
-    }
-    managers.add(StationManager.fromMap(map));
-  }
-  return List<StationManager>.unmodifiable(managers);
 }
 
 /// Pre-scans bracket depth while ignoring strings and escapes. This rejects a

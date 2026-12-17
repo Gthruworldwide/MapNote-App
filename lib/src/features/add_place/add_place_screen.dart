@@ -14,7 +14,6 @@ import 'package:routenote/domain/science/scientific_insight_engine.dart';
 import 'package:routenote/l10n/generated/app_localizations.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/app_logger.dart';
-import 'package:routenote/src/services/firebase_station_service.dart';
 import 'package:routenote/src/services/geocoding_service.dart';
 import 'package:routenote/src/services/location_parser.dart';
 import 'package:routenote/src/services/location_service.dart';
@@ -589,39 +588,8 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
             emoji: resolvedEmoji,
           );
 
-    final bool hasWorkTag = _nameController.text.toLowerCase().contains('#work') ||
-        _notesController.text.toLowerCase().contains('#work');
-
     setState(() => _saving = true);
 
-    if (hasWorkTag) {
-      try {
-        final hiveDb = ref.read(hiveDatabaseProvider);
-        final stationService = FirebaseStationService(hiveDatabase: hiveDb);
-        final authUser = ref.read(authProvider).value;
-        final submittedBy = authUser?.email ?? 'unknown';
-
-        await stationService.submitNewStationProposal(
-          name: _nameController.text.trim(),
-          latitude: resolved.latitude,
-          longitude: resolved.longitude,
-          city: '',
-          submittedBy: submittedBy,
-        );
-
-        if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(l10n.stationNewProposalSubmitted)),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(l10n.stationProposalSubmitFailed(e.toString()))),
-          );
-        }
-      }
-    }
 
     await ref.read(placesProvider.notifier).save(place);
 
@@ -1300,3 +1268,4 @@ class _LocationMessageCard extends StatelessWidget {
     );
   }
 }
+

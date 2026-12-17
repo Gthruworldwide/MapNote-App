@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException, AuthUser;
 
 import '../../core/config/app_config.dart';
 import 'auth_service.dart';
@@ -20,9 +21,9 @@ class GoogleAuthService implements AuthService {
         clientId: AppConfig.googleIosClientId.isEmpty
             ? null
             : AppConfig.googleIosClientId,
-        serverClientId: AppConfig.googleServerClientId.isEmpty
+        serverClientId: AppConfig.googleWebClientId.isEmpty
             ? null
-            : AppConfig.googleServerClientId,
+            : AppConfig.googleWebClientId,
       );
       _initialized = true;
     } on GoogleSignInException catch (e) {
@@ -65,6 +66,7 @@ class GoogleAuthService implements AuthService {
       // background. The user is already on the Home screen, so this must never
       // prompt: only a non-interactive check is attempted.
       await _validateDriveAccess(a);
+      await _signInToSupabase(a);
       return _user;
     } on GoogleSignInException catch (e) {
       debugPrint(
@@ -112,6 +114,7 @@ class GoogleAuthService implements AuthService {
       final AuthUser user = _toUser(account);
       _user = user;
       await _ensureAuthorized(account);
+      await _signInToSupabase(account);
       return user;
     } on GoogleSignInException catch (e) {
       debugPrint(
@@ -148,6 +151,13 @@ class GoogleAuthService implements AuthService {
     } on GoogleSignInException {
       // Ignore: we clear local state regardless.
     } finally {
+      try {
+        if (AppConfig.isSupabaseConfigured) {
+          await Supabase.instance.client.auth.signOut();
+        }
+      } catch (_) {
+        // Best-effort: local session is cleared below.
+      }
       _account = null;
       _user = null;
     }
@@ -166,6 +176,40 @@ class GoogleAuthService implements AuthService {
       );
     } on GoogleSignInException {
       return null;
+    }
+  }
+
+  /// Best-effort Supabase sign-in using the Google ID token.
+  ///
+  /// This links the Google account to Supabase Auth (so RLS policies that rely
+  /// on `auth.uid()` / JWT claims work). Failures are non-fatal because the app
+  /// is offline-first and Drive sign-in is independent.
+  Future<void> _signInToSupabase(GoogleSignInAccount account) async {
+    if (!AppConfig.isSupabaseConfigured) return;
+    try {
+      final String? idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        debugPrint('MapNote Supabase auth skipped: missing Google idToken');
+        return;
+      }
+
+      String? accessToken;
+      try {
+        final GoogleSignInClientAuthorization? authorization = await account
+            .authorizationClient
+            .authorizationForScopes(const <String>['email', 'profile']);
+        accessToken = authorization?.accessToken;
+      } catch (_) {
+        // Access token is optional for Supabase ID-token sign-in.
+      }
+
+      await Supabase.instance.client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+        accessToken: accessToken,
+      );
+    } catch (e) {
+      debugPrint('MapNote Supabase Google sign-in failed: $e');
     }
   }
 

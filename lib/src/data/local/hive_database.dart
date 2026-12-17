@@ -6,7 +6,6 @@ class HiveDatabase {
   HiveDatabase({
     required this.placesBox,
     required this.settingsBox,
-    Box<dynamic>? stationBox,
     Box<dynamic>? gpsDailyBox,
     Box<dynamic>? autoMotionBox,
     Box<dynamic>? roadHazardsBox,
@@ -14,17 +13,13 @@ class HiveDatabase {
   })  : gpsDailyBox = gpsDailyBox ?? settingsBox,
        autoMotionBox = autoMotionBox ?? settingsBox,
        roadHazardsBox = roadHazardsBox ?? settingsBox,
-       roadTilesBox = roadTilesBox ?? settingsBox,
-       stationBox = stationBox ?? settingsBox;
+       roadTilesBox = roadTilesBox ?? settingsBox;
 
   /// Box keyed by place id, values are JSON-compatible maps.
   final Box<dynamic> placesBox;
 
   /// Small box for app preferences (locale, last sync timestamp, ...).
   final Box<dynamic> settingsBox;
-
-  /// Box for station data loaded from Drive or local import.
-  final Box<dynamic> stationBox;
 
   /// Per-day GPS tracking summaries. `main()` passes a dedicated box; other
   /// constructors (background isolate, tests) fall back to the settings box so

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -26,8 +26,6 @@ import '../../services/lock_gate.dart';
 import '../../services/navigation_service.dart';
 import '../../widgets/qibla_indicator.dart';
 import '../add_place/add_place_screen.dart';
-import '../admin/admin_approval_card.dart';
-import '../admin/admin_approval_screen.dart';
 import '../place_detail/place_detail_screen.dart';
 import '../../widgets/beta_badge.dart';
 import '../settings/settings_screen.dart';
@@ -603,9 +601,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         _buildEmojiFilterBar(context),
         const LocationStatusChip(),
-        // Admin Approval card for managing pending station updates.
-        // Shown only for the default admin user or when admin session is unlocked.
-        if (_showAdminApprovalCard(ref, l10n)) const AdminApprovalCard(),
         // AutoMotion is a personal-app feature; Work Edition is a no-automation,
         // offline-first build, so the AutoMotion UI must never appear there while
         // staying intact for the personal app. Keep the card on screen while
@@ -627,19 +622,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// One scroll surface for the header and the saved places.
   ///
-  /// Whether to show the Admin Approval card.
-  ///
-  /// Admin Approval is a Work Edition capability. It stays hidden in
-  /// AutoMotion and is shown only for the default admin user or when an
-  /// admin session is unlocked.
-  bool _showAdminApprovalCard(WidgetRef ref, AppLocalizations l10n) {
-    if (ref.watch(appEditionProvider) != AppEdition.work) return false;
-    final authUser = ref.read(authProvider).value;
-    final isDefaultAdmin = authUser?.email == 'nader.adel7777@gmail.com';
-    final isAdminSessionUnlocked = ref.watch(adminSession);
-    return isDefaultAdmin || isAdminSessionUnlocked;
-  }
-
   /// One scroll surface for the header and the saved places.
   ///
   /// A fixed header above an `Expanded` list cannot guarantee room for both:
@@ -967,3 +949,4 @@ class _MessageContent extends StatelessWidget {
     );
   }
 }
+

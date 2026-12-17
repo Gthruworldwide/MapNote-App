@@ -1,5 +1,4 @@
-import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 
 /// Custom event names for MapNote's core user flows.
 ///
@@ -21,10 +20,7 @@ class AnalyticsEvents {
   static const String placeSaved = 'place_saved';
 }
 
-/// The narrow part of [FirebaseAnalytics] MapNote uses.
-///
-/// A sink seam lets tests observe what would be sent without initialising
-/// Firebase; production wiring uses [_FirebaseAnalyticsEventSink].
+/// The narrow analytics sink used by [AnalyticsService].
 abstract interface class AnalyticsEventSink {
   Future<void> logEvent({
     required String name,
@@ -32,50 +28,18 @@ abstract interface class AnalyticsEventSink {
   });
 }
 
-class _FirebaseAnalyticsEventSink implements AnalyticsEventSink {
-  const _FirebaseAnalyticsEventSink(this._client);
-
-  final FirebaseAnalytics _client;
-
-  @override
-  Future<void> logEvent({
-    required String name,
-    required Map<String, Object> parameters,
-  }) =>
-      _client.logEvent(name: name, parameters: parameters);
-}
-
-/// Thin, best-effort facade over [FirebaseAnalytics].
+/// Thin, best-effort analytics facade.
 ///
-/// MapNote is offline-first, so Firebase can genuinely be unavailable (a build
-/// without `google-services.json`, a device without Play services). Every call
-/// therefore degrades to a no-op instead of throwing: instrumentation must
-/// never be able to break a user flow or block launch.
-///
-/// Privacy: only coarse, non-identifying values are ever sent. Place names,
-/// notes, coordinates and any other user content stay on the device — no PII
-/// is handed to [logEvent] (AGENT_SKILLS.md §2.3).
+/// Firebase Analytics was removed during the Supabase migration. This keeps the
+/// same privacy-safe event allowlist and call sites, but defaults to a no-op
+/// sink so instrumentation never breaks flows and no PII leaves the device.
 class AnalyticsService {
-  /// Wraps [analytics]; when omitted or null every call is a silent no-op.
-  ///
-  /// [sink] exists only for tests. It cannot bypass the event-name allowlist.
-  AnalyticsService({this.analytics, AnalyticsEventSink? sink})
-      : _sink = sink ??
-            (analytics == null
-                ? null
-                : _FirebaseAnalyticsEventSink(analytics));
-
-  /// The underlying client, or `null` when Firebase never initialised.
-  final FirebaseAnalytics? analytics;
+  // ignore: prefer_initializing_formals
+  AnalyticsService({AnalyticsEventSink? sink}) : _sink = sink;
 
   final AnalyticsEventSink? _sink;
 
   /// Only these four coarse events may ever leave the device.
-  ///
-  /// The old `Map<String, Object>` pass-through made it possible for any future
-  /// caller to attach place names, notes or coordinates. There is no
-  /// legitimate parameterised event today, so the API is closed instead of
-  /// relying on every caller to remember the privacy rule.
   static const Set<String> allowedEvents = <String>{
     AnalyticsEvents.autoMotionTripStarted,
     AnalyticsEvents.autoMotionTripEnded,
@@ -87,9 +51,6 @@ class AnalyticsService {
   bool get isEnabled => _sink != null;
 
   /// Records one allowlisted, parameter-free event.
-  ///
-  /// Never throws: a failed send is swallowed (and echoed only in debug) so
-  /// instrumentation can't turn a working screen into a crash.
   Future<void> logEvent(String name) async {
     if (!allowedEvents.contains(name)) {
       if (kDebugMode) {

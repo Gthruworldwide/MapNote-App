@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'src/core/config/app_config.dart';
@@ -15,34 +14,40 @@ import 'src/providers/app_providers.dart';
 import 'src/services/app_logger.dart';
 import 'src/services/background_sync_scheduler.dart';
 import 'src/services/crash_reporter.dart';
-import 'src/services/database_seeder.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // --- Firebase (Crashlytics + Analytics) ------------------------------------
-  // Best-effort: MapNote is offline-first, so a missing or incomplete
-  // google-services.json must never stop the app from launching. Crashlytics is
-  // only used once init succeeded.
-  bool crashlyticsReady = false;
-  try {
-    await Firebase.initializeApp();
-    crashlyticsReady = true;
-  } catch (error, stack) {
-    debugPrint('Firebase.initializeApp() failed: $error');
+  // --- Supabase (cloud backend) ---------------------------------------------
+  // Best-effort: MapNote is offline-first, so missing/placeholder config or
+  // network issues must never stop the app from launching. Local Hive remains
+  // the source of truth.
+  if (AppConfig.isSupabaseConfigured) {
+    try {
+      await Supabase.initialize(
+        url: AppConfig.supabaseUrl,
+        publishableKey: AppConfig.supabaseAnonKey,
+      );
+    } catch (error, stack) {
+      debugPrint('Supabase.initialize() failed: $error');
+      AppLogger.log(
+        category: 'SUPABASE',
+        message: 'Supabase.initialize() failed; cloud features disabled',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  } else {
     AppLogger.log(
-      category: 'FIREBASE',
-      message: 'Firebase.initializeApp() failed; Crashlytics disabled',
-      error: error,
-      stackTrace: stack,
+      category: 'SUPABASE',
+      message:
+          'Supabase not configured (set SUPABASE_URL and SUPABASE_ANON_KEY dart-defines)',
     );
   }
 
-  final CrashReporter? crashReporter = crashlyticsReady
-      ? RedactedCrashReporter(
-          FirebaseCrashReportSink(FirebaseCrashlytics.instance),
-        )
-      : null;
+  final CrashReporter crashReporter = const RedactedCrashReporter(
+    LogCrashReportSink(),
+  );
 
   // --- Automatic Global Error Handling & App Logging ------------------------
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -53,7 +58,7 @@ Future<void> main() async {
       error: details.exception,
       stackTrace: details.stack,
     );
-    crashReporter?.recordFlutterFatalError(details);
+    crashReporter.recordFlutterFatalError(details);
   };
 
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
@@ -63,7 +68,7 @@ Future<void> main() async {
       error: error,
       stackTrace: stack,
     );
-    crashReporter?.recordError(error, stack, fatal: true);
+    crashReporter.recordError(error, stack, fatal: true);
     return true;
   };
 
@@ -79,7 +84,6 @@ Future<void> main() async {
   final HiveDatabase database = HiveDatabase(
     placesBox: await Hive.openBox<dynamic>(AppConfig.placesBoxName),
     settingsBox: await Hive.openBox<dynamic>(AppConfig.settingsBoxName),
-    stationBox: await Hive.openBox<dynamic>('station_data'),
     gpsDailyBox: automotionEnabled
         ? await Hive.openBox<dynamic>(AppConfig.gpsDailyBoxName)
         : null,
@@ -90,15 +94,6 @@ Future<void> main() async {
       AppConfig.roadHazardsBoxName,
     ),
     roadTilesBox: await Hive.openBox<dynamic>(AppConfig.roadTilesBoxName),
-  );
-
-  // --- First‑launch seed engine ------------------------------------------------
-  // Merges the bundled station catalogue (names, coordinates, managers) into the
-  // places box. Idempotent and version-gated: existing places are never
-  // overwritten and stations the user deleted are not resurrected.
-  await DatabaseSeeder.maybeSeed(
-    placesBox: database.placesBox,
-    settingsBox: database.settingsBox,
   );
 
   runApp(
