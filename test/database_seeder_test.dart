@@ -101,7 +101,7 @@ void main() {
       notes: 'ملاحظة المستخدم',
       latitude: 27.0833039,
       longitude: 33.8323399,
-      timestamp: DateTime.utc(2026, 1, 1),
+      timestamp: DateTime.utc(2026),
       isPinned: true,
       isCustom: true,
     );
@@ -128,7 +128,7 @@ void main() {
         notes: '',
         latitude: 27.0833039,
         longitude: 33.8323399,
-        timestamp: DateTime.utc(2026, 1, 1),
+        timestamp: DateTime.utc(2026),
       ).toMap(),
     );
 

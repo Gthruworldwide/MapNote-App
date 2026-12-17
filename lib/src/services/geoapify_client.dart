@@ -57,9 +57,8 @@ class GeoapifyClient {
     String? apiKey,
   })  : _httpClient = httpClient ?? http.Client(),
         _apiKey = apiKey ??
-            String.fromEnvironment(
+            const String.fromEnvironment(
               'GEOAPIFY_API_KEY',
-              defaultValue: '',
             );
 
   final http.Client _httpClient;

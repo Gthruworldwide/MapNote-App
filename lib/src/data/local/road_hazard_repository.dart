@@ -103,7 +103,6 @@ class RoadHazardRepository {
           latitude: latitude,
           longitude: longitude,
           source: source,
-          confirmations: 1,
           lastSeenAt: seenAt,
         );
       }

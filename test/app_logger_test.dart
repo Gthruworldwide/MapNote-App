@@ -34,7 +34,6 @@ void main() {
     await AppLogger.log(
       category: 'SYNC',
       message: 'Failed to connect to Google Drive',
-      level: LogLevel.error,
       error: 'Network Timeout',
     );
 

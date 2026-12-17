@@ -72,7 +72,6 @@ List<TrackPoint> _parked({
         latitude: latitude + (north ? jitterDegrees : 0),
         longitude: longitude,
         timestamp: start.add(Duration(seconds: offset)),
-        speed: 0,
         hasSpeed: true,
         accuracy: accuracy,
         detectedActivity: activity,
@@ -543,7 +542,6 @@ void main() {
         speed: points[20].speed,
         hasSpeed: points[20].hasSpeed,
         accuracy: 500,
-        detectedActivity: '',
       );
 
       final DailyMotionSummary summary = _classify(points);
@@ -612,7 +610,6 @@ void main() {
           timestamp: _day,
           speed: 20,
           accuracy: 5,
-          detectedActivity: '',
         ),
         TrackPoint(
           latitude: 30.0444,
@@ -620,7 +617,6 @@ void main() {
           timestamp: DateTime.fromMillisecondsSinceEpoch(0),
           speed: 20,
           accuracy: 5,
-          detectedActivity: '',
         ),
       ];
 

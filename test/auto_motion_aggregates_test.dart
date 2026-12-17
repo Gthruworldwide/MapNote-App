@@ -48,7 +48,7 @@ void main() {
   }
 
   test('empty store yields zero aggregates and zero days', () {
-    final AutoMotionAggregates agg = store.aggregates(days: 7);
+    final AutoMotionAggregates agg = store.aggregates();
     expect(agg.totalKm, 0);
     expect(agg.maxSpeedKmh, 0);
     expect(agg.walkKm, 0);
@@ -120,7 +120,7 @@ void main() {
       ),
     );
 
-    final AutoMotionAggregates agg = store.aggregates(days: 7, endDate: end);
+    final AutoMotionAggregates agg = store.aggregates(endDate: end);
     expect(agg.totalKm, closeTo(9, 1e-9));
     expect(agg.maxSpeedKmh, closeTo(50, 1e-9));
     expect(agg.walkKm, closeTo(1, 1e-9));
@@ -139,7 +139,7 @@ void main() {
     // Outside window (8 days back).
     await store.save(day(DateTime(2026, 3, 2), totalKm: 99, maxSpeedKmh: 99));
 
-    final AutoMotionAggregates agg = store.aggregates(days: 7, endDate: end);
+    final AutoMotionAggregates agg = store.aggregates(endDate: end);
     expect(agg.totalKm, 0);
     expect(agg.gpsOnlyKm, closeTo(1, 1e-9));
     expect(agg.maxSpeedKmh, closeTo(10, 1e-9));
@@ -216,7 +216,7 @@ void main() {
   });
 
   test('all() returns newest first', () async {
-    await store.save(day(DateTime(2026, 1, 1), totalKm: 1));
+    await store.save(day(DateTime(2026), totalKm: 1));
     await store.save(day(DateTime(2026, 1, 3), totalKm: 3));
     await store.save(day(DateTime(2026, 1, 2), totalKm: 2));
     final List<DailyGpsSummary> list = store.all();

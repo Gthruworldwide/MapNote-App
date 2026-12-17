@@ -72,7 +72,7 @@ Future<void> _drive(
   for (int index = 0; index < count; index++) {
     classifier.feed(
       sample,
-      at: (start ?? DateTime.utc(2026, 1, 1)).add(
+      at: (start ?? DateTime.utc(2026)).add(
         Duration(milliseconds: index * 20),
       ),
     );
@@ -84,7 +84,6 @@ MLClassifierIsolate _classifierWith(MotionModel model, {int hopSamples = 16}) =>
     MLClassifierIsolate(
       runner: InlineMotionInferenceRunner(model),
       hopSamples: hopSamples,
-      eventCooldown: const Duration(seconds: 2),
     );
 
 const VehicleAcceleration _braking = VehicleAcceleration(
@@ -104,7 +103,7 @@ void main() {
       expect(model.windows, isEmpty);
       expect(classifier.bufferedSamples, MotionWindow.sampleCount - 1);
 
-      classifier.feed(_braking, at: DateTime.utc(2026, 1, 1));
+      classifier.feed(_braking, at: DateTime.utc(2026));
       await Future<void>.delayed(Duration.zero);
 
       expect(model.windows.length, 1);
@@ -140,7 +139,7 @@ void main() {
             vertical: 0,
             longitudinal: index.toDouble(),
           ),
-          at: DateTime.utc(2026, 1, 1).add(Duration(milliseconds: index * 20)),
+          at: DateTime.utc(2026).add(Duration(milliseconds: index * 20)),
         );
         await Future<void>.delayed(Duration.zero);
       }
@@ -227,7 +226,6 @@ void main() {
             ),
           ],
         ),
-        hopSamples: 16,
       );
 
       // 128 + 4 hops = 5 windows, all inside the same 2 s cooldown.
@@ -248,7 +246,6 @@ void main() {
             ),
           ],
         ),
-        hopSamples: 16,
       );
 
       // First burst: one event in the 128-sample round (the 3 follow-up hops
@@ -259,7 +256,7 @@ void main() {
         classifier,
         _braking,
         count: 128,
-        start: DateTime.utc(2026, 1, 1).add(const Duration(seconds: 5)),
+        start: DateTime.utc(2026).add(const Duration(seconds: 5)),
       );
 
       expect(classifier.events.length, 3);
@@ -301,7 +298,6 @@ void main() {
       final MLClassifierIsolate classifier = MLClassifierIsolate(
         runner: InlineMotionInferenceRunner(_RecordingModel()),
         accelerometer: slate.controller.stream,
-        hopSamples: 16,
       );
       await classifier.start();
 
@@ -313,7 +309,7 @@ void main() {
             0,
             9.81,
             0,
-            DateTime.utc(2026, 1, 1).add(Duration(milliseconds: index * 20)),
+            DateTime.utc(2026).add(Duration(milliseconds: index * 20)),
           ),
         );
       }
@@ -343,7 +339,7 @@ void main() {
             0,
             0,
             9.81,
-            DateTime.utc(2026, 1, 1).add(Duration(milliseconds: index * 20)),
+            DateTime.utc(2026).add(Duration(milliseconds: index * 20)),
           ),
         );
       }
@@ -356,7 +352,7 @@ void main() {
             0,
             -4.0,
             9.81,
-            DateTime.utc(2026, 1, 1).add(Duration(milliseconds: index * 20)),
+            DateTime.utc(2026).add(Duration(milliseconds: index * 20)),
           ),
         );
         // Feed over "real time" one sample per microtask, the way the hub's
@@ -420,7 +416,7 @@ void main() {
 
   group('driving-event mapping', () {
     test('maps classified kinds onto the analyzer taxonomy', () {
-      final DateTime at = DateTime.utc(2026, 1, 1);
+      final DateTime at = DateTime.utc(2026);
       expect(
         toDrivingEvent(
           MotionEvent(
@@ -485,7 +481,7 @@ void main() {
             kind: MotionEventKind.smoothDrive,
             confidence: 0.9,
             peakMps2: 0,
-            startedAt: DateTime.utc(2026, 1, 1),
+            startedAt: DateTime.utc(2026),
           ),
         ),
         isNull,
@@ -585,7 +581,7 @@ MotionWindow _brakingWindow() => MotionWindow(
         lateral: 0,
         vertical: 0,
         longitudinal: -5,
-        at: DateTime.utc(2026, 1, 1).add(Duration(milliseconds: index * 20)),
+        at: DateTime.utc(2026).add(Duration(milliseconds: index * 20)),
       ),
   ],
 );

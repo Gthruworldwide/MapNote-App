@@ -136,6 +136,7 @@ dev_dependencies:
 # Patched copy of flutter_dynamic_icon_plus (see its dependency comment above):
 # its Android Gradle script applies the legacy Kotlin Gradle Plugin only when
 # built-in Kotlin is disabled. The Dart API matches the published release exactly.
+  fake_async: any
 dependency_overrides:
   flutter_dynamic_icon_plus:
     path: third_party/flutter_dynamic_icon_plus

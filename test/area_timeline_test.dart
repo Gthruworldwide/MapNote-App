@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding/geocoding.dart' as geo;
@@ -49,7 +49,7 @@ void main() {
                   geo.Placemark(subLocality: 'Abbassia', locality: 'Cairo'),
                 ],
               )),
-          placesProvider.overrideWith(() => _EmptyPlaces()),
+          placesProvider.overrideWith(_EmptyPlaces.new),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -70,7 +70,7 @@ void main() {
       ProviderScope(
         overrides: [
           areaResolverServiceProvider.overrideWith((ref) async => AreaResolverService()),
-          placesProvider.overrideWith(() => _EmptyPlaces()),
+          placesProvider.overrideWith(_EmptyPlaces.new),
         ],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

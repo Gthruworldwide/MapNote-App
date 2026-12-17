@@ -20,7 +20,7 @@ Place _place({
     notes: notes,
     latitude: latitude,
     longitude: longitude,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
     isLocked: isLocked,
   );
 }
@@ -71,8 +71,6 @@ void main() {
           ),
         ],
         health: HealthSummary.empty,
-        isSignedIn: false,
-        motion: MotionSnapshot.none,
       );
 
       final List<AgentInsight> insights = engine.analyze(context);
@@ -97,7 +95,6 @@ void main() {
           ),
         ],
         health: HealthSummary.empty,
-        isSignedIn: false,
         trackingPaused: true,
         motion: const MotionSnapshot(
           walkingKm: 3.5,

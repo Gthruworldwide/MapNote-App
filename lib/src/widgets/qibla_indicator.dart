@@ -220,7 +220,6 @@ class _QiblaIndicatorState extends State<QiblaIndicator> {
         subscription = hub
             .acquire(
               this,
-              accuracy: LocationAccuracy.high,
               interval: const Duration(seconds: 1),
               distanceFilter: 25,
             )

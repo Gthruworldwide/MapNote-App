@@ -208,7 +208,6 @@ void main() {
           latitude: 30.2,
           longitude: 31.3,
           timestamp: DateTime(2026, 10, 20, 8, 31),
-          speed: 0,
           hasSpeed: true,
           accuracy: 6,
           detectedActivity: TrackPoint.still,

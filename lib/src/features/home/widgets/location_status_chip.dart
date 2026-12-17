@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/location_service.dart';
 
@@ -57,7 +58,7 @@ class LocationStatusChip extends ConsumerWidget {
       statusIcon = Icons.block_outlined;
     } else if (permissionGrantedButInactive) {
       // Orange: permission granted, but the feature/service is not working/active.
-      statusColor = Color(0xFFFB8C00); // amber/orange
+      statusColor = AppColors.statusWarning;
       statusLabel =
           l10n.locationChipPermissionDenied; // reused as "granted but inactive"
       statusIcon = Icons.location_off_outlined;
@@ -93,6 +94,6 @@ class LocationStatusChip extends ConsumerWidget {
       return scheme.errorContainer;
     }
     // Orange status: use a light amber background.
-    return const Color(0xFFFEF3E0);
+    return AppColors.statusWarningSurface;
   }
 }

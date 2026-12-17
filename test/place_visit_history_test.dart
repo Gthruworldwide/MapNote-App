@@ -64,7 +64,6 @@ List<TrackPoint> _stationaryStay(
       latitude: latitude,
       longitude: longitude,
       timestamp: start.add(Duration(minutes: i)),
-      speed: 0,
       hasSpeed: true,
       steps: 0,
     ),
@@ -91,7 +90,7 @@ void main() {
       final DateTime firstStop = DateTime.utc(2026, 1, 1, 10);
       final DateTime secondStop = DateTime.utc(2026, 1, 3, 9);
       final List<DailyGpsSummary> days = <DailyGpsSummary>[
-        _summary(DateTime(2026, 1), _stationaryStay(firstStop)),
+        _summary(DateTime(2026), _stationaryStay(firstStop)),
         _summary(DateTime(2026, 1, 2), _drivePast(DateTime.utc(2026, 1, 2, 8))),
         _summary(DateTime(2026, 1, 3), _stationaryStay(secondStop)),
         // A stopover ~1.1 km away is outside the default 120 m geofence.
@@ -119,7 +118,7 @@ void main() {
     test('matches a stopover from a legacy path-only summary', () {
       final DateTime start = DateTime.utc(2026, 2, 1, 14);
       final DailyGpsSummary legacy = DailyGpsSummary(
-        date: DateTime(2026, 2, 1),
+        date: DateTime(2026, 2),
         totalKm: 1,
         path: <RoutePoint>[
           for (int i = 0; i <= 5; i++)
@@ -144,7 +143,7 @@ void main() {
     test('honours a custom geofence radius and rejects invalid input', () {
       // ~111 m north of the saved place: inside 120 m, outside a 50 m radius.
       final DailyGpsSummary near = _summary(
-        DateTime(2026, 3, 1),
+        DateTime(2026, 3),
         _stationaryStay(
           DateTime.utc(2026, 3, 1, 10),
           latitude: _placeLat + 0.001,
@@ -265,7 +264,7 @@ void main() {
         notes: '',
         latitude: _placeLat,
         longitude: _placeLon,
-        timestamp: DateTime.utc(2026, 1, 1),
+        timestamp: DateTime.utc(2026),
       );
       final DateTime start = DateTime.utc(2026, 1, 3, 9);
       final DailyGpsSummary day = _summary(
@@ -278,7 +277,7 @@ void main() {
         autoMotionHistoryProvider.overrideWith(
           () => _FixedHistory(<DailyGpsSummary>[day]),
         ),
-        biometricVaultEnabledProvider.overrideWith(() => _FixedVault()),
+        biometricVaultEnabledProvider.overrideWith(_FixedVault.new),
         locationServiceProvider.overrideWithValue(
           const _FixedLocationService(),
         ),

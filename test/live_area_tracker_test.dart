@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +22,7 @@ Place _place({required String id, required String name, required double lat, req
     notes: '',
     latitude: lat,
     longitude: lon,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
   );
 }
 
@@ -32,18 +32,17 @@ void main() {
     late Box<dynamic> box;
     late LiveAreaTracker tracker;
     int resolveCalls = 0;
-    DateTime now = DateTime.utc(2026, 12, 15, 12, 0);
+    DateTime now = DateTime.utc(2026, 12, 15, 12);
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('live_area_test');
       Hive.init(tempDir.path);
       box = await Hive.openBox<dynamic>('live_area_state_test');
       resolveCalls = 0;
-      now = DateTime.utc(2026, 12, 15, 12, 0);
+      now = DateTime.utc(2026, 12, 15, 12);
       tracker = LiveAreaTracker(
         box: box,
         areaResolver: AreaResolverService(
-          cacheBox: null,
           geocode: (lat, lon) async {
             resolveCalls++;
             return <geo.Placemark>[];
@@ -72,7 +71,7 @@ void main() {
       );
       expect(first, isNotNull);
       expect(first!.savedPlaceId, 'home');
-      expect(first.arrivedAt, DateTime.utc(2026, 12, 15, 12, 0));
+      expect(first.arrivedAt, DateTime.utc(2026, 12, 15, 12));
 
       now = DateTime.utc(2026, 12, 15, 12, 30);
       final LiveAreaState? second = await tracker.handlePosition(
@@ -81,7 +80,7 @@ void main() {
         places: places,
       );
       expect(second, isNotNull);
-      expect(second!.arrivedAt, DateTime.utc(2026, 12, 15, 12, 0));
+      expect(second!.arrivedAt, DateTime.utc(2026, 12, 15, 12));
       expect(second.savedPlaceId, 'home');
       expect(resolveCalls, 0);
     });
@@ -91,7 +90,7 @@ void main() {
 
       await tracker.handlePosition(latitude: 30.0, longitude: 31.0, places: places);
       final DateTime firstArrived = tracker.state!.arrivedAt;
-      expect(firstArrived, DateTime.utc(2026, 12, 15, 12, 0));
+      expect(firstArrived, DateTime.utc(2026, 12, 15, 12));
 
       now = DateTime.utc(2026, 12, 15, 12, 45);
       await tracker.handlePosition(latitude: 30.01, longitude: 31.01, places: places);
@@ -103,7 +102,7 @@ void main() {
 
       final LiveAreaTracker restarted = LiveAreaTracker(
         box: box,
-        areaResolver: AreaResolverService(cacheBox: null, geocode: (lat, lon) async => <geo.Placemark>[]),
+        areaResolver: AreaResolverService(geocode: (lat, lon) async => <geo.Placemark>[]),
       );
       expect(restarted.state, isNotNull);
       expect(restarted.state!.areaName, changed.areaName);

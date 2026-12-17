@@ -423,7 +423,7 @@ void main() {
       service.recordPosition(_fix(0, 0, at: start));
       // Three hours later the phone is 20 km away: parked, not travelled.
       service.recordPosition(
-        _fix(0.18, 0, at: start.add(const Duration(hours: 3)), speed: 0),
+        _fix(0.18, 0, at: start.add(const Duration(hours: 3))),
       );
 
       expect(service.totalDistanceKm, 0);
@@ -508,7 +508,7 @@ void main() {
           dailyStore: await openStore('_spike'),
         );
 
-        service.recordPosition(_fix(0, 0, speed: 0));
+        service.recordPosition(_fix(0, 0));
         // 200 m/s = 720 km/h: a GPS glitch, not a supercar.
         service.recordPosition(_fix(0.001, 0, speed: 200));
 

@@ -101,7 +101,6 @@ class TrackPoint {
         latitude: point.latitude,
         longitude: point.longitude,
         timestamp: point.at ?? DateTime.fromMillisecondsSinceEpoch(0),
-        accuracy: 0,
         detectedActivity: activity,
       );
 

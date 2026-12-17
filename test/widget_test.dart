@@ -107,7 +107,7 @@ void main() {
         'notes': 'Near the Nile',
         'latitude': 30.0444,
         'longitude': 31.2357,
-        'timestamp': DateTime(2026, 1, 1).millisecondsSinceEpoch,
+        'timestamp': DateTime(2026).millisecondsSinceEpoch,
       }),
     );
 

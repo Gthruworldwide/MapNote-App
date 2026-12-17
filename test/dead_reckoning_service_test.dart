@@ -28,8 +28,8 @@ DeadReckoningService _newService({
   Stream<GyroscopeSample>? gyroscope,
 }) {
   return DeadReckoningService(
-    accelerometer: accelerometer ?? Stream<AccelerometerSample>.empty(),
-    gyroscope: gyroscope ?? Stream<GyroscopeSample>.empty(),
+    accelerometer: accelerometer ?? const Stream<AccelerometerSample>.empty(),
+    gyroscope: gyroscope ?? const Stream<GyroscopeSample>.empty(),
   );
 }
 

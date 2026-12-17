@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -146,7 +146,7 @@ void main() {
           autoMotionServiceProvider.overrideWithValue(motion),
           // The route card now mounts a tile map + milestone names: keep both
           // away from the network / platform geocoder in widget tests.
-          routeMilestoneNamesProvider.overrideWith(() => QuietNames()),
+          routeMilestoneNamesProvider.overrideWith(QuietNames.new),
           ...extraOverrides,
         ],
         child: MaterialApp(
@@ -238,9 +238,9 @@ void main() {
         ).toMap(),
       );
       await motionBox.put(
-        DailyGpsSummary.dayKey(DateTime(2026, 1, 1)),
+        DailyGpsSummary.dayKey(DateTime(2026)),
         DailyGpsSummary(
-          date: DateTime(2026, 1, 1),
+          date: DateTime(2026),
           totalKm: 1,
           maxSpeedKmh: 10,
         ).toMap(),

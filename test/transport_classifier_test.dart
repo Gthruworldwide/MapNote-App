@@ -76,7 +76,7 @@ void _feedStationaryWindow(
 /// A classifier whose sensor feed is silent: these tests drive [feed],
 /// [analyse] and the statics directly, so no subscription is ever opened.
 TransportClassifier _silentClassifier() =>
-    TransportClassifier(accelerometer: Stream<AccelerometerSample>.empty());
+    TransportClassifier(accelerometer: const Stream<AccelerometerSample>.empty());
 
 void main() {
   group('TransportClassifier.rmsOf', () {

@@ -11,7 +11,7 @@ void main() {
   test(
     'EcoScoreModel computes scores and metrics correctly from MotionScore',
     () {
-      final motionScore = MotionScore(
+      final motionScore = const MotionScore(
         score: 85,
         band: MotionScoreBand.good,
         total: 3,
@@ -43,10 +43,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
+        home: Scaffold(
           body: ScoreGaugeWidget(score: 92, band: MotionScoreBand.excellent),
         ),
       ),
@@ -72,10 +72,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
+        home: Scaffold(
           body: SingleChildScrollView(
             child: EcoDrivingDashboardCard(ecoScore: ecoScore),
           ),
@@ -109,10 +109,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
+        home: Scaffold(
           body: SingleChildScrollView(
             child: EcoDrivingDashboardCard(ecoScore: ecoScore),
           ),

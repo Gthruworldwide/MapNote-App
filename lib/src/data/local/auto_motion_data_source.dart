@@ -106,7 +106,6 @@ class AutoMotionDataSource implements DailyTrackStore {
     if (days <= 0) {
       return const AutoMotionAggregates(
         totalKm: 0,
-        gpsOnlyKm: 0,
         maxSpeedKmh: 0,
         walkKm: 0,
         runKm: 0,
@@ -179,7 +178,7 @@ class AutoMotionDataSource implements DailyTrackStore {
 
   /// 7-day aggregates, over the window declared by [MotionHistoryWindow].
   AutoMotionAggregates last7Days({DateTime? endDate}) =>
-      aggregates(days: MotionHistoryWindow.days7, endDate: endDate);
+      aggregates(endDate: endDate);
 
   /// 30-day aggregates, over the window declared by [MotionHistoryWindow].
   AutoMotionAggregates last30Days({DateTime? endDate}) =>

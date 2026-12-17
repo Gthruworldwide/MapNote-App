@@ -822,29 +822,11 @@ class PlaceDetailScreen extends ConsumerWidget {
       return;
     }
 
-    // 2️⃣ Open the AddPlaceScreen pre-filled with the current place data,
-    //     allowing the user to make/propose changes.
-    //     In a full implementation, this would capture before/after state and
-    //     call StationUpdateService.submitStationUpdate().
-    //     For this demo, we navigate to the edit screen.
+    // Open the AddPlaceScreen pre-filled with the current place data.
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(place: place)),
     );
   }
-}
-
-/// A simple data model for a device contact, used by the contact picker.
-class ContactModel {
-  /// The contact's unique identifier (raw contact ID).
-  final String id;
-
-  /// The contact's display name.
-  final String name;
-
-  /// The contact's primary phone number.
-  final String phone;
-
-  ContactModel({required this.id, required this.name, required this.phone});
 }
 
 /// A widget that displays when no place is found.
@@ -1194,7 +1176,6 @@ class _PillLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return FittedBox(
       fit: BoxFit.scaleDown,
-      alignment: Alignment.center,
       child: Text(text, maxLines: 1),
     );
   }

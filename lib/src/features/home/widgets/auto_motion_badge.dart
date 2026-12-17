@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 /// A custom AutoMotion status badge rendered with an animated-looking motion
 /// ring and a location pin, using electric blue/mint gradients.
 ///
@@ -75,17 +77,17 @@ class _AutoMotionBadgePainter extends CustomPainter {
 
   static const Gradient _activeRing = SweepGradient(
     colors: <Color>[
-      Color(0xFF00E5FF), // electric blue
-      Color(0xFF38FFB0), // mint
-      Color(0x0000E5FF),
+      AppColors.badgeActiveA,
+      AppColors.badgeActiveB,
+      AppColors.badgeActiveATransparent,
     ],
     stops: <double>[0.0, 0.6, 1.0],
   );
 
   static const Gradient _pausedRing = LinearGradient(
     colors: <Color>[
-      Color(0xFF5C6BC0),
-      Color(0xFF9FA8DA),
+      AppColors.badgePausedA,
+      AppColors.badgePausedB,
     ],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -93,8 +95,8 @@ class _AutoMotionBadgePainter extends CustomPainter {
 
   static const Gradient _unavailableRing = LinearGradient(
     colors: <Color>[
-      Color(0xFFFF6B6B),
-      Color(0xFFFF9E9E),
+      AppColors.badgeUnavailableA,
+      AppColors.badgeUnavailableB,
     ],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -102,16 +104,16 @@ class _AutoMotionBadgePainter extends CustomPainter {
 
   static const Gradient _bgGlow = RadialGradient(
     colors: <Color>[
-      Color(0x2200E5FF),
-      Color(0x00000000),
+      AppColors.badgeActiveAGlow,
+      Colors.transparent,
     ],
     stops: <double>[0.0, 1.0],
   );
 
   // GPS quality dot: a small filled circle beneath the location pin.
   // When accuracy is high (≤ 20 m) it appears green; when unknown it is grey.
-  static const Color _highQualityColor = Color(0xFF38FFB0);
-  static const Color _unknownQualityColor = Color(0xFFBDC3C7);
+  static const Color _highQualityColor = AppColors.badgeActiveB;
+  static const Color _unknownQualityColor = AppColors.badgeQualityUnknown;
 
   // Mock location warning: a small orange exclamation mark beneath the pin.
   static const double _warningSizeRatio = 0.18;

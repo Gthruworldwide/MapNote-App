@@ -81,7 +81,7 @@ class PlaceLocalDataSource {
     final Place placeToStore = place.isCategoryLocked
         ? place
         : place.copyWith(
-            category: ScientificInsightEngine()
+            category: const ScientificInsightEngine()
                 .classifyPlace(place.behaviorInput)
                 .category,
           );

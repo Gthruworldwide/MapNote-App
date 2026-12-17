@@ -15,7 +15,7 @@ void main() {
     notes: 'A long note that also needs to truncate gracefully at 200%.',
     latitude: 30.0444,
     longitude: 31.2357,
-    timestamp: DateTime(2026, 1, 1),
+    timestamp: DateTime(2026),
   );
 
   Widget cardHost({required TextScaler textScaler}) => MaterialApp(

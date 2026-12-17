@@ -123,7 +123,6 @@ class SyncMerger {
           notes: notes,
           updatedAt: (now ?? DateTime.now()).toUtc(),
           syncVersion: base.syncVersion + 1,
-          deletedAt: null,
         );
     }
   }

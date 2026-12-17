@@ -274,8 +274,8 @@ void main() {
 
     test('does not mutate the input list', () {
       final List<StationManager> managers = <StationManager>[
-        StationManager(name: 'احمد ايمن', phone: '01001234567'),
-        StationManager(name: 'احمد ايمن', phone: '01001234567'),
+        const StationManager(name: 'احمد ايمن', phone: '01001234567'),
+        const StationManager(name: 'احمد ايمن', phone: '01001234567'),
       ];
 
       final List<StationManager> result = StationManager.withoutDuplicates(managers);

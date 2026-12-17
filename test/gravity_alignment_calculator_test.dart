@@ -32,7 +32,7 @@ void main() {
 
     test('low-pass filters toward a steady reading', () {
       final GravityAlignmentCalculator calculator =
-          GravityAlignmentCalculator(gravityAdaptation: 0.1);
+          GravityAlignmentCalculator();
 
       _settle(calculator, 0, 0, 9.81, count: 100);
 
@@ -42,7 +42,7 @@ void main() {
 
     test('ignores a vibration spike instead of tracking it', () {
       final GravityAlignmentCalculator calculator =
-          GravityAlignmentCalculator(gravityAdaptation: 0.1);
+          GravityAlignmentCalculator();
       _settle(calculator, 0, 0, 9.81, count: 100);
 
       // One hard bump sample: a real maneuver, so the estimate must not move
@@ -57,7 +57,7 @@ void main() {
 
     test('re-learns a cradle re-seated gradually', () {
       final GravityAlignmentCalculator calculator =
-          GravityAlignmentCalculator(gravityAdaptation: 0.1);
+          GravityAlignmentCalculator();
       _settle(calculator, 0, 0, 9.81, count: 100);
 
       // The phone sags slowly into a new tilt while parked: each step is small
@@ -74,7 +74,7 @@ void main() {
 
     test('a sustained maneuver never re-trains the frame', () {
       final GravityAlignmentCalculator calculator =
-          GravityAlignmentCalculator(gravityAdaptation: 0.1);
+          GravityAlignmentCalculator();
       _settle(calculator, 0, 0, 9.81, count: 100);
 
       // A hard, perfectly steady 4 m/s² brake for a full window: the estimate
@@ -105,7 +105,7 @@ void main() {
   group('GravityAlignmentCalculator frame', () {
     test('stays unaligned until enough samples have arrived', () {
       final GravityAlignmentCalculator calculator =
-          GravityAlignmentCalculator(minSamples: 20);
+          GravityAlignmentCalculator();
 
       for (int index = 0; index < 19; index++) {
         calculator.addSample(0, 0, 9.81);
@@ -121,12 +121,12 @@ void main() {
           GravityAlignmentCalculator();
 
       // A falling device: nothing to align to, and no frame may be published.
-      _settle(calculator, 0, 0, 1.0, count: 40);
+      _settle(calculator, 0, 0, 1.0);
       expect(calculator.isAligned, isFalse);
 
       final GravityAlignmentCalculator impossible =
           GravityAlignmentCalculator();
-      _settle(impossible, 0, 0, 40.0, count: 40);
+      _settle(impossible, 0, 0, 40.0);
       expect(impossible.isAligned, isFalse);
     });
 
@@ -134,7 +134,7 @@ void main() {
       // Phone on its end: the +y forward axis is parallel to gravity, so
       // heading is unobservable and no frame may be invented.
       final GravityAlignmentCalculator calculator = GravityAlignmentCalculator(
-        mounting: DeviceMounting.deviceY,
+        
       );
 
       _settle(calculator, 0, 9.81, 0);

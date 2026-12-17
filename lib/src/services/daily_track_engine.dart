@@ -540,7 +540,7 @@ class DailyTrackEngine {
     /// impossible jumps before any other processing. This protects both the
     /// daily-GPS tracker and AutoMotion from corrupt fixes that would otherwise
     /// pollute distance totals, speed records, and the motion analyzer.
-    final GpsSampleValidator validator = GpsSampleValidator();
+    final GpsSampleValidator validator = const GpsSampleValidator();
     final GpsSampleRejection rejection = validator.validate(
       latitude: position.latitude,
       longitude: position.longitude,

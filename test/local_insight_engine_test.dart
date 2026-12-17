@@ -19,7 +19,7 @@ Place _place({
     notes: notes,
     latitude: latitude,
     longitude: longitude,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
     isPinned: pinned,
   );
 }
@@ -45,7 +45,7 @@ HealthSummary _health({
 
 void main() {
   const LocalInsightEngine engine = LocalInsightEngine();
-  final DateTime now = DateTime.utc(2026, 2, 1);
+  final DateTime now = DateTime.utc(2026, 2);
   final DateTime recentSync = DateTime.utc(2026, 1, 30);
 
   test('not signed in produces an actionable account alert', () {
@@ -92,7 +92,7 @@ void main() {
         health: HealthSummary.empty,
         isSignedIn: true,
         now: now,
-        lastSynced: DateTime.utc(2026, 1, 1),
+        lastSynced: DateTime.utc(2026),
       ),
     );
     final AgentInsight backup = insights.singleWhere(

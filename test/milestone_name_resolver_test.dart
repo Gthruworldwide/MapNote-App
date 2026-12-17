@@ -47,7 +47,7 @@ GeocodingService _service(
 void main() {
   group('MilestoneNameResolver.labelFor', () {
     test('prefers neighbourhood over city and governorate', () {
-      final PlaceSuggestion suggestion = PlaceSuggestion(
+      final PlaceSuggestion suggestion = const PlaceSuggestion(
         subLocality: 'Sheikh Zayed',
         locality: 'Giza',
         administrativeArea: 'Giza Governorate',
@@ -59,7 +59,7 @@ void main() {
     test('falls back to city, then governorate', () {
       expect(
         MilestoneNameResolver.labelFor(
-          PlaceSuggestion(
+          const PlaceSuggestion(
             locality: 'Giza',
             administrativeArea: 'Giza Governorate',
           ),
@@ -68,7 +68,7 @@ void main() {
       );
       expect(
         MilestoneNameResolver.labelFor(
-          PlaceSuggestion(administrativeArea: 'Giza Governorate'),
+          const PlaceSuggestion(administrativeArea: 'Giza Governorate'),
         ),
         'Giza Governorate',
       );
@@ -149,7 +149,7 @@ void main() {
         ),
         lookupGap: Duration.zero,
       );
-      final RouteMilestone zamalek = _milestone(latitude: 30.0);
+      final RouteMilestone zamalek = _milestone();
       final RouteMilestone giza = _milestone(
         latitude: 30.5,
         longitude: 31.2,
@@ -236,11 +236,9 @@ void main() {
         lookupGap: Duration.zero,
       );
       final RouteMilestone start = _milestone(
-        latitude: 30.0,
-        longitude: 31.0,
         kind: RouteMilestoneKind.tripStart,
       );
-      final RouteMilestone stop = _milestone(latitude: 30.0, longitude: 31.0);
+      final RouteMilestone stop = _milestone();
 
       await resolver.resolve(<RouteMilestone>[start, stop]);
       expect(calls, hasLength(1));
@@ -262,11 +260,10 @@ void main() {
             (_, _) async => const PlaceSuggestion(locality: 'Giza'),
             calls: calls,
           ),
-          lookupGap: const Duration(milliseconds: 300),
         );
 
         final Future<void> done = resolver.resolve(<RouteMilestone>[
-          _milestone(latitude: 30.0),
+          _milestone(),
           _milestone(latitude: 31.5),
         ]);
         // Tracked with a flag instead of `expect(done, completes)`: the async

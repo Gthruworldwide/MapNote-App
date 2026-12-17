@@ -40,7 +40,6 @@ class BiometricService {
       final LocalAuthentication auth = LocalAuthentication();
       return await auth.authenticate(
         localizedReason: reason,
-        biometricOnly: false,
         persistAcrossBackgrounding: true,
       );
     } catch (_) {

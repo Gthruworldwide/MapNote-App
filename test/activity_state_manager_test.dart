@@ -97,7 +97,7 @@ DateTime _feedWalk(
     );
 
 void main() {
-  final DateTime epoch = DateTime.utc(2026, 1, 1);
+  final DateTime epoch = DateTime.utc(2026);
 
   group('defaults are off', () {
     test('starts in stationaryOrWalking so nothing runs unproven', () {

@@ -565,7 +565,7 @@ void main() {
         );
         final DateTime base = _todayMorning();
 
-        engine.recordPosition(_fix(30.0, 31.0, at: base, speed: 0));
+        engine.recordPosition(_fix(30.0, 31.0, at: base));
         engine.recordPosition(
           _fix(
             30.0001,
@@ -864,7 +864,7 @@ void main() {
       );
       expect(
         engine.dayTrackPoints.last.timestamp,
-        base.add(Duration(seconds: 3 * DailyTrackEngine.maxTrackPoints)),
+        base.add(const Duration(seconds: 3 * DailyTrackEngine.maxTrackPoints)),
       );
     });
 

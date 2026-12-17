@@ -35,8 +35,6 @@ void main() {
       lastSynced: now,
       motion: const MotionSnapshot(
         walkingKm: 2.0,
-        runningKm: 0.0,
-        vehicleKm: 0.0,
         steps: 100,
       ),
     );
@@ -52,7 +50,7 @@ void main() {
   });
 
   test('copyWith preserves relatedPlaceId for legacy model callers', () {
-    final AgentInsight insight = AgentInsight(
+    final AgentInsight insight = const AgentInsight(
       id: 'forgotten-gem-p1',
       kind: AgentInsightKind.forgottenGem,
       relatedPlaceId: 'p1',
@@ -64,7 +62,7 @@ void main() {
   });
 
   test('insights without a related place keep it null', () {
-    final AgentInsight insight = AgentInsight(
+    final AgentInsight insight = const AgentInsight(
       id: 'welcome',
       kind: AgentInsightKind.welcome,
     );

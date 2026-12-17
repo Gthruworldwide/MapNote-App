@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -101,7 +101,6 @@ void main() {
     engine = RoadAwarenessEngine(
       repository: hazardRepo,
       enricher: OsmRoadEnricherService(repository: hazardRepo, fetchEnabled: () => false),
-      languageCode: 'en',
     );
   });
 
@@ -170,7 +169,7 @@ void main() {
   });
 
   testWidgets('quick note tap persists to Hive (cockpit quick log fallback)', (WidgetTester tester) async {
-    final telemetry = LiveTelemetryState(
+    final telemetry = const LiveTelemetryState(
       smoothedSpeedKmh: 10,
       latitude: 30.0,
       longitude: 31.0,
@@ -206,7 +205,7 @@ void main() {
   });
 
   testWidgets('swipe left persists manual speed bump to road hazards Hive box', (WidgetTester tester) async {
-    final telemetry = LiveTelemetryState(
+    final telemetry = const LiveTelemetryState(
       smoothedSpeedKmh: 30,
       latitude: 30.05,
       longitude: 31.05,
@@ -248,7 +247,7 @@ void main() {
   testWidgets('HUD mirror toggle flips the cockpit', (WidgetTester tester) async {
     await tester.pumpWidget(_wrap(
       const DriverCockpitScreen(),
-      telemetry: const LiveTelemetryState(smoothedSpeedKmh: 0),
+      telemetry: const LiveTelemetryState(),
       road: const RoadAwarenessState(),
       area: null,
       engine: engine,

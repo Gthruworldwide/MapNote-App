@@ -163,7 +163,7 @@ class _AppLockOption extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: isSelected
-            ? BorderSide(color: theme.colorScheme.primary, style: BorderStyle.solid, width: 2)
+            ? BorderSide(color: theme.colorScheme.primary, width: 2)
             : BorderSide.none,
       ),
     );

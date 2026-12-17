@@ -256,7 +256,6 @@ void main() {
         latitude: 30.0444,
         longitude: 31.2357,
         timestamp: _t,
-        category: PlaceCategory.general,
         contactId: 'contact-7',
         displayName: 'Pipe from picker',
         phoneNumber: '+201234567890',

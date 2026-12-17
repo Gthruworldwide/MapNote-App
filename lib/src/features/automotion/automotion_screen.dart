@@ -620,7 +620,7 @@ class LiveCurrentAreaCardState extends ConsumerState<LiveCurrentAreaCard> {
                 ),
                 IconButton(
                   tooltip: l10n.refresh,
-                  onPressed: () => _refresh(),
+                  onPressed: _refresh,
                   icon: const Icon(Icons.refresh),
                 ),
               ],

@@ -200,7 +200,6 @@ class OsmRoadEnricherService {
             latitude: center.latitude,
             longitude: center.longitude,
             source: RoadHazardSource.osm,
-            confirmations: 1,
             lastSeenAt: seenAt,
           ),
         );

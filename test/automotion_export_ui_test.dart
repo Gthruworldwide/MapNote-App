@@ -82,10 +82,10 @@ void main() {
             _ScriptedMotion(_SilentStore(motionBox)),
           ),
         ],
-        child: MaterialApp(
+        child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: AutoMotionExportBottomSheet()),
+          home: Scaffold(body: AutoMotionExportBottomSheet()),
         ),
       ),
     );
@@ -115,10 +115,10 @@ void main() {
             _ScriptedMotion(_SilentStore(motionBox)),
           ),
         ],
-        child: MaterialApp(
+        child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const AutoMotionScreen(),
+          home: AutoMotionScreen(),
         ),
       ),
     );
@@ -169,7 +169,7 @@ void main() {
       );
 
       final service = AutoMotionExportService(AutoMotionDataSource(motionBox));
-      final String csv = service.exportCsv(from: DateTime(2026, 5, 1), to: end);
+      final String csv = service.exportCsv(from: DateTime(2026, 5), to: end);
 
       expect(
         csv,

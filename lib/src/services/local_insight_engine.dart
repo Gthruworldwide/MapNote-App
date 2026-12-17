@@ -254,9 +254,9 @@ class LocalInsightEngine {
         (daily?.forecasts.any((p) => p.precipitationProbability >= 60) ?? false) ||
         (daily?.forecasts.any((p) => p.windGust >= 50) ?? false);
     if (hasRsw) {
-      insights.add(AgentInsight(
+      insights.add(const AgentInsight(
         id: 'rain-snow-wind', kind: AgentInsightKind.motionSummary,
-        severity: AgentInsightSeverity.warning, params: {}, action: AgentInsightAction.openLocation,
+        severity: AgentInsightSeverity.warning, action: AgentInsightAction.openLocation,
       ));
     }
     if (current != null && current.temperature <= 8.0) {

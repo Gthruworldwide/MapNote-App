@@ -60,7 +60,6 @@ class PreferencesSettingsScreen extends ConsumerWidget {
               underline: const SizedBox.shrink(),
               items: <DropdownMenuItem<Locale?>>[
                 DropdownMenuItem<Locale?>(
-                  value: null,
                   child: Text(l10n.languageSystem),
                 ),
                 DropdownMenuItem<Locale?>(

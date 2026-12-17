@@ -27,7 +27,7 @@ class HomeShortcutService {
   );
   static const String _placeTypePrefix = 'place_';
 
-  final QuickActions _quickActions = QuickActions();
+  final QuickActions _quickActions = const QuickActions();
   final StreamController<String> _tapController =
       StreamController<String>.broadcast();
 

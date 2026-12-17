@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:routenote/src/core/utils/daily_story_builder.dart';
 import 'package:routenote/src/core/utils/place_emoji_resolver.dart';
@@ -24,7 +24,7 @@ Place _place({
     notes: notes,
     latitude: 30.0,
     longitude: 31.0,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
     emoji: emoji,
     vibe: vibe,
     category: category,
@@ -97,7 +97,7 @@ void main() {
         'notes': '',
         'latitude': 1.0,
         'longitude': 2.0,
-        'timestamp': DateTime.utc(2026, 1, 1).toIso8601String(),
+        'timestamp': DateTime.utc(2026).toIso8601String(),
       });
       expect(old.emoji, isNull);
     });
@@ -183,7 +183,7 @@ void main() {
         vibe: selected,
         onChanged: (v) => setState(() => selected = v),
       ),
-    ), locale: const Locale('en')));
+    )));
 
     expect(find.text('😍 Smooth'), findsOneWidget);
     expect(find.text('😐 Okay'), findsOneWidget);

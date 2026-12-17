@@ -259,7 +259,7 @@ void main() {
         );
 
     setUp(() {
-      now = DateTime.utc(2026, 1, 1);
+      now = DateTime.utc(2026);
       memoryBytes = 64 * 1024 * 1024;
     });
 
@@ -316,7 +316,7 @@ void main() {
     });
 
     test('memory is sampled at most once per interval', () {
-      final monitor = build(memoryInterval: const Duration(seconds: 30));
+      final monitor = build();
 
       expect(monitor.sampleMemory(), 64 * 1024 * 1024);
       // Immediately again: too soon, so nothing is read.

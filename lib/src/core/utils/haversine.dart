@@ -1,13 +1,9 @@
-import 'dart:math' as math;
-
 import '../../data/models/place.dart';
+import 'geo_distance.dart' as geo;
 
 /// Utility class for calculating distances between geographic coordinates
 /// using the Haversine formula. 100% offline, no APIs.
 class Haversine {
-  /// Earth's radius in kilometers.
-  static const double _earthRadiusKm = 6371.0;
-
   /// Calculates the distance between two coordinates in kilometers
   /// using the Haversine formula.
   static double distanceKm(
@@ -15,22 +11,8 @@ class Haversine {
     double lon1,
     double lat2,
     double lon2,
-  ) {
-    final double dLat = _toRadians(lat2 - lat1);
-    final double dLon = _toRadians(lon2 - lon1);
-    final double a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_toRadians(lat1)) *
-            math.cos(_toRadians(lat2)) *
-            math.sin(dLon / 2) *
-            math.sin(dLon / 2);
-    final double c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return _earthRadiusKm * c;
-  }
+  ) => geo.haversineKm(lat1, lon1, lat2, lon2);
 
-  /// Converts degrees to radians.
-  static double _toRadians(double degrees) {
-    return degrees * (math.pi / 180.0);
-  }
 
   /// Returns the top [limit] nearest stations to [currentPlace] from [allPlaces].
   ///

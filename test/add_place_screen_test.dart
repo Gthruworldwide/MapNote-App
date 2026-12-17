@@ -500,7 +500,7 @@ void main() {
           notes: '',
           latitude: 30.0,
           longitude: 31.0,
-          timestamp: DateTime.utc(2026, 1, 1),
+          timestamp: DateTime.utc(2026),
           category: PlaceCategory.shopping,
           isCategoryLocked: true,
         ),

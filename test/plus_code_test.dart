@@ -141,7 +141,7 @@ void main() {
         notes: '',
         latitude: 47.365590,
         longitude: 8.524997,
-        timestamp: DateTime.utc(2026, 1, 1),
+        timestamp: DateTime.utc(2026),
       );
 
       expect(place.plusCode, '8FVC9G8F+6X');

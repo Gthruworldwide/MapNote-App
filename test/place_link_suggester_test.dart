@@ -32,7 +32,7 @@ void main() {
     notes: '',
     latitude: latitude,
     longitude: longitude,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
   );
 
   group('suggest', () {
@@ -53,7 +53,7 @@ void main() {
         stops: <TripStop>[stop()],
         places: <Place>[
           place(id: 'far', latitude: 30.0450, longitude: 31.2360),
-          place(id: 'near', latitude: 30.0444, longitude: 31.2357),
+          place(id: 'near'),
         ],
       );
 

@@ -37,7 +37,7 @@ void main() {
 
   setUp(() {
     store = _MemoryTokenStore();
-    now = DateTime.utc(2026, 1, 1);
+    now = DateTime.utc(2026);
     guard = build();
   });
 
@@ -216,9 +216,7 @@ void main() {
 
     test('surface-idle uses the shorter timeout', () async {
       guard = build(
-        inactivity: const Duration(minutes: 15),
-        surfaceIdle: const Duration(minutes: 3),
-        surfaceThreshold: const Duration(minutes: 1),
+        
       );
       await guard.beginSession();
       guard.observeMovement(moving: true);
@@ -247,8 +245,7 @@ void main() {
 
     test('hand-held keeps the long timeout', () async {
       guard = build(
-        inactivity: const Duration(minutes: 15),
-        surfaceIdle: const Duration(minutes: 3),
+        
       );
       await guard.beginSession();
 

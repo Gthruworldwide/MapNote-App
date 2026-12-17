@@ -22,7 +22,7 @@ class NearbyStationsCard extends ConsumerWidget {
 
     return placesAsync.when(
       data: (places) {
-        final nearest = Haversine.getNearestStations(currentPlace, places, limit: 3);
+        final nearest = Haversine.getNearestStations(currentPlace, places);
         if (nearest.isEmpty) return const SizedBox.shrink();
 
         return Card(

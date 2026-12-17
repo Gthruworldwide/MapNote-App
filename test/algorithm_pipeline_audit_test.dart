@@ -271,7 +271,7 @@ void main() {
             kind: MotionEventKind.smoothDrive,
             confidence: 0,
             peakMps2: 0,
-            startedAt: DateTime(2026, 1, 1),
+            startedAt: DateTime(2026),
           ),
         ),
         isNull,
@@ -289,7 +289,7 @@ void main() {
           kind: MotionEventKind.pothole,
           confidence: 0.8,
           peakMps2: 6,
-          startedAt: DateTime(2026, 1, 1),
+          startedAt: DateTime(2026),
         ),
       )!;
       expect(analyzer.observeDrivingEvent(mapped), isFalse);

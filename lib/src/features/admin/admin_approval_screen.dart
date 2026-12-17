@@ -603,7 +603,7 @@ class AdminApprovalScreen extends ConsumerWidget {
                 obscureText: true,
                 decoration: InputDecoration(
                   labelText: localizations.pin,
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   hintText: localizations.adminPinHint,
                 ),
                 keyboardType: TextInputType.number,
@@ -624,9 +624,7 @@ class AdminApprovalScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               TextButton(
-                onPressed: () {
-                  controller.clear();
-                },
+                onPressed: controller.clear,
                 child: Text(localizations.resetPin),
               ),
             ],

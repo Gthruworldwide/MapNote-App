@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,7 +21,7 @@ void main() {
         overrides: [
           motionHistoryProvider.overrideWithValue(const <TripSegment>[]),
           areaResolverServiceProvider.overrideWith((ref) async => AreaResolverService()),
-          placesProvider.overrideWith(() => _EmptyPlaces()),
+          placesProvider.overrideWith(_EmptyPlaces.new),
         ],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

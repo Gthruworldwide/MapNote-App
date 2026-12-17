@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -605,7 +605,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const LocationStatusChip(),
         // Admin Approval card for managing pending station updates.
         // Shown only for the default admin user or when admin session is unlocked.
-        if (_showAdminApprovalCard(ref, l10n)) AdminApprovalCard(),
+        if (_showAdminApprovalCard(ref, l10n)) const AdminApprovalCard(),
         // AutoMotion is a personal-app feature; Work Edition is a no-automation,
         // offline-first build, so the AutoMotion UI must never appear there while
         // staying intact for the personal app. Keep the card on screen while

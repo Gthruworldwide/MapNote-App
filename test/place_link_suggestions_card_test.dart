@@ -27,7 +27,7 @@ void main() {
     notes: '',
     latitude: 30.0444,
     longitude: 31.2357,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
     isLocked: isLocked,
   );
 

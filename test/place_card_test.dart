@@ -12,7 +12,7 @@ void main() {
     notes: 'private journal',
     latitude: 30.0444,
     longitude: 31.2357,
-    timestamp: DateTime(2026, 1, 1),
+    timestamp: DateTime(2026),
     isLocked: isLocked,
   );
 
@@ -48,7 +48,7 @@ void main() {
   testWidgets('unlocked place shows title, notes and coordinates', (
     WidgetTester tester,
   ) async {
-    await pumpCard(tester, place(isLocked: false));
+    await pumpCard(tester, place());
 
     expect(find.text('Secret Spot'), findsOneWidget);
     expect(find.text('private journal'), findsOneWidget);

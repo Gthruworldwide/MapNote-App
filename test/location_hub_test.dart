@@ -108,7 +108,7 @@ class _FakeLocationService extends LocationService {
 Position _position(double lat, double lng) => Position(
       latitude: lat,
       longitude: lng,
-      timestamp: DateTime(2026, 1, 1),
+      timestamp: DateTime(2026),
       accuracy: 5,
       altitude: 0,
       altitudeAccuracy: 0,
@@ -144,9 +144,9 @@ void main() {
       final Object b = Object();
       final Object c = Object();
 
-      hub.acquire(a, accuracy: LocationAccuracy.high).listen((_) {});
-      hub.acquire(b, accuracy: LocationAccuracy.high).listen((_) {});
-      hub.acquire(c, accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(a).listen((_) {});
+      hub.acquire(b).listen((_) {});
+      hub.acquire(c).listen((_) {});
 
       // Concurrent consumers must not each spawn their own OS handle — that is
       // the `FusedLocationProvider` drain this hub exists to remove.
@@ -165,8 +165,8 @@ void main() {
       final Object a = Object();
       final Object b = Object();
 
-      hub.acquire(a, accuracy: LocationAccuracy.high).listen((_) {});
-      hub.acquire(b, accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(a).listen((_) {});
+      hub.acquire(b).listen((_) {});
       expect(hub.isOpen, isTrue);
 
       await hub.release(a);
@@ -183,7 +183,7 @@ void main() {
 
     test('pauseAll cancels the subscription outright and forgets consumers',
         () async {
-      hub.acquire(Object(), accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(Object()).listen((_) {});
       expect(hub.isOpen, isTrue);
 
       await hub.pauseAll();
@@ -195,7 +195,7 @@ void main() {
     });
 
     test('releasing an unknown consumer is a no-op', () async {
-      hub.acquire(Object(), accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(Object()).listen((_) {});
       expect(hub.isOpen, isTrue);
 
       await hub.release(Object());
@@ -211,7 +211,7 @@ void main() {
       hub.acquire(parked, accuracy: LocationAccuracy.lowest).listen((_) {});
       expect(hub.openAccuracy, LocationAccuracy.lowest);
 
-      hub.acquire(compass, accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(compass).listen((_) {});
       // A tier lift replaces the handle, and a replacement can only be
       // serialized behind the previous platform cancel (see `_syncHandle`), so
       // the swap settles a turn later.
@@ -234,9 +234,9 @@ void main() {
     test('acquire is idempotent per consumer and does not stack handles',
         () async {
       final Object consumer = Object();
-      hub.acquire(consumer, accuracy: LocationAccuracy.high).listen((_) {});
-      hub.acquire(consumer, accuracy: LocationAccuracy.high).listen((_) {});
-      hub.acquire(consumer, accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(consumer).listen((_) {});
+      hub.acquire(consumer).listen((_) {});
+      hub.acquire(consumer).listen((_) {});
 
       expect(hub.consumerCount, 1);
       expect(locations.openCount, 1);
@@ -244,7 +244,7 @@ void main() {
 
     test('dispose closes the broadcast feed and releases the handle', () async {
       final Stream<Position> feed =
-          hub.acquire(Object(), accuracy: LocationAccuracy.high);
+          hub.acquire(Object());
       bool done = false;
       feed.listen((_) {}, onDone: () => done = true);
 
@@ -254,21 +254,21 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(done, isTrue);
       // A disposed hub hands out nothing and opens nothing.
-      expect(await hub.acquire(Object(), accuracy: LocationAccuracy.high).isEmpty,
+      expect(await hub.acquire(Object()).isEmpty,
           isTrue);
       expect(locations.openCount, 1);
     });
 
     test('a paused hub re-opens cleanly on the next acquire', () async {
       final Object first = Object();
-      hub.acquire(first, accuracy: LocationAccuracy.high).listen((_) {});
+      hub.acquire(first).listen((_) {});
 
       await hub.pauseAll();
       expect(hub.isOpen, isFalse);
 
       final Object second = Object();
       final List<Position> seen = <Position>[];
-      hub.acquire(second, accuracy: LocationAccuracy.high).listen(seen.add);
+      hub.acquire(second).listen(seen.add);
       expect(hub.isOpen, isTrue);
 
       locations.emit(_position(3, 4));
@@ -283,7 +283,6 @@ void main() {
       // `dumpsys location`) even when the profile asked for something else.
       hub.acquire(
         Object(),
-        accuracy: LocationAccuracy.high,
         interval: const Duration(seconds: 1),
         distanceFilter: 5,
       ).listen((_) {});
@@ -304,7 +303,6 @@ void main() {
       hub
           .acquire(
             consumer,
-            accuracy: LocationAccuracy.high,
             interval: const Duration(seconds: 1),
           )
           .listen((_) {});
@@ -313,7 +311,6 @@ void main() {
       hub
           .acquire(
             consumer,
-            accuracy: LocationAccuracy.high,
             interval: const Duration(seconds: 10),
           )
           .listen((_) {});
@@ -343,7 +340,6 @@ void main() {
       hub
           .acquire(
             tracker,
-            accuracy: LocationAccuracy.high,
             interval: const Duration(seconds: 5),
             distanceFilter: 10,
           )
@@ -384,7 +380,6 @@ void main() {
       hub
           .acquire(
             tracker,
-            accuracy: LocationAccuracy.high,
             interval: const Duration(seconds: 5),
           )
           .listen((_) {});

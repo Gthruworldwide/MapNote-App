@@ -111,8 +111,6 @@ void main() {
         DateTime.now().month,
         DateTime.now().day,
         10,
-        0,
-        0,
       );
 
       feed.add(1020);
@@ -246,8 +244,6 @@ void main() {
       final _MemoryStore store = _MemoryStore();
       final DailyGpsSummary seeded = DailyGpsSummary(
         date: DailyGpsSummary.dayOf(DateTime.now()),
-        totalKm: 0,
-        maxSpeedKmh: 0,
         stepCount: 1200,
       );
       await store.save(seeded);

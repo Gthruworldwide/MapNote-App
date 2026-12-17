@@ -71,7 +71,7 @@ void main() {
           RoutePoint(
             latitude: 30.0 + (i.isEven ? 0.00009 : -0.00009),
             longitude: 31.0 + i * 0.001,
-            at: DateTime.utc(2026, 1, 1).add(Duration(seconds: 5 * i)),
+            at: DateTime.utc(2026).add(Duration(seconds: 5 * i)),
           ),
       ];
       final List<RoutePoint> smoothed = const PolylineSmoother().smooth(raw);
@@ -102,7 +102,7 @@ void main() {
           RoutePoint(
             latitude: 30.0,
             longitude: 31.0 + i * 0.001,
-            at: DateTime.utc(2026, 1, 1).add(Duration(seconds: 5 * i)),
+            at: DateTime.utc(2026).add(Duration(seconds: 5 * i)),
           ),
       ];
       final List<RoutePoint> smoothed = const PolylineSmoother().smooth(raw);
@@ -124,13 +124,13 @@ void main() {
           RoutePoint(
             latitude: 30.0,
             longitude: 31.0 + i * 0.001,
-            at: DateTime.utc(2026, 1, 1).add(Duration(seconds: 5 * i)),
+            at: DateTime.utc(2026).add(Duration(seconds: 5 * i)),
           ),
         for (int i = 1; i <= 10; i++)
           RoutePoint(
             latitude: 30.0 + i * 0.001,
             longitude: 31.01,
-            at: DateTime.utc(2026, 1, 1)
+            at: DateTime.utc(2026)
                 .add(Duration(seconds: 5 * (10 + i))),
           ),
       ];
@@ -151,7 +151,7 @@ void main() {
           RoutePoint(
             latitude: i == 5 ? 30.0009 : 30.0, // ~100 m north spike
             longitude: 31.0 + i * 0.001,
-            at: DateTime.utc(2026, 1, 1).add(Duration(seconds: 5 * i)),
+            at: DateTime.utc(2026).add(Duration(seconds: 5 * i)),
           ),
       ];
       final List<RoutePoint> smoothed = const PolylineSmoother().smooth(raw);
@@ -165,7 +165,7 @@ void main() {
 
   group('PolylineSmoother gap handling', () {
     test('a tracking hole re-seeds instead of smearing across it', () {
-      final DateTime start = DateTime.utc(2026, 1, 1);
+      final DateTime start = DateTime.utc(2026);
       final List<RoutePoint> raw = <RoutePoint>[
         // Cluster A: parked at the origin, light jitter.
         for (int i = 0; i < 5; i++)
@@ -215,7 +215,7 @@ void main() {
     });
 
     test('a backwards clock jump is clamped, not modelled', () {
-      final DateTime start = DateTime.utc(2026, 1, 1);
+      final DateTime start = DateTime.utc(2026);
       final List<RoutePoint> raw = <RoutePoint>[
         RoutePoint(latitude: 30.0, longitude: 31.0, at: start),
         RoutePoint(
@@ -247,7 +247,7 @@ void main() {
           RoutePoint(
             latitude: 30.0 + (i.isEven ? 0.00008 : -0.00008),
             longitude: 31.0 + i * 0.001,
-            at: DateTime.utc(2026, 1, 1).add(Duration(seconds: 5 * i)),
+            at: DateTime.utc(2026).add(Duration(seconds: 5 * i)),
           ),
       ];
       final List<RoutePoint> copy = List<RoutePoint>.of(raw);

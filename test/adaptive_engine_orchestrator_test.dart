@@ -17,7 +17,7 @@ void main() {
     test('evidence with no tracking stays idle', () {
       final AdaptiveEngineOrchestrator orchestrator = AdaptiveEngineOrchestrator();
 
-      orchestrator.observe(const EngineEvidence(trackingActive: false));
+      orchestrator.observe(const EngineEvidence());
 
       expect(orchestrator.state, EngineState.idleStandby);
       expect(orchestrator.transitionCount, 0);
@@ -230,7 +230,6 @@ void main() {
           speedMps: 20,
           speedFresh: true,
           fixAge: Duration(seconds: 1),
-          tunnelSuspect: false,
         ),
       );
 
@@ -239,7 +238,7 @@ void main() {
 
     test('a tunnel is only entered once the fix is older than the threshold', () {
       final AdaptiveEngineOrchestrator orchestrator = AdaptiveEngineOrchestrator(
-        tunnelFixAge: const Duration(seconds: 8),
+        
       );
 
       orchestrator.observe(
@@ -278,7 +277,7 @@ void main() {
           activityState: ActivityState.vehicleDriving,
         ),
       );
-      orchestrator.observe(const EngineEvidence(trackingActive: false));
+      orchestrator.observe(const EngineEvidence());
 
       expect(orchestrator.state, EngineState.idleStandby);
       expect(orchestrator.profile.motionAnalysisEnabled, isFalse);
@@ -464,7 +463,7 @@ void main() {
 
       final Map<EngineState, EngineProfile> profiles = <EngineState, EngineProfile>{
         EngineState.idleStandby:
-            orchestrator.observe(const EngineEvidence(trackingActive: false)),
+            orchestrator.observe(const EngineEvidence()),
         EngineState.lowPowerTracking:
             orchestrator.observe(const EngineEvidence(trackingActive: true)),
         EngineState.activeDriveAnalytics: orchestrator.observe(
@@ -513,7 +512,7 @@ void main() {
       final AdaptiveEngineOrchestrator orchestrator = AdaptiveEngineOrchestrator();
 
       final EngineProfile idle =
-          orchestrator.observe(const EngineEvidence(trackingActive: false));
+          orchestrator.observe(const EngineEvidence());
       final EngineProfile driving = orchestrator.observe(
         const EngineEvidence(
           trackingActive: true,
@@ -531,7 +530,7 @@ void main() {
       final AdaptiveEngineOrchestrator orchestrator = AdaptiveEngineOrchestrator();
 
       final EngineProfile idle =
-          orchestrator.observe(const EngineEvidence(trackingActive: false));
+          orchestrator.observe(const EngineEvidence());
 
       expect(idle.state, EngineState.idleStandby);
       // A paused profile is what suppresses the OS "frequently checks your
@@ -624,7 +623,6 @@ void main() {
         const EngineEvidence(
           trackingActive: true,
           speedMps: 25,
-          speedFresh: false,
           fixAge: Duration(seconds: 30),
           tunnelSuspect: true,
         ),

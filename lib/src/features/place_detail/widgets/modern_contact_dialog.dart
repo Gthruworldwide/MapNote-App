@@ -370,7 +370,6 @@ class _ModernContactDialogState extends State<ModernContactDialog>
 
     return AlertDialog(
       title: Text(l10n.stationContactDialogTitle),
-      scrollable: false,
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       content: SizedBox(

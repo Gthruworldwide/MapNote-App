@@ -36,7 +36,7 @@ Place _place({
     notes: '',
     latitude: latitude,
     longitude: longitude,
-    timestamp: DateTime.utc(2026, 1, 1),
+    timestamp: DateTime.utc(2026),
     emoji: emoji,
     isLocked: isLocked,
     isHidden: isHidden,
@@ -714,7 +714,6 @@ void main() {
       // Engine consumes the cached road name and switches language.
       final RoadAwarenessEngine engine = createEngine(
         enricher: offline,
-        languageCode: 'en',
       );
       addTearDown(engine.dispose);
       engine.observeFix(

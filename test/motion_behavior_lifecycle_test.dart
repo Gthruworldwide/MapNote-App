@@ -10,7 +10,7 @@ import 'package:routenote/src/services/motion_profiler.dart';
 import 'package:routenote/src/services/motion_sensor_hub.dart';
 import 'package:routenote/src/services/transport_classifier.dart';
 
-final DateTime _t0 = DateTime.utc(2026, 1, 1);
+final DateTime _t0 = DateTime.utc(2026);
 
 /// Feeds [seconds] seconds of 1 Hz speed readings into [analyzer], starting
 /// at [start]; [speedsMps] is indexed by second. Identical to the recipe

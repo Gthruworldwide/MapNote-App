@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
@@ -752,7 +752,6 @@ List<AgentInsight> _weatherInsightsFrom(
       id: 'rain-snow-wind',
       kind: AgentInsightKind.motionSummary,
       severity: AgentInsightSeverity.warning,
-      params: <String, Object?>{},
       action: AgentInsightAction.openLocation,
     ));
   }

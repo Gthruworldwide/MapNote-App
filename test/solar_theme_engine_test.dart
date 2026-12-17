@@ -19,7 +19,7 @@ void main() {
 
     test('Cairo midnight is well below the horizon', () {
       final double elevation = SolarThemeEngine.solarElevationDegrees(
-        dateTime: DateTime.utc(2026, 6, 21, 0),
+        dateTime: DateTime.utc(2026, 6, 21),
         latitude: _cairoLat,
         longitude: _cairoLon,
       );
@@ -61,7 +61,7 @@ void main() {
 
     test('midnight selects Night BMW Amber with the amber accent', () {
       final SolarThemeState state = SolarThemeEngine.evaluate(
-        dateTime: DateTime.utc(2026, 6, 21, 0),
+        dateTime: DateTime.utc(2026, 6, 21),
         latitude: _cairoLat,
         longitude: _cairoLon,
       );
@@ -106,7 +106,7 @@ void main() {
 
     test('tunnel flag during solar night is not reported as an override', () {
       final SolarThemeState state = SolarThemeEngine.evaluate(
-        dateTime: DateTime.utc(2026, 6, 21, 0),
+        dateTime: DateTime.utc(2026, 6, 21),
         latitude: _cairoLat,
         longitude: _cairoLon,
         currentSpeedKmh: 55,

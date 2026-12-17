@@ -77,6 +77,22 @@ class AppColors {
 
   /// Stopover accent — amber. Deliberately not [error]: a stop is not a fault.
   static const Color motionStop = Color(0xFFB26A00);
+
+  // --- Status / badge accents ---------------------------------------------
+  /// Warning amber for "permission granted but inactive" states.
+  static const Color statusWarning = Color(0xFFFB8C00);
+  static const Color statusWarningSurface = Color(0xFFFEF3E0);
+
+  /// AutoMotion badge gradient/ring colors.
+  static const Color badgeActiveA = Color(0xFF00E5FF);
+  static const Color badgeActiveB = Color(0xFF38FFB0);
+  static const Color badgeActiveATransparent = Color(0x0000E5FF);
+  static const Color badgeActiveAGlow = Color(0x2200E5FF);
+  static const Color badgePausedA = Color(0xFF5C6BC0);
+  static const Color badgePausedB = Color(0xFF9FA8DA);
+  static const Color badgeUnavailableA = Color(0xFFFF6B6B);
+  static const Color badgeUnavailableB = Color(0xFFFF9E9E);
+  static const Color badgeQualityUnknown = Color(0xFFBDC3C7);
 }
 
 /// Corner radii used throughout the design system.
@@ -268,7 +284,7 @@ class AppTheme {
               ),
             ),
           ),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: 'Manrope',
               fontWeight: FontWeight.w600,
@@ -295,7 +311,7 @@ class AppTheme {
               ),
             ),
           ),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: 'Manrope',
               fontWeight: FontWeight.w600,
@@ -317,7 +333,7 @@ class AppTheme {
             BorderSide(color: borderStrong),
           ),
           shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: 'Manrope',
               fontWeight: FontWeight.w600,
@@ -334,7 +350,7 @@ class AppTheme {
             EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
           shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: 'Manrope',
               fontWeight: FontWeight.w600,

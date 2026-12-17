@@ -24,7 +24,7 @@ AccelerometerSample _tremorSample(int index, DateTime at) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final DateTime epoch = DateTime.utc(2026, 1, 1);
+  final DateTime epoch = DateTime.utc(2026);
 
   group('verdict', () {
     test('starts unknown and reports hand-held until proven otherwise', () {
@@ -40,7 +40,6 @@ void main() {
         () {
       final DeviceLockDetector detector = DeviceLockDetector(
         hub: _hub(),
-        stillnessThreshold: const Duration(seconds: 20),
       );
 
       detector.handleSample(_stillSample(epoch), at: epoch);
@@ -61,7 +60,6 @@ void main() {
     test('hand tremor keeps the verdict hand-held indefinitely', () {
       final DeviceLockDetector detector = DeviceLockDetector(
         hub: _hub(),
-        stillnessThreshold: const Duration(seconds: 20),
       );
 
       for (int index = 0; index < 50 * 60; index++) {
@@ -75,7 +73,6 @@ void main() {
     test('picking a surface-idle device back up restores hand-held', () {
       final DeviceLockDetector detector = DeviceLockDetector(
         hub: _hub(),
-        stillnessThreshold: const Duration(seconds: 20),
       );
 
       final DateTime down = epoch.add(const Duration(seconds: 30));
@@ -95,7 +92,6 @@ void main() {
     test('a large re-orientation counts as movement', () {
       final DeviceLockDetector detector = DeviceLockDetector(
         hub: _hub(),
-        stillnessThreshold: const Duration(seconds: 20),
       );
 
       // Flat on a table.
@@ -130,7 +126,6 @@ void main() {
     test('emits only on an actual transition', () async {
       final DeviceLockDetector detector = DeviceLockDetector(
         hub: _hub(),
-        stillnessThreshold: const Duration(seconds: 20),
       );
       final List<InteractionContext> seen = <InteractionContext>[];
       final StreamSubscription<InteractionContext> subscription =
@@ -208,7 +203,6 @@ void main() {
           StreamController<AccelerometerSample>();
       final DeviceLockDetector detector = DeviceLockDetector(
         hub: _hub(),
-        stillnessThreshold: const Duration(seconds: 20),
         accelerationStream: source.stream,
       );
       final List<InteractionContext> seen = <InteractionContext>[];

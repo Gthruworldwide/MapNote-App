@@ -9,7 +9,7 @@ void main() {
   });
 
   test('transitions to stationary after 5 min below threshold', () {
-    DateTime now = DateTime(2026, 1, 1, 12, 0, 0);
+    DateTime now = DateTime(2026, 1, 1, 12);
     final StationaryIdleDetector d = StationaryIdleDetector(clock: () => now);
     final List<MotionState> events = <MotionState>[];
     d.stateChanges.listen(events.add);
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('motion resets stationary timer', () {
-    DateTime now = DateTime(2026, 1, 1, 12, 0, 0);
+    DateTime now = DateTime(2026, 1, 1, 12);
     final StationaryIdleDetector d = StationaryIdleDetector(clock: () => now);
     d.observeAcceleration(0.1);
     now = now.add(const Duration(minutes: 3));
@@ -40,7 +40,7 @@ void main() {
   });
 
   test('wakes up after 3 s of sustained acceleration', () {
-    DateTime now = DateTime(2026, 1, 1, 12, 0, 0);
+    DateTime now = DateTime(2026, 1, 1, 12);
     final StationaryIdleDetector d = StationaryIdleDetector(clock: () => now);
     // force stationary
     d.observeAcceleration(0.1);
@@ -65,7 +65,7 @@ void main() {
   });
 
   test('reset returns to active', () {
-    DateTime now = DateTime(2026, 1, 1, 12, 0, 0);
+    DateTime now = DateTime(2026, 1, 1, 12);
     final StationaryIdleDetector d = StationaryIdleDetector(clock: () => now);
     d.observeAcceleration(0.1);
     now = now.add(const Duration(minutes: 5));

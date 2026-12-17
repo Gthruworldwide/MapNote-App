@@ -79,10 +79,10 @@ void main() {
           authServiceProvider.overrideWithValue(_FakeAuthService()),
           appHealthLoggerProvider.overrideWithValue(AppHealthLogger(null)),
         ],
-        child: MaterialApp(
+        child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const LocationSettingsScreen(),
+          home: LocationSettingsScreen(),
         ),
       ),
     );

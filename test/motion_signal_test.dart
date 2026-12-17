@@ -48,7 +48,6 @@ void main() {
       final MotionClassifier classifier = MotionClassifier(
         clock: () => now,
         windowSamples: 2,
-        evidenceTtl: const Duration(seconds: 30),
       );
 
       classifier.feedAcceleration(0, 0, 9.81 + 1.0);

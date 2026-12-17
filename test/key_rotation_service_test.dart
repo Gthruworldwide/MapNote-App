@@ -36,7 +36,6 @@ void main() {
     KeyRotationService build() => KeyRotationService(
       keys: <String>['a', 'b'],
       clock: () => now,
-      cooldown: const Duration(minutes: 10),
     );
 
     setUp(() {
@@ -59,7 +58,6 @@ void main() {
       final KeyRotationService service = KeyRotationService(
         keys: <String>['only'],
         clock: () => now,
-        cooldown: const Duration(minutes: 10),
       );
       service.markFailure('only');
       expect(service.hasHealthyKey, isFalse);

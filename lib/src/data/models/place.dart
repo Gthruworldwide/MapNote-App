@@ -152,7 +152,6 @@ class Place {
     final DateTime stamp = (now ?? DateTime.now()).toUtc();
     return copyWith(
       updatedAt: stamp,
-      deletedAt: null,
       syncVersion: syncVersion + 1,
     );
   }

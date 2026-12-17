@@ -663,7 +663,6 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
         // decodeFlexible can work without a reference point.
         final PlusCodePoint? resolved = PlusCode.decodeFlexible(
           code,
-          reference: null,
         );
         if (resolved != null) return resolved;
       }

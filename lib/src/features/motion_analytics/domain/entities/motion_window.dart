@@ -41,7 +41,7 @@ class MotionWindow {
   static const int sampleRateHz = 50;
 
   /// How long a full window spans.
-  static Duration get windowSpan => Duration(
+  static Duration get windowSpan => const Duration(
     microseconds: sampleCount * 1000000 ~/ sampleRateHz,
   );
 

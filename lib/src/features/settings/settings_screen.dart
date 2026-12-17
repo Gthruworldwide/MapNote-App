@@ -53,14 +53,14 @@ class SettingsScreen extends ConsumerWidget {
             icon: Icons.security_outlined,
             title: l10n.sectionPrivacyData,
             subtitle: l10n.sectionPrivacyDataSubtitle,
-            onTap: () => _push(context, PrivacyCenterScreen()),
+            onTap: () => _push(context, const PrivacyCenterScreen()),
           ),
           const SizedBox(height: 12),
           _HubTile(
             icon: Icons.lock_outlined,
             title: l10n.sectionAppLock,
             subtitle: l10n.sessionTimeoutSubtitle,
-            onTap: () => _push(context, AppLockSettingsScreen()),
+            onTap: () => _push(context, const AppLockSettingsScreen()),
           ),
           const SizedBox(height: 12),
           _HubTile(

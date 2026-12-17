@@ -162,15 +162,12 @@ class LocationService {
       TargetPlatform.android => AndroidSettings(
           accuracy: resolvedAccuracy,
           distanceFilter: resolvedDistanceFilter,
-          forceLocationManager: false,
           intervalDuration: resolvedInterval,
         ),
       TargetPlatform.iOS => AppleSettings(
           accuracy: resolvedAccuracy,
           distanceFilter: resolvedDistanceFilter,
           activityType: ActivityType.fitness,
-          pauseLocationUpdatesAutomatically: false,
-          allowBackgroundLocationUpdates: true,
         ),
       _ => LocationSettings(
           accuracy: resolvedAccuracy,

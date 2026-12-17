@@ -272,8 +272,6 @@ final Provider<StationaryIdleDetector> stationaryIdleDetectorProvider =
       final StationaryIdleDetector detector = StationaryIdleDetector(
         motionThreshold: 0.28,
         wakeupThreshold: 0.28,
-        wakeupWindow: const Duration(seconds: 3),
-        stationaryWindow: const Duration(minutes: 5),
       );
       ref.onDispose(() => unawaited(detector.dispose()));
       return detector;
@@ -785,7 +783,6 @@ final Provider<AppHealthLogger> appHealthLoggerProvider =
     Provider<AppHealthLogger>((Ref ref) {
       return AppHealthLogger(
         ref.watch(hiveDatabaseProvider).settingsBox,
-        capacity: AppConfig.healthLogCapacity,
       );
     });
 
@@ -1096,7 +1093,7 @@ final Provider<GeminiClient> geminiClientProvider = Provider<GeminiClient>((
   final GeminiClient client = GeminiClient(
     keyRotation: ref.watch(keyRotationServiceProvider),
   );
-  ref.onDispose(() => client.close());
+  ref.onDispose(client.close);
   return client;
 });
 
@@ -1114,7 +1111,7 @@ final Provider<GeoapifyClient> geoApifyClientProvider =
       }
 
       final GeoapifyClient client = GeoapifyClient(apiKey: geoApiKey);
-      ref.onDispose(() => client.close());
+      ref.onDispose(client.close);
       return client;
     });
 
@@ -3592,9 +3589,7 @@ final FutureProvider<LiveAreaTracker> liveAreaTrackerProvider =
       : await Hive.openBox<dynamic>(LiveAreaTracker.boxName);
   final AreaResolverService resolver = await ref.watch(areaResolverServiceProvider.future);
   final LiveAreaTracker tracker = LiveAreaTracker(box: box, areaResolver: resolver);
-  ref.onDispose(() {
-    tracker.dispose();
-  });
+  ref.onDispose(tracker.dispose);
   return tracker;
 });
 

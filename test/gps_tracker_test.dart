@@ -873,7 +873,6 @@ void main() {
         accuracy: LocationAccuracy.high,
         distanceFilter: 5,
         transportSpeed: true,
-        paused: false,
       );
       expect(scripted.openCount, 2, reason: 'resuming re-opens');
       final AndroidSettings resumed =

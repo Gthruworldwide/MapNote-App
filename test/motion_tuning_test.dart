@@ -59,7 +59,7 @@ void main() {
       const Duration cooldown = Duration(seconds: 10);
 
       expect(
-        MotionMath.cooldownAllows(at: t0, cooldown: cooldown, last: null),
+        MotionMath.cooldownAllows(at: t0, cooldown: cooldown),
         isTrue,
       );
       expect(

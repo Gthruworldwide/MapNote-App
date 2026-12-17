@@ -91,7 +91,7 @@ Future<_Raster> _rasterSvg(
     return boundary.toImage();
   }))!;
   final ByteData? data = await tester.runAsync<ByteData?>(
-    () async => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+    () async => image.toByteData(),
   );
   return _Raster(
     image.width,

@@ -1,0 +1,35 @@
+﻿name: Quality & Hygiene
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  hygiene:
+    name: Analyze & Hygiene Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localization files
+        run: flutter gen-l10n
+
+      - name: Flutter analyze (fatal infos)
+        run: flutter analyze --fatal-infos
+
+      - name: Hygiene check (orphans, ARB keys, hardcoded colors)
+        run: dart run tool/check_hygiene.dart

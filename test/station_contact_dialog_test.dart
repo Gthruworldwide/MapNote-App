@@ -102,7 +102,7 @@ void main() {
 
   List<Override> overrides() => <Override>[
     placeRepositoryProvider.overrideWithValue(repository),
-    adminSession.overrideWith(() => _FakeAdminSession()),
+    adminSession.overrideWith(_FakeAdminSession.new),
   ];
 
   Future<void> pumpDialog(WidgetTester tester, Place value) async {

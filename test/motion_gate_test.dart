@@ -47,7 +47,7 @@ void _feedDrive(MotionGate gate, DateTime start, {int count = 50 * 20}) {
 }
 
 void main() {
-  final DateTime epoch = DateTime.utc(2026, 1, 1);
+  final DateTime epoch = DateTime.utc(2026);
 
   group('cold gate', () {
     test('starts closed, watching nothing', () {

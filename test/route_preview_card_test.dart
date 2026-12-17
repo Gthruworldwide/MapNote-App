@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +23,7 @@ Place _place() => Place(
       notes: '',
       latitude: 30.0444,
       longitude: 31.2357,
-      timestamp: DateTime.utc(2026, 1, 1),
+      timestamp: DateTime.utc(2026),
     );
 
 void main() {

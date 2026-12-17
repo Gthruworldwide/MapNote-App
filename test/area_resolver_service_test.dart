@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding/geocoding.dart' as geo;
@@ -12,7 +12,7 @@ Place _place(String name, double lat, double lon) => Place(
       notes: '',
       latitude: lat,
       longitude: lon,
-      timestamp: DateTime.utc(2026, 1, 1),
+      timestamp: DateTime.utc(2026),
     );
 
 void main() {

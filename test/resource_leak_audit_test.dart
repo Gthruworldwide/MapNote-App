@@ -22,7 +22,7 @@ void main() {
   group('IsolateMotionInferenceRunner resource cleanup', () {
     test('dispose is idempotent and leaves no worker running', () async {
       final IsolateMotionInferenceRunner runner = IsolateMotionInferenceRunner(
-        buildModel: () => HeuristicMotionModel(),
+        buildModel: HeuristicMotionModel.new,
         debugName: 'leak-audit-1',
       );
 
@@ -37,7 +37,7 @@ void main() {
     test('a spawned worker is killed on dispose and never answers again',
         () async {
       final IsolateMotionInferenceRunner runner = IsolateMotionInferenceRunner(
-        buildModel: () => HeuristicMotionModel(),
+        buildModel: HeuristicMotionModel.new,
         debugName: 'leak-audit-2',
       );
       addTearDown(runner.dispose);
@@ -59,7 +59,7 @@ void main() {
     test('pending requests are completed, not left dangling, on dispose',
         () async {
       final IsolateMotionInferenceRunner runner = IsolateMotionInferenceRunner(
-        buildModel: () => HeuristicMotionModel(),
+        buildModel: HeuristicMotionModel.new,
         timeout: const Duration(milliseconds: 300),
         debugName: 'leak-audit-3',
       );

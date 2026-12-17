@@ -18,7 +18,7 @@ MotionWindow _steady({
         lateral: lateral,
         vertical: vertical,
         longitudinal: longitudinal,
-        at: DateTime.utc(2026, 1, 1).add(
+        at: DateTime.utc(2026).add(
           Duration(milliseconds: index * 20),
         ),
       ),
@@ -41,7 +41,7 @@ MotionWindow _burst({
         vertical:
             index >= start && index < start + burstSamples ? vertical : 0,
         longitudinal: 0,
-        at: DateTime.utc(2026, 1, 1).add(
+        at: DateTime.utc(2026).add(
           Duration(milliseconds: index * 20),
         ),
       ),
@@ -131,7 +131,7 @@ void main() {
               lateral: 0,
               vertical: 0,
               longitudinal: index == 60 ? -9.0 : 0.0,
-              at: DateTime.utc(2026, 1, 1),
+              at: DateTime.utc(2026),
             ),
         ],
       );
@@ -182,7 +182,6 @@ void main() {
         scores: <double>[0.1, 0.2, 0.3, 0.95, 0.05, 0.02],
         labels: MotionEventKind.values,
         window: window,
-        minConfidence: 0.5,
       );
 
       expect(predictions.length, 1);
@@ -197,7 +196,6 @@ void main() {
         scores: <double>[0.6, 0.9, 0.1, 0.1, 0.1, 0.1],
         labels: MotionEventKind.values,
         window: _steady(longitudinal: 3.0),
-        minConfidence: 0.5,
       );
 
       expect(
@@ -240,7 +238,7 @@ void main() {
               lateral: index == 3 ? -2.5 : 0.5,
               vertical: index == 5 ? -8.0 : 0.5,
               longitudinal: index == 7 ? 6.0 : -1.0,
-              at: DateTime.utc(2026, 1, 1),
+              at: DateTime.utc(2026),
             ),
         ],
       );

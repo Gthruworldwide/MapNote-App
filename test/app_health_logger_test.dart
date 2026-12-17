@@ -81,7 +81,7 @@ void main() {
   });
 
   test('drops events older than the window', () {
-    DateTime now = DateTime.utc(2026, 1, 1);
+    DateTime now = DateTime.utc(2026);
     final AppHealthLogger logger = AppHealthLogger(box, clock: () => now);
 
     logger.log(HealthEventType.syncFailed);
@@ -89,7 +89,7 @@ void main() {
     logger.log(HealthEventType.syncSucceeded);
 
     final HealthSummary summary = logger.summary(
-      window: const Duration(days: 7),
+      
     );
     expect(summary.syncFailed, 0);
     expect(summary.syncSucceeded, 1);

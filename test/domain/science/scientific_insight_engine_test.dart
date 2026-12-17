@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:routenote/domain/science/science.dart';
 
 void main() {
-  final engine = ScientificInsightEngine();
-  final baseTime = DateTime(2026, 12, 14, 12, 0);
+  final engine = const ScientificInsightEngine();
+  final baseTime = DateTime(2026, 12, 14, 12);
 
   group('Behavioral Satisfaction Score', () {
     test('returns near 0 for zero dwell, 0 visits, and empty notes', () {

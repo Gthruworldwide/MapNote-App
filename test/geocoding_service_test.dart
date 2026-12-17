@@ -140,7 +140,6 @@ void main() {
         return http.Response('{}', 200);
       });
       final GeocodingService service = GeocodingService(
-        isCloudEnabled: false,
         geoApifyClient: GeoapifyClient(httpClient: client, apiKey: 'test-key'),
       );
 

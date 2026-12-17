@@ -154,16 +154,16 @@ void main() {
       // WMM2020 Report, Table 6 (height 0 km): declination D in degrees, east
       // positive. The bundled model is WMM-2020, so it is exact at the epoch.
       expect(
-        MagneticDeclination.degreesAt(80, 0, date: DateTime.utc(2020, 1, 1)),
+        MagneticDeclination.degreesAt(80, 0, date: DateTime.utc(2020)),
         closeTo(-1.28, 0.2),
       );
       expect(
-        MagneticDeclination.degreesAt(0, 120, date: DateTime.utc(2020, 1, 1)),
+        MagneticDeclination.degreesAt(0, 120, date: DateTime.utc(2020)),
         closeTo(0.16, 0.2),
       );
       // The official table lists this point at longitude 240°E (≡ 120°W).
       expect(
-        MagneticDeclination.degreesAt(-80, -120, date: DateTime.utc(2020, 1, 1)),
+        MagneticDeclination.degreesAt(-80, -120, date: DateTime.utc(2020)),
         closeTo(69.36, 0.2),
       );
     });

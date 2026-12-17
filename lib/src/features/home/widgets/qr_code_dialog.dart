@@ -51,7 +51,6 @@ class _PlaceQrDialog extends StatelessWidget {
               ),
               child: QrImageView(
                 data: place.mapsLink,
-                version: QrVersions.auto,
                 size: 220,
                 backgroundColor: Colors.white,
               ),

@@ -38,7 +38,7 @@ void main() {
           AdaptiveEngineOrchestrator();
 
       final EngineProfile idle =
-          orchestrator.observe(const EngineEvidence(trackingActive: false));
+          orchestrator.observe(const EngineEvidence());
       await applyEngineProfile(target, idle);
 
       final Map<String, Object?> call = target.calls.single;
@@ -127,7 +127,7 @@ void main() {
 
       await applyEngineProfile(
         target,
-        orchestrator.observe(const EngineEvidence(trackingActive: false)),
+        orchestrator.observe(const EngineEvidence()),
       );
       await applyEngineProfile(
         target,
@@ -177,7 +177,7 @@ void main() {
       // Idle: the stream is closed.
       await applyEngineProfile(
         target,
-        orchestrator.observe(const EngineEvidence(trackingActive: false)),
+        orchestrator.observe(const EngineEvidence()),
       );
       expect(target.calls.last['paused'], isTrue);
 

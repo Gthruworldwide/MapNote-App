@@ -43,7 +43,6 @@ List<TrackPoint> _walk({
       speed: speedMps,
       hasSpeed: true,
       accuracy: 5,
-      detectedActivity: '',
       steps: i == 0 ? null : stepsPerFix,
     ),
 ];
@@ -102,9 +101,6 @@ void main() {
         runDurationSeconds: 1500,
         vehicleDurationSeconds: 1200,
         stepCount: 5000,
-        // The legacy shape: only the persisted totals, no track points (or a
-        // pruned day). The record is then the only evidence left.
-        trackPoints: null,
       ),
     );
     final ProviderContainer container = containerWith(const Stream<int>.empty());
@@ -130,8 +126,6 @@ void main() {
         stepCount: 12000,
         trackPoints: _walk(
           start: today.add(const Duration(hours: 8)),
-          fixes: 25,
-          stepsPerFix: 8,
         ),
       ),
     );
@@ -159,7 +153,6 @@ void main() {
         stepCount: 900,
         trackPoints: _walk(
           start: yesterday.add(const Duration(hours: 8)),
-          fixes: 25,
         ),
       ),
     );
@@ -182,8 +175,6 @@ void main() {
         date: today,
         trackPoints: _walk(
           start: today.add(const Duration(hours: 8)),
-          fixes: 25,
-          stepsPerFix: 8,
         ),
       ),
     );
