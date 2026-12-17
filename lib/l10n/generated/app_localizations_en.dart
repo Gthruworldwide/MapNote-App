@@ -2309,12 +2309,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickNoteParkedHere => '🅿️ Parked here';
 
   @override
+  String get quickNotePinnedHere => '📍 Pinned here';
+
+  @override
   String quickNoteAdded(String note) {
     return 'Saved: $note';
   }
 
   @override
   String get exitCockpit => 'Exit Cockpit';
+
+  @override
+  String get cockpitRadarButton => 'Radar';
+
+  @override
+  String get cockpitQuickPin => 'Save';
+
+  @override
+  String get cockpitRadarSaved => 'Speed camera saved';
+
+  @override
+  String get cockpitRadarAhead => 'Radar ahead';
 
   @override
   String get moodTitle => 'How was this place?';
@@ -2454,6 +2469,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String roadAlertRoundabout(int dist) {
     return '🔄 Roundabout in ${dist}m';
+  }
+
+  @override
+  String roadAlertPothole(int dist) {
+    return '🕳️ Pothole in ${dist}m';
+  }
+
+  @override
+  String roadAlertSpeedCamera(int dist) {
+    return '📷 Speed camera in ${dist}m';
   }
 
   @override

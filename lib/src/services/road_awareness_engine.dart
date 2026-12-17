@@ -15,6 +15,8 @@ enum RoadAlertType {
   roundabout,
   savedPlace,
   fatigue,
+  pothole,
+  speedCamera,
 }
 
 /// One forward-awareness alert with the data the UI needs to localize it.
@@ -48,6 +50,7 @@ class RoadAwarenessState {
     this.headingDeg,
     this.lookAheadMeters = 0,
     this.activeAlert,
+    this.activeSpeedCameraAlert,
     this.alerts = const <RoadAlert>[],
     this.fatigueIndex = 0,
     this.continuousDriveMinutes = 0,
@@ -69,6 +72,9 @@ class RoadAwarenessState {
   /// Alert triggered by the most recent fix (or gyro correction); `null` when
   /// nothing new triggered on that event.
   final RoadAlert? activeAlert;
+
+  /// Nearest speed-camera alert in the forward cone (within 400m), when any.
+  final RoadAlert? activeSpeedCameraAlert;
 
   /// Recent alert history, oldest-first (bounded to 50 entries).
   final List<RoadAlert> alerts;
@@ -107,6 +113,7 @@ class RoadAwarenessEngine {
   static const double lookAheadSeconds = 4.5;
   static const double headingConeDegrees = 25.0;
   static const double savedPlaceRadarMeters = 1500.0;
+  static const double speedCameraRadarMeters = 400.0;
   static const Duration targetCooldown = Duration(seconds: 60);
   static const double fatigueSpeedThresholdKmh = 75.0;
   static const double steeringCorrectionThresholdRadS = 0.35;
@@ -251,6 +258,7 @@ class RoadAwarenessEngine {
     unawaited(_enricher.ensureTileFor(latitude, longitude));
 
     RoadAlert? hazardAlert;
+    RoadAlert? cameraAlert;
     if (resolvedHeading != null) {
       hazardAlert = _detectHazardAhead(
         latitude: latitude,
@@ -259,6 +267,16 @@ class RoadAwarenessEngine {
         lookAheadMeters: lookAheadMeters,
         at: at,
       );
+      cameraAlert = _detectSpeedCameraAhead(
+        latitude: latitude,
+        longitude: longitude,
+        headingDeg: resolvedHeading,
+        at: at,
+      );
+      // If the nearest hazard is already the camera, keep references consistent.
+      if (hazardAlert?.type == RoadAlertType.speedCamera) {
+        cameraAlert = hazardAlert;
+      }
     }
 
     RoadAlert? placeAlert;
@@ -275,6 +293,8 @@ class RoadAwarenessEngine {
       ?placeAlert,
       ?fatigueAlert,
       ?hazardAlert,
+      if (cameraAlert != null && cameraAlert.targetId != hazardAlert?.targetId)
+        cameraAlert,
     ];
     for (final RoadAlert alert in triggered) {
       _alerts.add(alert);
@@ -287,6 +307,9 @@ class RoadAwarenessEngine {
         _lastAlertAt['hazard:${hazardAlert.targetId}'] = at;
       }
     }
+    if (cameraAlert != null && cameraAlert.targetId != null) {
+      _lastAlertAt['hazard:${cameraAlert.targetId}'] = at;
+    }
     if (placeAlert != null) {
       if (placeAlert.placeId != null) {
         _lastAlertAt['place:${placeAlert.placeId}'] = at;
@@ -294,7 +317,7 @@ class RoadAwarenessEngine {
     }
 
     final RoadAlert? primary = hazardAlert ?? fatigueAlert ?? placeAlert;
-    if (fatigueAlert != null || hazardAlert != null) {
+    if (fatigueAlert != null || hazardAlert != null || cameraAlert != null) {
       _playChime();
     }
 
@@ -306,6 +329,7 @@ class RoadAwarenessEngine {
       headingDeg: resolvedHeading,
       lookAheadMeters: lookAheadMeters,
       activeAlert: primary,
+      activeSpeedCameraAlert: cameraAlert,
       alerts: List<RoadAlert>.unmodifiable(_alerts),
       fatigueIndex: _currentFatigueIndex,
       continuousDriveMinutes: _highSpeedDriveSeconds / 60.0,
@@ -314,19 +338,23 @@ class RoadAwarenessEngine {
     _emit();
   }
 
-  /// Persists a user-tagged hazard (e.g. a manual speed bump) at the given
-  /// coordinates. Deduplication within 25 m is handled by the repository.
+  /// Persists a user-tagged hazard (e.g. a manual speed bump / camera) at the
+  /// given coordinates. Deduplication is handled by the repository.
   Future<RoadHazard> recordManualHazard(
     double latitude,
     double longitude,
-    RoadHazardType type,
-  ) {
+    RoadHazardType type, {
+    double? dedupRadiusMetersOverride,
+    int? maxSpeedKmh,
+  }) {
     return _repository.addOrConfirm(
       type: type,
       latitude: latitude,
       longitude: longitude,
       source: RoadHazardSource.manual,
       at: _clock(),
+      dedupRadiusMetersOverride: dedupRadiusMetersOverride,
+      maxSpeedKmh: maxSpeedKmh,
     );
   }
 
@@ -366,6 +394,7 @@ class RoadAwarenessEngine {
       headingDeg: _state.headingDeg,
       lookAheadMeters: _state.lookAheadMeters,
       activeAlert: fatigueAlert ?? _state.activeAlert,
+      activeSpeedCameraAlert: _state.activeSpeedCameraAlert,
       alerts: List<RoadAlert>.unmodifiable(_alerts),
       fatigueIndex: index,
       continuousDriveMinutes: _highSpeedDriveSeconds / 60.0,
@@ -392,9 +421,14 @@ class RoadAwarenessEngine {
       final RoadAlertType? alertType = switch (hazard.type) {
         RoadHazardType.speedBump => RoadAlertType.speedBump,
         RoadHazardType.roundabout => RoadAlertType.roundabout,
+        RoadHazardType.pothole => RoadAlertType.pothole,
+        RoadHazardType.speedCamera => RoadAlertType.speedCamera,
         RoadHazardType.sharpCurve => null,
       };
       if (alertType == null) continue;
+      final double maxDistance = hazard.type == RoadHazardType.speedCamera
+          ? speedCameraRadarMeters
+          : lookAheadMeters;
       final double meters =
           haversineKm(
             latitude,
@@ -403,7 +437,7 @@ class RoadAwarenessEngine {
             hazard.longitude,
           ) *
           1000.0;
-      if (meters <= 3.0 || meters > lookAheadMeters) continue;
+      if (meters <= 3.0 || meters > maxDistance) continue;
       final double targetBearing = _bearingDegrees(
         latitude,
         longitude,
@@ -417,6 +451,47 @@ class RoadAwarenessEngine {
         nearestMeters = meters;
         nearestAlert = RoadAlert(
           type: alertType,
+          distanceMeters: meters,
+          at: at,
+          targetId: hazard.id,
+        );
+      }
+    }
+    return nearestAlert;
+  }
+
+  RoadAlert? _detectSpeedCameraAhead({
+    required double latitude,
+    required double longitude,
+    required double headingDeg,
+    required DateTime at,
+  }) {
+    RoadAlert? nearestAlert;
+    double nearestMeters = double.infinity;
+    for (final RoadHazard hazard in _repository.allHazards()) {
+      if (hazard.type != RoadHazardType.speedCamera) continue;
+      final double meters =
+          haversineKm(
+            latitude,
+            longitude,
+            hazard.latitude,
+            hazard.longitude,
+          ) *
+          1000.0;
+      if (meters <= 3.0 || meters > speedCameraRadarMeters) continue;
+      final double targetBearing = _bearingDegrees(
+        latitude,
+        longitude,
+        hazard.latitude,
+        hazard.longitude,
+      );
+      final double delta = _wrapDegrees(targetBearing - headingDeg).abs();
+      if (delta > headingConeDegrees) continue;
+      if (!_isCooledDown('hazard:${hazard.id}', at)) continue;
+      if (meters < nearestMeters) {
+        nearestMeters = meters;
+        nearestAlert = RoadAlert(
+          type: RoadAlertType.speedCamera,
           distanceMeters: meters,
           at: at,
           targetId: hazard.id,
@@ -501,6 +576,7 @@ class RoadAwarenessEngine {
       headingDeg: _state.headingDeg,
       lookAheadMeters: _state.lookAheadMeters,
       activeAlert: _state.activeAlert,
+      activeSpeedCameraAlert: _state.activeSpeedCameraAlert,
       alerts: _state.alerts,
       fatigueIndex: _state.fatigueIndex,
       continuousDriveMinutes: _state.continuousDriveMinutes,

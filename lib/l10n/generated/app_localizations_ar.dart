@@ -2320,12 +2320,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get quickNoteParkedHere => '🅿️ ركنت هنا';
 
   @override
+  String get quickNotePinnedHere => '📍 تم حفظ المكان';
+
+  @override
   String quickNoteAdded(String note) {
     return 'اتحفظت: $note';
   }
 
   @override
   String get exitCockpit => 'خروج الكبينة';
+
+  @override
+  String get cockpitRadarButton => 'رادار';
+
+  @override
+  String get cockpitQuickPin => 'حفظ';
+
+  @override
+  String get cockpitRadarSaved => 'تم حفظ الرادار';
+
+  @override
+  String get cockpitRadarAhead => 'رادار قدام';
 
   @override
   String get moodTitle => 'إيه إحساس المكان؟';
@@ -2464,6 +2479,16 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String roadAlertRoundabout(int dist) {
     return '🔄 صينية / دوران بعد $distم';
+  }
+
+  @override
+  String roadAlertPothole(int dist) {
+    return '🕳️ حفرة في الطريق بعد $distم';
+  }
+
+  @override
+  String roadAlertSpeedCamera(int dist) {
+    return '📷 رادار بعد $distم';
   }
 
   @override

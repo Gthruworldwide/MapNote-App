@@ -8,6 +8,12 @@ enum RoadHazardType {
 
   /// A sharp curve warning.
   sharpCurve,
+
+  /// A pothole / sharp road depression.
+  pothole,
+
+  /// A fixed speed camera / radar.
+  speedCamera,
 }
 
 /// Where a [RoadHazard] record came from.
@@ -32,6 +38,7 @@ class RoadHazard {
     required this.source,
     this.confirmations = 1,
     required this.lastSeenAt,
+    this.maxSpeedKmh,
   });
 
   final String id;
@@ -42,6 +49,9 @@ class RoadHazard {
   final int confirmations;
   final DateTime lastSeenAt;
 
+  /// Optional posted speed limit for speed cameras (from OSM `maxspeed`).
+  final int? maxSpeedKmh;
+
   RoadHazard copyWith({
     String? id,
     RoadHazardType? type,
@@ -50,6 +60,8 @@ class RoadHazard {
     RoadHazardSource? source,
     int? confirmations,
     DateTime? lastSeenAt,
+    int? maxSpeedKmh,
+    bool clearMaxSpeedKmh = false,
   }) {
     return RoadHazard(
       id: id ?? this.id,
@@ -59,6 +71,7 @@ class RoadHazard {
       source: source ?? this.source,
       confirmations: confirmations ?? this.confirmations,
       lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+      maxSpeedKmh: clearMaxSpeedKmh ? null : (maxSpeedKmh ?? this.maxSpeedKmh),
     );
   }
 
@@ -70,6 +83,7 @@ class RoadHazard {
     'source': source.name,
     'confirmations': confirmations,
     'lastSeenAt': lastSeenAt.toUtc().toIso8601String(),
+    if (maxSpeedKmh != null) 'maxSpeedKmh': maxSpeedKmh,
   };
 
   static RoadHazard? fromMap(Object? raw) {
@@ -95,6 +109,10 @@ class RoadHazard {
     final int confirmations = confirmationsRaw is num
         ? confirmationsRaw.toInt()
         : 1;
+    final Object? maxSpeedRaw = raw['maxSpeedKmh'];
+    final int? maxSpeedKmh = maxSpeedRaw is num && maxSpeedRaw.isFinite
+        ? maxSpeedRaw.toInt()
+        : null;
     return RoadHazard(
       id: id,
       type: type,
@@ -103,6 +121,7 @@ class RoadHazard {
       source: source,
       confirmations: confirmations < 1 ? 1 : confirmations,
       lastSeenAt: lastSeenAt,
+      maxSpeedKmh: maxSpeedKmh,
     );
   }
 

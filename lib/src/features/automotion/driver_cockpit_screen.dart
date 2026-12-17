@@ -18,11 +18,9 @@ import 'package:routenote/src/services/live_telemetry_engine.dart';
 import 'package:routenote/src/services/road_awareness_engine.dart';
 
 /// Landscape driver cockpit HUD screen.
-/// Full-bleed 3-column automotive cockpit with an automatic-transmission
-/// style gear-selector console (P/D + quick tactile keys), a centered
-/// speedometer + trip computer + forward radar, and a right context column
-/// (street, compass, nearest place, weather). No app bar; the close control
-/// lives inside the right card.
+/// Full-bleed 3-column automotive cockpit with automatic P/D status badges,
+/// a smart flashing radar button, a quick-pin button, a centered speedometer +
+/// trip computer + forward radar, and a right context column.
 class DriverCockpitScreen extends ConsumerStatefulWidget {
   const DriverCockpitScreen({super.key});
 
@@ -30,15 +28,21 @@ class DriverCockpitScreen extends ConsumerStatefulWidget {
   ConsumerState<DriverCockpitScreen> createState() => _DriverCockpitScreenState();
 }
 
-class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
+class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen>
+    with SingleTickerProviderStateMixin {
   bool _hudMirrored = false;
   final DateTime _sessionStart = DateTime.now();
   double? _startDistanceKm;
   double _sessionMaxSpeedKmh = 0;
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    )..repeat(reverse: true);
     // Lock to landscape orientations
     SystemChrome.setPreferredOrientations(<DeviceOrientation>[
       DeviceOrientation.landscapeLeft,
@@ -49,6 +53,7 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
 
   @override
   void dispose() {
+    _pulseController.dispose();
     // Release wakelock and restore portrait orientation
     try { WakelockPlus.disable().then<void>((_) {}, onError: (_) {}); } catch (_) {}
     SystemChrome.setPreferredOrientations(<DeviceOrientation>[
@@ -65,7 +70,7 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
     );
   }
 
-  Future<void> _handleQuickNote(String emoji, String label) async {
+  Future<void> _handleQuickPin() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     Haptics.light();
     final LiveTelemetryState telemetry = ref.read(liveTelemetryProvider);
@@ -82,7 +87,6 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
       for (final Place p in places) {
         final double dLat = (p.latitude - lat);
         final double dLon = (p.longitude - lon);
-        // cheap squared-degree proximity is enough for "active/nearby" pick
         final double approx = dLat * dLat + dLon * dLon;
         if (approx < bestMeters) {
           bestMeters = approx;
@@ -95,12 +99,12 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
       }
     }
 
-    final String line = QuickNoteFormatter.formatLine(emoji: emoji, note: label, now: now);
+    final String line = QuickNoteFormatter.formatLine(emoji: '📍', note: l10n.cockpitQuickPin, now: now);
     if (target != null) {
       final String updatedNotes = QuickNoteFormatter.append(
         existingNotes: target.notes,
-        emoji: emoji,
-        note: label,
+        emoji: '📍',
+        note: l10n.cockpitQuickPin,
         now: now,
       );
       await ref.read(placesProvider.notifier).save(target.copyWith(notes: updatedNotes));
@@ -119,7 +123,7 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
     _showFeedback(l10n.quickNoteAdded(line));
   }
 
-  Future<void> _handleManualSpeedBump() async {
+  Future<void> _handleRadarButton() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     Haptics.light();
     final LiveTelemetryState telemetry = ref.read(liveTelemetryProvider);
@@ -127,21 +131,21 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
     final double? lat = telemetry.latitude ?? area?.latitude;
     final double? lon = telemetry.longitude ?? area?.longitude;
     if (lat == null || lon == null) {
-      _showFeedback('⚠️');
+      _showFeedback('📷');
       return;
     }
     await ref.read(roadAwarenessEngineProvider).recordManualHazard(
           lat,
           lon,
-          RoadHazardType.speedBump,
+          RoadHazardType.speedCamera,
+          dedupRadiusMetersOverride: 30.0,
         );
     if (!mounted) return;
-    _showFeedback(l10n.quickNoteAdded('⚠️ Speed bump'));
+    _showFeedback('📷 ${l10n.cockpitRadarSaved}');
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
 
     final LiveTelemetryState telemetry = ref.watch(liveTelemetryProvider);
@@ -182,6 +186,7 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
 
     final RoadAlert? radarAlert = _nearestRadarAlert(road);
     final RoadAlert? nearestPlaceAlert = _nearestSavedPlaceAlert(road);
+    final RoadAlert? cameraAlert = road.activeSpeedCameraAlert;
 
     Widget body = SafeArea(
       child: Padding(
@@ -190,16 +195,16 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Expanded(
-              child: _GearConsoleColumn(
+              child: _ConsoleColumn(
                 isStationary: isStationary,
                 telemetry: telemetry,
                 hudMirrored: _hudMirrored,
                 textPrimary: textPrimary,
                 textSecondary: textSecondary,
-                onPark: () => _handleQuickNote('🅿️', l10n.quickNoteParkedHere),
-                onFuel: () => _handleQuickNote('⛽', l10n.quickNoteRefueled),
-                onSpeedBump: _handleManualSpeedBump,
-                onTraffic: () => _handleQuickNote('🚦', l10n.quickNoteHeavyTraffic),
+                cameraAlert: cameraAlert,
+                pulse: _pulseController,
+                onRadarTap: _handleRadarButton,
+                onQuickPin: _handleQuickPin,
                 onToggleHud: () => setState(() => _hudMirrored = !_hudMirrored),
               ),
             ),
@@ -207,7 +212,6 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
             Expanded(
               child: _CenterColumn(
                 telemetry: telemetry,
-                road: road,
                 radarAlert: radarAlert,
                 tripDistanceKm: tripDistanceKm,
                 elapsedMin: elapsedMin,
@@ -263,6 +267,7 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
       }
     }
     consider(road.activeAlert);
+    consider(road.activeSpeedCameraAlert);
     for (final RoadAlert a in road.alerts) {
       consider(a);
     }
@@ -285,17 +290,17 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen> {
   }
 }
 
-class _GearConsoleColumn extends StatelessWidget {
-  const _GearConsoleColumn({
+class _ConsoleColumn extends StatelessWidget {
+  const _ConsoleColumn({
     required this.isStationary,
     required this.telemetry,
     required this.hudMirrored,
     required this.textPrimary,
     required this.textSecondary,
-    required this.onPark,
-    required this.onFuel,
-    required this.onSpeedBump,
-    required this.onTraffic,
+    required this.cameraAlert,
+    required this.pulse,
+    required this.onRadarTap,
+    required this.onQuickPin,
     required this.onToggleHud,
   });
 
@@ -304,10 +309,10 @@ class _GearConsoleColumn extends StatelessWidget {
   final bool hudMirrored;
   final Color textPrimary;
   final Color textSecondary;
-  final VoidCallback onPark;
-  final VoidCallback onFuel;
-  final VoidCallback onSpeedBump;
-  final VoidCallback onTraffic;
+  final RoadAlert? cameraAlert;
+  final Animation<double> pulse;
+  final VoidCallback onRadarTap;
+  final VoidCallback onQuickPin;
   final VoidCallback onToggleHud;
 
   @override
@@ -354,45 +359,28 @@ class _GearConsoleColumn extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   flex: 4,
-                  child: _GearSelector(
+                  child: _GearStatusBadges(
                     isStationary: isStationary,
                     driveActive: driveActive,
-                    onPark: onPark,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  flex: 5,
+                  flex: 6,
                   child: Column(
                     children: <Widget>[
                       Expanded(
-                        child: _TactileKey(
-                          key: const Key('cockpitFuelKey'),
-                          icon: '⛽',
-                          label: '',
-                          onTap: onFuel,
-                          textPrimary: textPrimary,
+                        flex: 3,
+                        child: _RadarButton(
+                          cameraAlert: cameraAlert,
+                          pulse: pulse,
+                          onTap: onRadarTap,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Expanded(
-                        child: _TactileKey(
-                          key: const Key('cockpitBumpKey'),
-                          icon: '⚠️',
-                          label: '',
-                          onTap: onSpeedBump,
-                          textPrimary: textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: _TactileKey(
-                          key: const Key('cockpitTrafficKey'),
-                          icon: '🚦',
-                          label: '',
-                          onTap: onTraffic,
-                          textPrimary: textPrimary,
-                        ),
+                        flex: 2,
+                        child: _QuickPinButton(onTap: onQuickPin),
                       ),
                     ],
                   ),
@@ -461,16 +449,14 @@ class _MetricChip extends StatelessWidget {
   }
 }
 
-class _GearSelector extends StatelessWidget {
-  const _GearSelector({
+class _GearStatusBadges extends StatelessWidget {
+  const _GearStatusBadges({
     required this.isStationary,
     required this.driveActive,
-    required this.onPark,
   });
 
   final bool isStationary;
   final bool driveActive;
-  final VoidCallback onPark;
 
   @override
   Widget build(BuildContext context) {
@@ -487,25 +473,20 @@ class _GearSelector extends StatelessWidget {
       child: Column(
         children: <Widget>[
           Expanded(
-            child: _GearKey(
+            child: _GearBadge(
               key: const Key('cockpitGearP'),
               label: 'P',
               active: isStationary,
               activeColor: AppColors.statusWarning,
-              onTap: () {
-                Haptics.light();
-                onPark();
-              },
             ),
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: _GearKey(
+            child: _GearBadge(
               key: const Key('cockpitGearD'),
               label: 'D',
               active: driveActive,
               activeColor: AppColors.nightAccent,
-              onTap: Haptics.light,
             ),
           ),
         ],
@@ -514,19 +495,17 @@ class _GearSelector extends StatelessWidget {
   }
 }
 
-class _GearKey extends StatelessWidget {
-  const _GearKey({
+class _GearBadge extends StatelessWidget {
+  const _GearBadge({
     super.key,
     required this.label,
     required this.active,
     required this.activeColor,
-    required this.onTap,
   });
 
   final String label;
   final bool active;
   final Color activeColor;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -535,35 +514,29 @@ class _GearKey extends StatelessWidget {
     final Color border = active ? activeColor : theme.colorScheme.outline.withValues(alpha: 0.25);
     final Color text = active ? activeColor : theme.colorScheme.onSurfaceVariant;
     return SizedBox.expand(
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadii.row),
-        child: InkWell(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: bg,
           borderRadius: BorderRadius.circular(AppRadii.row),
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadii.row),
-              border: Border.all(color: border, width: active ? 1.6 : 1),
-              boxShadow: active
-                  ? <BoxShadow>[
-                      BoxShadow(
-                        color: activeColor.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        spreadRadius: 1,
-                      ),
-                    ]
-                  : const <BoxShadow>[],
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: theme.textTheme.headlineMedium?.copyWith(
-                color: text,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'Manrope',
-              ),
-            ),
+          border: Border.all(color: border, width: active ? 1.6 : 1),
+          boxShadow: active
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: activeColor.withValues(alpha: 0.25),
+                    blurRadius: 12,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : const <BoxShadow>[],
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: text,
+            fontWeight: FontWeight.w900,
+            fontFamily: 'Manrope',
           ),
         ),
       ),
@@ -571,42 +544,143 @@ class _GearKey extends StatelessWidget {
   }
 }
 
-class _TactileKey extends StatelessWidget {
-  const _TactileKey({
-    super.key,
-    required this.icon,
-    required this.label,
+class _RadarButton extends StatelessWidget {
+  const _RadarButton({
+    required this.cameraAlert,
+    required this.pulse,
     required this.onTap,
-    required this.textPrimary,
   });
 
-  final String icon;
-  final String label;
+  final RoadAlert? cameraAlert;
+  final Animation<double> pulse;
   final VoidCallback onTap;
-  final Color textPrimary;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return SizedBox.expand(
-      child: OutlinedButton(
-        onPressed: () {
-          Haptics.light();
-          onTap();
-        },
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.row),
+    final l10n = AppLocalizations.of(context);
+    final bool active = cameraAlert != null;
+    final int? meters = active ? cameraAlert!.distanceMeters.round() : null;
+
+    return AnimatedBuilder(
+      animation: pulse,
+      builder: (BuildContext context, Widget? child) {
+        final double t = active ? (0.35 + (pulse.value * 0.65)) : 0.0;
+        final Color amber = AppColors.nightAccent;
+        final Color bg = active
+            ? Color.lerp(theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2), amber.withValues(alpha: 0.22), t)!
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.18);
+        final Color border = active
+            ? Color.lerp(amber.withValues(alpha: 0.55), amber, t)!
+            : theme.colorScheme.outline.withValues(alpha: 0.25);
+        final List<BoxShadow> shadows = active
+            ? <BoxShadow>[
+                BoxShadow(
+                  color: amber.withValues(alpha: 0.18 + (0.22 * t)),
+                  blurRadius: 10 + (10 * t),
+                  spreadRadius: 1 + (2 * t),
+                ),
+              ]
+            : const <BoxShadow>[];
+
+        return SizedBox.expand(
+          child: Material(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            child: InkWell(
+              key: const Key('cockpitRadarButton'),
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              onTap: () {
+                Haptics.light();
+                onTap();
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(color: border, width: active ? 1.8 : 1.0),
+                  boxShadow: shadows,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      active ? '📷 ${meters}m' : '📷',
+                      key: const Key('cockpitRadarButtonLabel'),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: active ? amber : theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.w900,
+                        fontFamily: 'Manrope',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      active ? l10n.cockpitRadarAhead : l10n.cockpitRadarButton,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: active ? amber.withValues(alpha: 0.95) : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          side: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.25)),
-          backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.18),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            icon,
-            style: theme.textTheme.headlineSmall?.copyWith(color: textPrimary),
+        );
+      },
+    );
+  }
+}
+
+class _QuickPinButton extends StatelessWidget {
+  const _QuickPinButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return SizedBox.expand(
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: InkWell(
+          key: const Key('cockpitQuickPinButton'),
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          onTap: () {
+            Haptics.light();
+            onTap();
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.25)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Text('📍', style: theme.textTheme.titleLarge),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.cockpitQuickPin,
+                    key: const Key('cockpitQuickPinLabel'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -617,7 +691,6 @@ class _TactileKey extends StatelessWidget {
 class _CenterColumn extends StatelessWidget {
   const _CenterColumn({
     required this.telemetry,
-    required this.road,
     required this.radarAlert,
     required this.tripDistanceKm,
     required this.elapsedMin,
@@ -627,7 +700,6 @@ class _CenterColumn extends StatelessWidget {
   });
 
   final LiveTelemetryState telemetry;
-  final RoadAwarenessState road;
   final RoadAlert? radarAlert;
   final double tripDistanceKm;
   final int elapsedMin;
@@ -763,8 +835,8 @@ class _TripComputerStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    TextStyle label = theme.textTheme.labelSmall?.copyWith(color: textSecondary, fontWeight: FontWeight.w600) ?? TextStyle(color: textSecondary, fontSize: 10);
-    TextStyle value = theme.textTheme.titleSmall?.copyWith(color: textPrimary, fontWeight: FontWeight.w800) ?? TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.w800);
+    final TextStyle label = theme.textTheme.labelSmall?.copyWith(color: textSecondary, fontWeight: FontWeight.w600) ?? TextStyle(color: textSecondary, fontSize: 10);
+    final TextStyle value = theme.textTheme.titleSmall?.copyWith(color: textPrimary, fontWeight: FontWeight.w800) ?? TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.w800);
     Widget item(String v, String u, {Key? key}) {
       return Expanded(
         child: Column(
@@ -824,8 +896,16 @@ class _ForwardRadarPill extends StatelessWidget {
     } else {
       final int m = alert!.distanceMeters.round();
       switch (alert!.type) {
+        case RoadAlertType.speedCamera:
+          icon = '📷';
+          label = '${m}m';
+          break;
         case RoadAlertType.speedBump:
           icon = '⚠️';
+          label = '${m}m';
+          break;
+        case RoadAlertType.pothole:
+          icon = '🕳️';
           label = '${m}m';
           break;
         case RoadAlertType.roundabout:
@@ -855,7 +935,7 @@ class _ForwardRadarPill extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Text(icon, style: const TextStyle(fontSize: 16)),
+          Text(icon, style: theme.textTheme.bodyLarge),
           const SizedBox(width: 8),
           Flexible(
             child: Text(

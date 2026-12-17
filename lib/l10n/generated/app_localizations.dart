@@ -4070,6 +4070,12 @@ abstract class AppLocalizations {
   /// **'🅿️ Parked here'**
   String get quickNoteParkedHere;
 
+  /// No description provided for @quickNotePinnedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'📍 Pinned here'**
+  String get quickNotePinnedHere;
+
   /// No description provided for @quickNoteAdded.
   ///
   /// In en, this message translates to:
@@ -4081,6 +4087,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit Cockpit'**
   String get exitCockpit;
+
+  /// No description provided for @cockpitRadarButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Radar'**
+  String get cockpitRadarButton;
+
+  /// No description provided for @cockpitQuickPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get cockpitQuickPin;
+
+  /// No description provided for @cockpitRadarSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed camera saved'**
+  String get cockpitRadarSaved;
+
+  /// No description provided for @cockpitRadarAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Radar ahead'**
+  String get cockpitRadarAhead;
 
   /// No description provided for @moodTitle.
   ///
@@ -4297,6 +4327,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'🔄 Roundabout in {dist}m'**
   String roadAlertRoundabout(int dist);
+
+  /// No description provided for @roadAlertPothole.
+  ///
+  /// In en, this message translates to:
+  /// **'🕳️ Pothole in {dist}m'**
+  String roadAlertPothole(int dist);
+
+  /// No description provided for @roadAlertSpeedCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'📷 Speed camera in {dist}m'**
+  String roadAlertSpeedCamera(int dist);
 
   /// No description provided for @roadAlertPlaceAhead.
   ///

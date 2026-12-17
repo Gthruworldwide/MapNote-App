@@ -153,6 +153,7 @@ class OsmRoadEnricherService {
         'node["junction"="roundabout"]($bbox);'
         'way["junction"="roundabout"]($bbox);'
         'node["highway"="mini_roundabout"]($bbox);'
+        'node["highway"="speed_camera"]($bbox);'
         'way["highway"]["name"]($bbox);'
         'way["highway"]["name:ar"]($bbox);'
         'way["highway"]["name:en"]($bbox);'
@@ -184,6 +185,7 @@ class OsmRoadEnricherService {
           tags['junction']?.toString().toLowerCase() ?? '';
       final String highway = tags['highway']?.toString().toLowerCase() ?? '';
       RoadHazardType? hazardType;
+      int? maxSpeedKmh;
       if (trafficCalming.contains('bump') ||
           trafficCalming.contains('hump') ||
           trafficCalming.contains('table')) {
@@ -191,6 +193,9 @@ class OsmRoadEnricherService {
       } else if (junction == 'roundabout' ||
           highway == 'mini_roundabout') {
         hazardType = RoadHazardType.roundabout;
+      } else if (highway == 'speed_camera') {
+        hazardType = RoadHazardType.speedCamera;
+        maxSpeedKmh = _parseMaxSpeedKmh(tags['maxspeed']);
       }
       if (hazardType != null && center != null) {
         hazards.add(
@@ -201,6 +206,7 @@ class OsmRoadEnricherService {
             longitude: center.longitude,
             source: RoadHazardSource.osm,
             lastSeenAt: seenAt,
+            maxSpeedKmh: maxSpeedKmh,
           ),
         );
       }
@@ -267,6 +273,20 @@ class OsmRoadEnricherService {
 
   static String _string(Object? value) =>
       value is String ? value.trim() : '';
+
+  static int? _parseMaxSpeedKmh(Object? value) {
+    if (value == null) return null;
+    final String raw = value.toString().trim().toLowerCase();
+    if (raw.isEmpty) return null;
+    final RegExpMatch? m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(raw);
+    if (m == null) return null;
+    final double? n = double.tryParse(m.group(1)!);
+    if (n == null || !n.isFinite || n <= 0 || n > 400) return null;
+    if (raw.contains('mph')) {
+      return (n * 1.60934).round();
+    }
+    return n.round();
+  }
 
   Future<void> dispose() async {
     try {

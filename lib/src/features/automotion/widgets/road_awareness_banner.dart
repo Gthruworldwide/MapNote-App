@@ -50,6 +50,10 @@ class _RoadAwarenessBannerState extends ConsumerState<RoadAwarenessBanner> {
         return l10n.roadAlertSpeedBump(distance);
       case RoadAlertType.roundabout:
         return l10n.roadAlertRoundabout(distance);
+      case RoadAlertType.pothole:
+        return l10n.roadAlertPothole(distance);
+      case RoadAlertType.speedCamera:
+        return l10n.roadAlertSpeedCamera(distance);
       case RoadAlertType.savedPlace:
         return l10n.roadAlertPlaceAhead(
           alert.placeEmoji ?? '📍',

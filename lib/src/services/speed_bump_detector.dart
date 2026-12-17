@@ -7,7 +7,7 @@ import 'motion_sensor_hub.dart';
 /// A GPS coordinate pair returned by a position provider.
 typedef RoadPosition = ({double latitude, double longitude});
 
-/// Self-learning Z-axis speed-bump detector.
+/// Self-learning Z-axis road-surface hazard detector.
 ///
 /// Processes high-rate accelerometer samples only while
 /// `smoothedSpeedKmh > 12.0`. Gravity is isolated with a low-pass vector
@@ -19,9 +19,14 @@ typedef RoadPosition = ({double latitude, double longitude});
 /// ```
 ///
 /// A vertical impulse `|a_z| > 3.5 m/s²` followed by an opposite-sign rebound
-/// within 150–450 ms records a `RoadHazard(type: speedBump,
-/// source: learnedSensor)` at the current GPS position. The repository dedups
-/// same-type hazards within 25 m by incrementing confirmations.
+/// records a learned hazard at the current GPS position:
+/// - **Speed bump** (smooth crest-trough wave): positive impulse then negative
+///   rebound within 150–450 ms.
+/// - **Pothole** (sharp, rapid negative-to-positive spike): negative impulse
+///   then positive rebound within 100–400 ms.
+///
+/// The repository dedups same-type hazards within 25 m by incrementing
+/// confirmations. Zero manual tapping required.
 class SpeedBumpDetector {
   SpeedBumpDetector({
     required this._repository,
@@ -37,11 +42,13 @@ class SpeedBumpDetector {
   /// Minimum vertical acceleration magnitude above 1 g for an impulse.
   static const double impulseThresholdMs2 = 3.5;
 
-  /// Rebound must arrive no sooner than this after the impulse.
-  static const Duration minReboundWindow = Duration(milliseconds: 150);
+  /// Speed bump rebound window (smooth crest-trough wave).
+  static const Duration minBumpReboundWindow = Duration(milliseconds: 150);
+  static const Duration maxBumpReboundWindow = Duration(milliseconds: 450);
 
-  /// Rebound must arrive no later than this after the impulse.
-  static const Duration maxReboundWindow = Duration(milliseconds: 450);
+  /// Pothole rebound window (sharp, rapid negative-to-positive spike).
+  static const Duration minPotholeReboundWindow = Duration(milliseconds: 100);
+  static const Duration maxPotholeReboundWindow = Duration(milliseconds: 400);
 
   static const double _gravityAlpha = 0.05;
 
@@ -74,11 +81,11 @@ class SpeedBumpDetector {
   /// Timestamp of the most recent learned bump trigger, if any.
   DateTime? get lastDetectedAt => _lastDetectedAt;
 
-  /// Bumps learned during this session (single instance, unmodifiable).
+  /// Hazards learned during this session (single instance, unmodifiable).
   List<RoadHazard> get detected =>
       List<RoadHazard>.unmodifiable(_detected);
 
-  /// Number of learned speed bumps in this session.
+  /// Number of learned road hazards in this session.
   int get detectionCount => _detected.length;
 
   /// Consumes one raw accelerometer sample. Safe to call on every hub event.
@@ -134,7 +141,7 @@ class SpeedBumpDetector {
       } else {
         final Duration elapsed = sample.at.difference(pending.at);
         if (sign == pending.sign) {
-          if (elapsed <= maxReboundWindow) {
+          if (elapsed <= maxBumpReboundWindow) {
             _pending = _PendingImpulse(
               at: pending.at,
               sign: sign,
@@ -143,34 +150,44 @@ class SpeedBumpDetector {
           } else {
             _pending = _PendingImpulse(at: sample.at, sign: sign, peak: az);
           }
-        } else if (elapsed >= minReboundWindow &&
-            elapsed <= maxReboundWindow) {
-          _pending = null;
-          _trigger(sample.at);
-        } else if (elapsed > maxReboundWindow) {
-          _pending = _PendingImpulse(at: sample.at, sign: sign, peak: az);
+        } else {
+          final RoadHazardType? type = _classifyHazard(
+            initialSign: pending.sign,
+            reboundSign: sign,
+            elapsed: elapsed,
+          );
+          if (type != null) {
+            _pending = null;
+            _trigger(sample.at, type);
+          } else if (elapsed > maxBumpReboundWindow) {
+            _pending = _PendingImpulse(at: sample.at, sign: sign, peak: az);
+          }
+          // An opposite kick too early is suspension/noise; keep pending so a
+          // valid rebound can still complete the pair.
         }
-        // An opposite kick sooner than 150 ms is suspension/noise; keep the
-        // pending impulse so a valid rebound can still complete the pair.
       }
     } else if (_pending != null &&
-        sample.at.difference(_pending!.at) > maxReboundWindow) {
+        sample.at.difference(_pending!.at) > maxBumpReboundWindow) {
       _pending = null;
     }
   }
 
-  /// Records a user-entered hazard (any [RoadHazardType]) with 25 m dedup.
+  /// Records a user-entered hazard (any [RoadHazardType]) with dedup.
   Future<RoadHazard> recordManualHazard(
     double latitude,
     double longitude,
-    RoadHazardType type,
-  ) {
+    RoadHazardType type, {
+    double? dedupRadiusMetersOverride,
+    int? maxSpeedKmh,
+  }) {
     return _repository.addOrConfirm(
       type: type,
       latitude: latitude,
       longitude: longitude,
       source: RoadHazardSource.manual,
       at: _clock(),
+      dedupRadiusMetersOverride: dedupRadiusMetersOverride,
+      maxSpeedKmh: maxSpeedKmh,
     );
   }
 
@@ -180,7 +197,29 @@ class SpeedBumpDetector {
   /// Clears transient impulse/gravity state (e.g. when a trip ends).
   void reset() => _resetTransient();
 
-  void _trigger(DateTime at) {
+  RoadHazardType? _classifyHazard({
+    required int initialSign,
+    required int reboundSign,
+    required Duration elapsed,
+  }) {
+    // Pothole: sharp, rapid negative-to-positive vertical spike.
+    if (initialSign < 0 &&
+        reboundSign > 0 &&
+        elapsed >= minPotholeReboundWindow &&
+        elapsed <= maxPotholeReboundWindow) {
+      return RoadHazardType.pothole;
+    }
+    // Speed bump: smooth vertical crest-trough wave (positive then negative).
+    if (initialSign > 0 &&
+        reboundSign < 0 &&
+        elapsed >= minBumpReboundWindow &&
+        elapsed <= maxBumpReboundWindow) {
+      return RoadHazardType.speedBump;
+    }
+    return null;
+  }
+
+  void _trigger(DateTime at, RoadHazardType type) {
     final RoadPosition? position = _positionProvider();
     if (position == null) return;
     _lastDetectedAt = at;
@@ -189,7 +228,7 @@ class SpeedBumpDetector {
     _tail = _tail
         .then((_) async {
           final RoadHazard saved = await _repository.addOrConfirm(
-            type: RoadHazardType.speedBump,
+            type: type,
             latitude: latitude,
             longitude: longitude,
             source: RoadHazardSource.learnedSensor,

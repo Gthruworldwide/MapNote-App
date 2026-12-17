@@ -56,7 +56,7 @@ class RoadHazardRepository {
     return hazards;
   }
 
-  /// Adds a hazard, or confirms the closest same-type hazard within 25 m.
+  /// Adds a hazard, or confirms the closest same-type hazard within [dedupRadiusMeters].
   ///
   /// Returns the created or updated record.
   Future<RoadHazard> addOrConfirm({
@@ -66,7 +66,10 @@ class RoadHazardRepository {
     required RoadHazardSource source,
     DateTime? at,
     String? id,
+    double? dedupRadiusMetersOverride,
+    int? maxSpeedKmh,
   }) {
+    final double radius = dedupRadiusMetersOverride ?? dedupRadiusMeters;
     return _serialize(() async {
       final DateTime seenAt = at ?? _clock();
       RoadHazard? nearest;
@@ -81,7 +84,7 @@ class RoadHazardRepository {
               longitude,
             ) *
             1000.0;
-        if (meters <= dedupRadiusMeters && meters < nearestMeters) {
+        if (meters <= radius && meters < nearestMeters) {
           nearestMeters = meters;
           nearest = existing;
         }
@@ -92,6 +95,7 @@ class RoadHazardRepository {
         next = nearest.copyWith(
           confirmations: nearest.confirmations + 1,
           lastSeenAt: seenAt,
+          maxSpeedKmh: maxSpeedKmh ?? nearest.maxSpeedKmh,
         );
       } else {
         final String resolvedId =
@@ -104,6 +108,7 @@ class RoadHazardRepository {
           longitude: longitude,
           source: source,
           lastSeenAt: seenAt,
+          maxSpeedKmh: maxSpeedKmh,
         );
       }
       await _hazardsBox.put(next.id, next.toMap());
@@ -124,6 +129,8 @@ class RoadHazardRepository {
           source: hazard.source,
           at: hazard.lastSeenAt,
           id: hazard.id,
+          maxSpeedKmh: hazard.maxSpeedKmh,
+          dedupRadiusMetersOverride: hazard.type == RoadHazardType.speedCamera ? 30.0 : null,
         ),
       );
     }
