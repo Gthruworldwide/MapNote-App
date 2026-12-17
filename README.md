@@ -1,6 +1,6 @@
 ﻿# MapNote
 
-[![SonarQube Cloud](https://sonarcloud.io/images/project_badges/sonarcloud-light.svg)](https://sonarcloud.io/summary/new_code?id=Gthruworldwide_MapNote-App)
+[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Gthruworldwide/badge.svg)](https://hub.xerj.org/contributors/Gthruworldwide) [![SonarQube Cloud](https://sonarcloud.io/images/project_badges/sonarcloud-light.svg)](https://sonarcloud.io/summary/new_code?id=Gthruworldwide_MapNote-App)
 
 **Offline-First Spatial Memory & Smart Driving Companion.**
 

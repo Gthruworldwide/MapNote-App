@@ -194,9 +194,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     await tester.tap(find.text('⛽').first);
+    // Let the async quick-note handler complete.
     await tester.pump();
-    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    // Drain the 2s feedback snackbar timer so the test ends cleanly.
+    await tester.pump(const Duration(seconds: 3));
 
     final Box<String> notesBox = Hive.box<String>('cockpit_quick_notes_box');
     expect(notesBox.isNotEmpty, isTrue);
@@ -233,8 +238,12 @@ void main() {
 
     await tester.drag(find.byType(GestureDetector).first, const Offset(-500, 0));
     await tester.pump();
-    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    // Drain the 2s feedback snackbar timer so the test ends cleanly.
+    await tester.pump(const Duration(seconds: 3));
 
     final List<RoadHazard> hazards = hazardRepo.allHazards();
     expect(hazards, isNotEmpty);
