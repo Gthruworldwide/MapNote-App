@@ -15,6 +15,8 @@ import '../data/local/auto_motion_data_source.dart';
 import '../data/local/gps_daily_data_source.dart';
 import '../data/local/parked_car_store.dart';
 import '../data/local/road_hazard_repository.dart';
+import '../data/remote/road_hazard_remote_data_source.dart';
+import '../data/models/road_hazard.dart';
 import '../data/local/place_local_data_source.dart';
 import '../data/local/settings_repository.dart';
 import '../data/models/agent_insight.dart';
@@ -71,6 +73,7 @@ import '../services/fused_location_service.dart';
 import '../services/gap_recovery_service.dart';
 import '../services/osm_road_enricher_service.dart';
 import '../services/road_awareness_engine.dart';
+import '../services/road_hazard_sync_service.dart';
 import '../services/speed_bump_detector.dart';
 import '../services/gemini_client.dart';
 import '../services/geocoding_service.dart';
@@ -144,6 +147,23 @@ final Provider<SettingsRepository> settingsRepositoryProvider =
     Provider<SettingsRepository>((Ref ref) {
       return SettingsRepository(ref.watch(hiveDatabaseProvider).settingsBox);
     });
+
+/// Reactive first-launch flag used by [MapNoteApp] to choose the initial screen.
+class LaunchStateController extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsRepositoryProvider).firstLaunch;
+
+  void showWelcome() {
+    state = true;
+  }
+
+  void completeWelcome() {
+    state = false;
+  }
+}
+
+final NotifierProvider<LaunchStateController, bool> launchStateProvider =
+    NotifierProvider<LaunchStateController, bool>(LaunchStateController.new);
 
 final Provider<PlaceLocalDataSource> placeLocalDataSourceProvider =
     Provider<PlaceLocalDataSource>((Ref ref) {
@@ -412,6 +432,21 @@ final Provider<RoadHazardRepository> roadHazardRepositoryProvider =
       );
     });
 
+/// Supabase remote access for PostGIS road-hazard RPC + upward sync.
+final Provider<RoadHazardRemoteDataSource> roadHazardRemoteDataSourceProvider =
+    Provider<RoadHazardRemoteDataSource>((Ref ref) {
+      return const RoadHazardRemoteDataSource();
+    });
+
+/// Throttled nearby-hazard RPC fetch + Hive cache + upward sync.
+final Provider<RoadHazardSyncService> roadHazardSyncServiceProvider =
+    Provider<RoadHazardSyncService>((Ref ref) {
+      return RoadHazardSyncService(
+        repository: ref.watch(roadHazardRepositoryProvider),
+        remote: ref.watch(roadHazardRemoteDataSourceProvider),
+      );
+    });
+
 /// Headless OpenStreetMap / Overpass road enricher (silent offline fallback).
 final Provider<OsmRoadEnricherService> osmRoadEnricherServiceProvider =
     Provider<OsmRoadEnricherService>((Ref ref) {
@@ -428,6 +463,7 @@ final Provider<SpeedBumpDetector> speedBumpDetectorProvider =
       final LiveTelemetryEngine telemetry = ref.watch(
         liveTelemetryEngineProvider,
       );
+      final RoadHazardSyncService sync = ref.watch(roadHazardSyncServiceProvider);
       return SpeedBumpDetector(
         repository: ref.watch(roadHazardRepositoryProvider),
         speedKmhProvider: () => telemetry.state.smoothedSpeedKmh,
@@ -436,6 +472,9 @@ final Provider<SpeedBumpDetector> speedBumpDetectorProvider =
           final double? longitude = telemetry.state.longitude;
           if (latitude == null || longitude == null) return null;
           return (latitude: latitude, longitude: longitude);
+        },
+        onDetected: (RoadHazard hazard) {
+          unawaited(sync.syncDetectedHazard(hazard));
         },
       );
     });
@@ -489,6 +528,10 @@ class RoadAwarenessNotifier extends Notifier<RoadAwarenessState> {
     final LiveTelemetryEngine telemetry = ref.watch(
       liveTelemetryEngineProvider,
     );
+    final RoadHazardSyncService hazardSync = ref.watch(
+      roadHazardSyncServiceProvider,
+    );
+    unawaited(hazardSync.syncPendingUpward());
     final StreamSubscription<LiveTelemetryState> fixes = telemetry.changes
         .listen((LiveTelemetryState fix) {
           final double? latitude = fix.latitude;
@@ -500,6 +543,12 @@ class RoadAwarenessNotifier extends Notifier<RoadAwarenessState> {
             speedKmh: fix.smoothedSpeedKmh,
             headingDeg: fix.headingDeg,
             timestamp: fix.lastFixAt ?? DateTime.now(),
+          );
+          unawaited(
+            hazardSync.maybeFetchNearby(
+              latitude: latitude,
+              longitude: longitude,
+            ),
           );
         });
     ref.onDispose(fixes.cancel);

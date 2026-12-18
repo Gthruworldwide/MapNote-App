@@ -115,6 +115,14 @@ class _Drive implements DriveService {
     uploads++;
     lastUploaded = jsonContent;
   }
+
+  @override
+  Future<void> deleteAllBackups() async {
+    raw = null;
+  }
+
+  @override
+  Future<int> countBackupFiles() async => raw == null ? 0 : 1;
 }
 
 void main() {

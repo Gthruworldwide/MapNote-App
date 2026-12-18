@@ -1,4 +1,4 @@
-﻿{
+{
   "@@locale": "ar",
   "appTitle": "MapNote",
   "betaBadge": "BETA",
@@ -402,6 +402,66 @@
   "disconnectGoogle": "فك ارتباط حساب جوجل",
   "disconnectGoogleConfirmation": "تسجيل الخروج من حساب جوجل (لا يحذف الأماكن المحلية)",
   "disconnectGoogleSuccess": "تم فصل حساب جوجل",
+  "globalDataReset": "حذف جميع البيانات نهائياً",
+  "globalDataResetSubtitle": "احذف نهائياً كل البيانات المحلية ونسخ Google Drive الاحتياطية وبيانات الحساب المتزامنة، ثم سجّل الخروج.",
+  "globalDataResetConfirmation": "سيؤدي هذا إلى حذف جميع بيانات MapNote نهائياً من هذا الجهاز ومن نسخ Google Drive الاحتياطية ومن بيانات حساب Supabase المتزامنة. لا يمكن التراجع عن هذا الإجراء.",
+  "globalDataResetConfirmButton": "حذف كل شيء",
+  "globalDataResetDeleting": "جارٍ حذف جميع البيانات...",
+  "globalDataResetSuccess": "تم حذف جميع البيانات. يمكنك البدء من جديد.",
+  "globalDataResetFailure": "فشل الحذف الشامل: {error}",
+  "@globalDataResetFailure": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "globalDataResetSummaryTitle": "البيانات التي سيتم حذفها نهائياً",
+  "globalDataResetSummaryPlaces": "الأماكن المحفوظة: {count}",
+  "@globalDataResetSummaryPlaces": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "globalDataResetSummaryQuickNotes": "الملاحظات السريعة: {count}",
+  "@globalDataResetSummaryQuickNotes": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "globalDataResetSummaryLocalHive": "سجلات Hive المحلية: {count}",
+  "@globalDataResetSummaryLocalHive": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "globalDataResetSummaryDrive": "نسخ Google Drive الاحتياطية: {value}",
+  "@globalDataResetSummaryDrive": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "globalDataResetSummarySupabase": "سجلات Supabase السحابية: {value}",
+  "@globalDataResetSummarySupabase": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "globalDataResetExportFirst": "تصدير نسخة JSON احتياطية أولاً",
+  "globalDataResetExportDone": "تم تصدير نسخة JSON الاحتياطية.",
+  "globalDataResetTypeToConfirm": "اكتب {word} للتأكيد",
+  "@globalDataResetTypeToConfirm": {
+    "placeholders": {
+      "word": { "type": "String" }
+    }
+  },
+  "globalDataResetTypeHint": "اكتب كلمة التأكيد",
+  "globalDataResetConfirmWord": "حذف",
+  "globalDataResetCountdown": "انتظر {seconds}ث",
+  "@globalDataResetCountdown": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "globalDataResetFinalButton": "تأكيد الحذف النهائي",
   "diagnostics": "التشخيصات",
   "diagnosticsReport": "تقرير تشخيصي قابل للنسخ مع إزالة البيانات الشخصية",
   "@sessionTimeoutMinutes": {

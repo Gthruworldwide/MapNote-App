@@ -169,6 +169,14 @@ class _FakeDriveService implements DriveService {
     if (failUpload) throw StateError('drive upload failed');
     hasBackup = true;
   }
+
+  @override
+  Future<void> deleteAllBackups() async {
+    hasBackup = false;
+  }
+
+  @override
+  Future<int> countBackupFiles() async => hasBackup ? 1 : 0;
 }
 
 void main() {

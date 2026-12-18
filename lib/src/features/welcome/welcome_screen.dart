@@ -3,14 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../providers/app_providers.dart';
+import '../home/home_screen.dart';
 
-/// Welcome / Onboarding screen shown on first launch or after edition change.
+/// Welcome / Onboarding screen shown on first launch or after global reset.
 ///
 /// Displays the edition type (Work vs AutoMotion) and primary actions
 /// clearly, without clutter. The user can dismiss this and return to the
 /// home screen at any time.
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
+
+  Future<void> _completeWelcome(BuildContext context, WidgetRef ref) async {
+    await ref.read(settingsRepositoryProvider).setFirstLaunch(false);
+    ref.read(launchStateProvider.notifier).completeWelcome();
+    if (!context.mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      (Route<dynamic> route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,25 +70,18 @@ class WelcomeScreen extends ConsumerWidget {
                 const SizedBox(height: 32),
                 // Primary CTA
                 FilledButton.tonal(
-                  onPressed: () {
-                    // Navigate to home screen, dismissing the welcome
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      '/',
-                      (route) => false,
-                    );
+                  onPressed: () async {
+                    await _completeWelcome(context, ref);
                   },
                   child: Text(l10n.welcomeGetStarted),
                 ),
                 const SizedBox(height: 16),
                 // Skip button
                 TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      '/',
-                      (route) => false,
-                    );
+                  onPressed: () async {
+                    await _completeWelcome(context, ref);
                   },
-                  child: Text(l10n.sectionAccount), // Reusing an existing key for "Skip"
+                  child: Text(l10n.welcomeGetStarted),
                 ),
               ],
             ),

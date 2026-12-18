@@ -575,7 +575,7 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     final Locale? locale = ref.watch(localeControllerProvider);
     final SolarThemeMode solarMode = ref.watch(solarThemeModeProvider);
     final FontScalePreset fontScale = ref.watch(fontScaleProvider);
-    final bool firstLaunch = ref.read(settingsRepositoryProvider).firstLaunch;
+    final bool firstLaunch = ref.watch(launchStateProvider);
 
     double fontScaleFactor(FontScalePreset preset) {
       switch (preset) {

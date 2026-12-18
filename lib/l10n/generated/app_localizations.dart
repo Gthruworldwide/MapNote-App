@@ -1903,6 +1903,126 @@ abstract class AppLocalizations {
   /// **'Google account disconnected'**
   String get disconnectGoogleSuccess;
 
+  /// No description provided for @globalDataReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Data Reset'**
+  String get globalDataReset;
+
+  /// No description provided for @globalDataResetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete all local data, cloud backups, and synced account data, then sign out.'**
+  String get globalDataResetSubtitle;
+
+  /// No description provided for @globalDataResetConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete all MapNote data from this device, Google Drive backups, and your synced Supabase account data. This cannot be undone.'**
+  String get globalDataResetConfirmation;
+
+  /// No description provided for @globalDataResetConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete everything'**
+  String get globalDataResetConfirmButton;
+
+  /// No description provided for @globalDataResetDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting all data...'**
+  String get globalDataResetDeleting;
+
+  /// No description provided for @globalDataResetSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'All data was deleted. You can start fresh.'**
+  String get globalDataResetSuccess;
+
+  /// No description provided for @globalDataResetFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Global reset failed: {error}'**
+  String globalDataResetFailure(String error);
+
+  /// No description provided for @globalDataResetSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data to be permanently deleted'**
+  String get globalDataResetSummaryTitle;
+
+  /// No description provided for @globalDataResetSummaryPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved places: {count}'**
+  String globalDataResetSummaryPlaces(int count);
+
+  /// No description provided for @globalDataResetSummaryQuickNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick notes: {count}'**
+  String globalDataResetSummaryQuickNotes(int count);
+
+  /// No description provided for @globalDataResetSummaryLocalHive.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Hive records: {count}'**
+  String globalDataResetSummaryLocalHive(int count);
+
+  /// No description provided for @globalDataResetSummaryDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive backups: {value}'**
+  String globalDataResetSummaryDrive(String value);
+
+  /// No description provided for @globalDataResetSummarySupabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Supabase cloud records: {value}'**
+  String globalDataResetSummarySupabase(String value);
+
+  /// No description provided for @globalDataResetExportFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON backup first'**
+  String get globalDataResetExportFirst;
+
+  /// No description provided for @globalDataResetExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup JSON exported.'**
+  String get globalDataResetExportDone;
+
+  /// No description provided for @globalDataResetTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {word} to confirm'**
+  String globalDataResetTypeToConfirm(String word);
+
+  /// No description provided for @globalDataResetTypeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type confirmation word'**
+  String get globalDataResetTypeHint;
+
+  /// No description provided for @globalDataResetConfirmWord.
+  ///
+  /// In en, this message translates to:
+  /// **'DELETE'**
+  String get globalDataResetConfirmWord;
+
+  /// No description provided for @globalDataResetCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait {seconds}s'**
+  String globalDataResetCountdown(int seconds);
+
+  /// No description provided for @globalDataResetFinalButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Permanent Wipe'**
+  String get globalDataResetFinalButton;
+
   /// No description provided for @diagnostics.
   ///
   /// In en, this message translates to:

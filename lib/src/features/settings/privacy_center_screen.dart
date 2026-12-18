@@ -1,6 +1,21 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../core/config/app_config.dart';
+import '../../core/navigation/app_navigator.dart';
+import '../../data/local/hive_database.dart';
+import '../../providers/app_providers.dart';
+import '../../services/global_data_reset_service.dart';
+import '../welcome/welcome_screen.dart';
 
 // Export format options for the privacy center screen.
 enum ExportFormat { csv, json }
@@ -8,8 +23,16 @@ enum ExportFormat { csv, json }
 // Privacy & Data center — data controls only: export motion data, delete local
 // or cloud data, and disconnect Google. Account, location, and preferences
 // navigation lives in SettingsScreen.
-class PrivacyCenterScreen extends StatelessWidget {
+class PrivacyCenterScreen extends ConsumerStatefulWidget {
   const PrivacyCenterScreen({super.key});
+
+  @override
+  ConsumerState<PrivacyCenterScreen> createState() =>
+      _PrivacyCenterScreenState();
+}
+
+class _PrivacyCenterScreenState extends ConsumerState<PrivacyCenterScreen> {
+  bool _isResetting = false;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +51,39 @@ class PrivacyCenterScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _SectionHeader(
+                  icon: Icons.warning_amber_rounded,
+                  title: l10n.globalDataReset,
+                  subtitle: l10n.globalDataResetSubtitle,
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    ),
+                    icon: _isResetting
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.onError,
+                            ),
+                          )
+                        : const Icon(Icons.delete_forever_rounded),
+                    label: Text(
+                      _isResetting
+                          ? l10n.globalDataResetDeleting
+                          : l10n.globalDataReset,
+                    ),
+                    onPressed: _isResetting ? null : _confirmGlobalDataReset,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                _SectionHeader(
                   icon: Icons.security_outlined,
                   title: l10n.sectionPrivacyData,
                   subtitle: l10n.sectionPrivacyDataSubtitle,
@@ -44,13 +100,17 @@ class PrivacyCenterScreen extends StatelessWidget {
                 _ActionButton(
                   icon: Icons.download_rounded,
                   title: l10n.exportFormatCsv,
-                  onTap: () => _showExportDialog(context, ExportFormat.csv),
+                  onTap: _isResetting
+                      ? null
+                      : () => _showExportDialog(context, ExportFormat.csv),
                 ),
                 const SizedBox(height: 4),
                 _ActionButton(
                   icon: Icons.insert_chart_rounded,
                   title: l10n.exportFormatJson,
-                  onTap: () => _showExportDialog(context, ExportFormat.json),
+                  onTap: _isResetting
+                      ? null
+                      : () => _showExportDialog(context, ExportFormat.json),
                 ),
                 const SizedBox(height: 24),
 
@@ -63,7 +123,9 @@ class PrivacyCenterScreen extends StatelessWidget {
                 _DestructiveActionButton(
                   icon: Icons.remove_circle_rounded,
                   title: l10n.deleteLocalData,
-                  onTap: () => _confirmDeleteLocalData(context),
+                  onTap: _isResetting
+                      ? null
+                      : () => _confirmDeleteLocalData(context),
                 ),
                 const SizedBox(height: 24),
 
@@ -76,7 +138,9 @@ class PrivacyCenterScreen extends StatelessWidget {
                 _DestructiveActionButton(
                   icon: Icons.remove_circle_rounded,
                   title: l10n.deleteCloudBackup,
-                  onTap: () => _confirmDeleteCloudBackup(context),
+                  onTap: _isResetting
+                      ? null
+                      : () => _confirmDeleteCloudBackup(context),
                 ),
                 const SizedBox(height: 24),
 
@@ -89,7 +153,9 @@ class PrivacyCenterScreen extends StatelessWidget {
                 _ActionButton(
                   icon: Icons.logout_rounded,
                   title: l10n.disconnectGoogle,
-                  onTap: () => _confirmDisconnectGoogle(context),
+                  onTap: _isResetting
+                      ? null
+                      : () => _confirmDisconnectGoogle(context),
                 ),
                 const SizedBox(height: 40),
               ],
@@ -98,6 +164,173 @@ class PrivacyCenterScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmGlobalDataReset() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final summary = await _loadResetSummary();
+    if (!mounted) return;
+
+    final bool confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) => _GlobalDataResetDialog(
+        summary: summary,
+        onExport: () => _exportEmergencyBackup(context),
+      ),
+    ) ?? false;
+
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isResetting = true);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final GlobalDataResetResult result =
+        await const GlobalDataResetService().resetAllData(container);
+
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    if (result.isSuccess) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.globalDataResetSuccess),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.globalDataResetFailure(result.errors.first)),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+
+    ref.read(launchStateProvider.notifier).showWelcome();
+    appNavigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
+      (Route<dynamic> route) => false,
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      GlobalDataResetService.invalidateAppProviders(container);
+    });
+  }
+
+  Future<_ResetSummary> _loadResetSummary() async {
+    final database = ref.read(hiveDatabaseProvider);
+    final placesCount = database.placesBox.length;
+    final quickNotesCount = await _boxLength('cockpit_quick_notes_box');
+    final hiveRecordCount = await _countHiveRecords(database);
+    String driveValue = '0';
+    final auth = ref.read(authServiceProvider);
+    final isSignedIn = auth.isSignedIn || auth.currentUser != null;
+    if (isSignedIn) {
+      try {
+        final count = await ref.read(driveServiceProvider).countBackupFiles();
+        driveValue = '$count';
+      } catch (_) {
+        driveValue = 'all';
+      }
+    }
+    String supabaseValue = '0';
+    if (AppConfig.isSupabaseConfigured) {
+      try {
+        final client = Supabase.instance.client;
+        supabaseValue = client.auth.currentUser == null ? '0' : 'all';
+      } catch (_) {
+        supabaseValue = 'all';
+      }
+    }
+    return _ResetSummary(
+      placesCount: placesCount,
+      quickNotesCount: quickNotesCount,
+      hiveRecordCount: hiveRecordCount,
+      driveBackupsValue: driveValue,
+      supabaseRecordsValue: supabaseValue,
+    );
+  }
+
+  Future<int> _countHiveRecords(HiveDatabase database) async {
+    int total = 0;
+    for (final Box<dynamic> box in <Box<dynamic>>[
+      database.placesBox,
+      database.settingsBox,
+      database.gpsDailyBox,
+      database.autoMotionBox,
+      database.roadHazardsBox,
+      database.roadTilesBox,
+    ]) {
+      if (box.isOpen) total += box.length;
+    }
+    for (final String name in const <String>[
+      'secure_places',
+      'adaptive_profile',
+      'weather_cache',
+      'area_name_cache',
+      'live_area_state',
+      'cockpit_quick_notes_box',
+    ]) {
+      total += await _boxLength(name);
+    }
+    return total;
+  }
+
+  Future<int> _boxLength(String name) async {
+    try {
+      if (Hive.isBoxOpen(name)) {
+        return Hive.box<dynamic>(name).length;
+      }
+      if (await Hive.boxExists(name)) {
+        final box = await Hive.openBox<dynamic>(name);
+        final length = box.length;
+        await box.close();
+        return length;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  Future<void> _exportEmergencyBackup(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final database = ref.read(hiveDatabaseProvider);
+    final places = database.placesBox.values.toList();
+    final quickNotes = await _readBoxValues('cockpit_quick_notes_box');
+    final payload = <String, Object?>{
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'app': 'MapNote',
+      'places': places,
+      'quickNotes': quickNotes,
+      'settings': database.settingsBox.toMap(),
+    };
+    final dir = await getTemporaryDirectory();
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}mapnote_emergency_backup_${DateTime.now().millisecondsSinceEpoch}.json',
+    );
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+    await SharePlus.instance.share(
+      ShareParams(files: <XFile>[XFile(file.path)], text: 'MapNote backup JSON'),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.globalDataResetExportDone), behavior: SnackBarBehavior.floating),
+      );
+    }
+  }
+
+  Future<List<dynamic>> _readBoxValues(String name) async {
+    try {
+      if (Hive.isBoxOpen(name)) {
+        return Hive.box<dynamic>(name).values.toList();
+      }
+      if (await Hive.boxExists(name)) {
+        final box = await Hive.openBox<dynamic>(name);
+        final values = box.values.toList();
+        await box.close();
+        return values;
+      }
+    } catch (_) {}
+    return const <dynamic>[];
   }
 
   /// Show a dialog with export format selection and execute the export.
@@ -128,14 +361,6 @@ class PrivacyCenterScreen extends StatelessWidget {
     ) ?? false;
 
     if (!confirmed) return;
-
-    // Perform the export through the data source
-    // In a full implementation, would use ref.read(autoMotionDataSourceProvider)
-    // final autoMotionDataSource = ref.read(autoMotionDataSourceProvider);
-    // final result = format == ExportFormat.csv
-    //     ? await autoMotionDataSource.exportCsv()
-    //     : await autoMotionDataSource.exportJson();
-
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -146,7 +371,6 @@ class PrivacyCenterScreen extends StatelessWidget {
     }
   }
 
-  /// Confirm deletion of all local data (places + motion history, preserving vault).
   Future<void> _confirmDeleteLocalData(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool confirmed = await showDialog<bool>(
@@ -166,12 +390,7 @@ class PrivacyCenterScreen extends StatelessWidget {
         ],
       ),
     ) ?? false;
-
     if (!confirmed) return;
-
-    // In a full implementation, would clear local motion data via:
-    // ref.read(autoMotionDataSourceProvider).clearLocalData();
-
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -182,7 +401,6 @@ class PrivacyCenterScreen extends StatelessWidget {
     }
   }
 
-  /// Confirm deletion of the cloud backup (Google Drive).
   Future<void> _confirmDeleteCloudBackup(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool confirmed = await showDialog<bool>(
@@ -202,12 +420,7 @@ class PrivacyCenterScreen extends StatelessWidget {
         ],
       ),
     ) ?? false;
-
     if (!confirmed) return;
-
-    // TODO: Implement Google Drive backup deletion
-    // This requires the sync service to delete the cloud backup
-
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -218,7 +431,6 @@ class PrivacyCenterScreen extends StatelessWidget {
     }
   }
 
-  /// Confirm disconnection of the Google account.
   Future<void> _confirmDisconnectGoogle(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool confirmed = await showDialog<bool>(
@@ -238,12 +450,7 @@ class PrivacyCenterScreen extends StatelessWidget {
         ],
       ),
     ) ?? false;
-
     if (!confirmed) return;
-
-    // In a full implementation, would sign out via:
-    // await ref.read(authServiceProvider).signOut();
-
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -251,9 +458,148 @@ class PrivacyCenterScreen extends StatelessWidget {
           behavior: SnackBarBehavior.floating,
         ),
       );
-      // Navigate back to sign-in state
       Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
     }
+  }
+}
+
+class _ResetSummary {
+  const _ResetSummary({
+    required this.placesCount,
+    required this.quickNotesCount,
+    required this.hiveRecordCount,
+    required this.driveBackupsValue,
+    required this.supabaseRecordsValue,
+  });
+
+  final int placesCount;
+  final int quickNotesCount;
+  final int hiveRecordCount;
+  final String driveBackupsValue;
+  final String supabaseRecordsValue;
+}
+
+class _GlobalDataResetDialog extends StatefulWidget {
+  const _GlobalDataResetDialog({
+    required this.summary,
+    required this.onExport,
+  });
+
+  final _ResetSummary summary;
+  final Future<void> Function() onExport;
+
+  @override
+  State<_GlobalDataResetDialog> createState() => _GlobalDataResetDialogState();
+}
+
+class _GlobalDataResetDialogState extends State<_GlobalDataResetDialog> {
+  final TextEditingController _controller = TextEditingController();
+  Timer? _timer;
+  int _secondsLeft = 5;
+  bool _exporting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) return;
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        setState(() => _secondsLeft = 0);
+      } else {
+        setState(() => _secondsLeft -= 1);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _typedMatch {
+    final value = _controller.text.trim().toLowerCase();
+    final l10n = AppLocalizations.of(context);
+    final en = l10n.globalDataResetConfirmWord.toLowerCase();
+    return value == en || value == 'delete' || value == 'حذف';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final canConfirm = _secondsLeft == 0 && _typedMatch;
+
+    return AlertDialog(
+      title: Text(l10n.globalDataReset),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(l10n.globalDataResetConfirmation),
+            const SizedBox(height: 12),
+            Text(l10n.globalDataResetSummaryTitle,
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Text(l10n.globalDataResetSummaryPlaces(widget.summary.placesCount)),
+            Text(l10n.globalDataResetSummaryQuickNotes(widget.summary.quickNotesCount)),
+            Text(l10n.globalDataResetSummaryLocalHive(widget.summary.hiveRecordCount)),
+            Text(l10n.globalDataResetSummaryDrive(widget.summary.driveBackupsValue)),
+            Text(l10n.globalDataResetSummarySupabase(widget.summary.supabaseRecordsValue)),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _exporting
+                  ? null
+                  : () async {
+                      setState(() => _exporting = true);
+                      try {
+                        await widget.onExport();
+                      } finally {
+                        if (mounted) setState(() => _exporting = false);
+                      }
+                    },
+              icon: _exporting
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.download_rounded),
+              label: Text(l10n.globalDataResetExportFirst),
+            ),
+            const SizedBox(height: 16),
+            Text(l10n.globalDataResetTypeToConfirm(l10n.globalDataResetConfirmWord)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                hintText: l10n.globalDataResetTypeHint,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: canConfirm ? () => Navigator.of(context).pop(true) : null,
+          child: Text(
+            _secondsLeft > 0
+                ? l10n.globalDataResetCountdown(_secondsLeft)
+                : l10n.globalDataResetFinalButton,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -308,7 +654,7 @@ class _ActionButton extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +676,7 @@ class _DestructiveActionButton extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

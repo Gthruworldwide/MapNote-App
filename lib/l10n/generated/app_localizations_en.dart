@@ -1006,6 +1006,85 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disconnectGoogleSuccess => 'Google account disconnected';
 
   @override
+  String get globalDataReset => 'Global Data Reset';
+
+  @override
+  String get globalDataResetSubtitle =>
+      'Permanently delete all local data, cloud backups, and synced account data, then sign out.';
+
+  @override
+  String get globalDataResetConfirmation =>
+      'This will permanently delete all MapNote data from this device, Google Drive backups, and your synced Supabase account data. This cannot be undone.';
+
+  @override
+  String get globalDataResetConfirmButton => 'Delete everything';
+
+  @override
+  String get globalDataResetDeleting => 'Deleting all data...';
+
+  @override
+  String get globalDataResetSuccess =>
+      'All data was deleted. You can start fresh.';
+
+  @override
+  String globalDataResetFailure(String error) {
+    return 'Global reset failed: $error';
+  }
+
+  @override
+  String get globalDataResetSummaryTitle => 'Data to be permanently deleted';
+
+  @override
+  String globalDataResetSummaryPlaces(int count) {
+    return 'Saved places: $count';
+  }
+
+  @override
+  String globalDataResetSummaryQuickNotes(int count) {
+    return 'Quick notes: $count';
+  }
+
+  @override
+  String globalDataResetSummaryLocalHive(int count) {
+    return 'Local Hive records: $count';
+  }
+
+  @override
+  String globalDataResetSummaryDrive(String value) {
+    return 'Google Drive backups: $value';
+  }
+
+  @override
+  String globalDataResetSummarySupabase(String value) {
+    return 'Supabase cloud records: $value';
+  }
+
+  @override
+  String get globalDataResetExportFirst => 'Export JSON backup first';
+
+  @override
+  String get globalDataResetExportDone => 'Backup JSON exported.';
+
+  @override
+  String globalDataResetTypeToConfirm(String word) {
+    return 'Type $word to confirm';
+  }
+
+  @override
+  String get globalDataResetTypeHint => 'Type confirmation word';
+
+  @override
+  String get globalDataResetConfirmWord => 'DELETE';
+
+  @override
+  String globalDataResetCountdown(int seconds) {
+    return 'Wait ${seconds}s';
+  }
+
+  @override
+  String get globalDataResetFinalButton => 'Confirm Permanent Wipe';
+
+  @override
   String get diagnostics => 'Diagnostics';
 
   @override

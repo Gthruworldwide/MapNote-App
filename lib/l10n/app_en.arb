@@ -1,4 +1,4 @@
-﻿{
+{
   "@@locale": "en",
   "appTitle": "MapNote",
   "betaBadge": "BETA",
@@ -468,6 +468,66 @@
   "disconnectGoogle": "Disconnect Google",
   "disconnectGoogleConfirmation": "Sign out of Google account (does not delete local places)",
   "disconnectGoogleSuccess": "Google account disconnected",
+  "globalDataReset": "Global Data Reset",
+  "globalDataResetSubtitle": "Permanently delete all local data, cloud backups, and synced account data, then sign out.",
+  "globalDataResetConfirmation": "This will permanently delete all MapNote data from this device, Google Drive backups, and your synced Supabase account data. This cannot be undone.",
+  "globalDataResetConfirmButton": "Delete everything",
+  "globalDataResetDeleting": "Deleting all data...",
+  "globalDataResetSuccess": "All data was deleted. You can start fresh.",
+  "globalDataResetFailure": "Global reset failed: {error}",
+  "@globalDataResetFailure": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "globalDataResetSummaryTitle": "Data to be permanently deleted",
+  "globalDataResetSummaryPlaces": "Saved places: {count}",
+  "@globalDataResetSummaryPlaces": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "globalDataResetSummaryQuickNotes": "Quick notes: {count}",
+  "@globalDataResetSummaryQuickNotes": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "globalDataResetSummaryLocalHive": "Local Hive records: {count}",
+  "@globalDataResetSummaryLocalHive": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "globalDataResetSummaryDrive": "Google Drive backups: {value}",
+  "@globalDataResetSummaryDrive": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "globalDataResetSummarySupabase": "Supabase cloud records: {value}",
+  "@globalDataResetSummarySupabase": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "globalDataResetExportFirst": "Export JSON backup first",
+  "globalDataResetExportDone": "Backup JSON exported.",
+  "globalDataResetTypeToConfirm": "Type {word} to confirm",
+  "@globalDataResetTypeToConfirm": {
+    "placeholders": {
+      "word": { "type": "String" }
+    }
+  },
+  "globalDataResetTypeHint": "Type confirmation word",
+  "globalDataResetConfirmWord": "DELETE",
+  "globalDataResetCountdown": "Wait {seconds}s",
+  "@globalDataResetCountdown": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "globalDataResetFinalButton": "Confirm Permanent Wipe",
   "diagnostics": "Diagnostics",
   "diagnosticsReport": "Copyable report with scrubbed PII",
   "@sessionTimeoutMinutes": {

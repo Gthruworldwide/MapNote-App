@@ -98,6 +98,12 @@ class _ChecksumCorruptDrive implements DriveService {
     uploads++;
     lastUploaded = jsonContent;
   }
+
+  @override
+  Future<void> deleteAllBackups() async {}
+
+  @override
+  Future<int> countBackupFiles() async => 0;
 }
 
 void main() {

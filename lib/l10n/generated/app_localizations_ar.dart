@@ -1003,6 +1003,85 @@ class AppLocalizationsAr extends AppLocalizations {
   String get disconnectGoogleSuccess => 'تم فصل حساب جوجل';
 
   @override
+  String get globalDataReset => 'حذف جميع البيانات نهائياً';
+
+  @override
+  String get globalDataResetSubtitle =>
+      'احذف نهائياً كل البيانات المحلية ونسخ Google Drive الاحتياطية وبيانات الحساب المتزامنة، ثم سجّل الخروج.';
+
+  @override
+  String get globalDataResetConfirmation =>
+      'سيؤدي هذا إلى حذف جميع بيانات MapNote نهائياً من هذا الجهاز ومن نسخ Google Drive الاحتياطية ومن بيانات حساب Supabase المتزامنة. لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get globalDataResetConfirmButton => 'حذف كل شيء';
+
+  @override
+  String get globalDataResetDeleting => 'جارٍ حذف جميع البيانات...';
+
+  @override
+  String get globalDataResetSuccess =>
+      'تم حذف جميع البيانات. يمكنك البدء من جديد.';
+
+  @override
+  String globalDataResetFailure(String error) {
+    return 'فشل الحذف الشامل: $error';
+  }
+
+  @override
+  String get globalDataResetSummaryTitle => 'البيانات التي سيتم حذفها نهائياً';
+
+  @override
+  String globalDataResetSummaryPlaces(int count) {
+    return 'الأماكن المحفوظة: $count';
+  }
+
+  @override
+  String globalDataResetSummaryQuickNotes(int count) {
+    return 'الملاحظات السريعة: $count';
+  }
+
+  @override
+  String globalDataResetSummaryLocalHive(int count) {
+    return 'سجلات Hive المحلية: $count';
+  }
+
+  @override
+  String globalDataResetSummaryDrive(String value) {
+    return 'نسخ Google Drive الاحتياطية: $value';
+  }
+
+  @override
+  String globalDataResetSummarySupabase(String value) {
+    return 'سجلات Supabase السحابية: $value';
+  }
+
+  @override
+  String get globalDataResetExportFirst => 'تصدير نسخة JSON احتياطية أولاً';
+
+  @override
+  String get globalDataResetExportDone => 'تم تصدير نسخة JSON الاحتياطية.';
+
+  @override
+  String globalDataResetTypeToConfirm(String word) {
+    return 'اكتب $word للتأكيد';
+  }
+
+  @override
+  String get globalDataResetTypeHint => 'اكتب كلمة التأكيد';
+
+  @override
+  String get globalDataResetConfirmWord => 'حذف';
+
+  @override
+  String globalDataResetCountdown(int seconds) {
+    return 'انتظر $secondsث';
+  }
+
+  @override
+  String get globalDataResetFinalButton => 'تأكيد الحذف النهائي';
+
+  @override
   String get diagnostics => 'التشخيصات';
 
   @override

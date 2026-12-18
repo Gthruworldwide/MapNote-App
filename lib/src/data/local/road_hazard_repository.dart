@@ -130,11 +130,110 @@ class RoadHazardRepository {
           at: hazard.lastSeenAt,
           id: hazard.id,
           maxSpeedKmh: hazard.maxSpeedKmh,
-          dedupRadiusMetersOverride: hazard.type == RoadHazardType.speedCamera ? 30.0 : null,
+          dedupRadiusMetersOverride:
+              hazard.type == RoadHazardType.speedCamera ? 30.0 : null,
         ),
       );
     }
     return results;
+  }
+
+  /// Upserts hazards fetched from the remote PostGIS RPC into Hive.
+  ///
+  /// Unlike [addOrConfirm], this does not inflate confirmations on repeated
+  /// polling. It matches by `remoteId` (or id) first, then by same type within
+  /// [dedupRadiusMeters], and preserves the higher confirmation count.
+  Future<List<RoadHazard>> upsertRemoteHazards(
+    Iterable<RoadHazard> hazards,
+  ) {
+    return _serialize(() async {
+      final List<RoadHazard> results = <RoadHazard>[];
+      for (final RoadHazard incoming in hazards) {
+        final RoadHazard? existing = _findExistingForRemote(incoming);
+        final RoadHazard next;
+        if (existing != null) {
+          next = existing.copyWith(
+            latitude: incoming.latitude,
+            longitude: incoming.longitude,
+            confirmations: math.max(existing.confirmations, incoming.confirmations),
+            lastSeenAt: incoming.lastSeenAt.isAfter(existing.lastSeenAt)
+                ? incoming.lastSeenAt
+                : existing.lastSeenAt,
+            maxSpeedKmh: incoming.maxSpeedKmh ?? existing.maxSpeedKmh,
+            remoteId: incoming.remoteId ?? existing.remoteId,
+            // Keep local source when it was learned locally; otherwise prefer remote.
+            source: existing.source == RoadHazardSource.learnedSensor
+                ? existing.source
+                : incoming.source,
+          );
+        } else {
+          next = incoming;
+        }
+        await _hazardsBox.put(next.id, next.toMap());
+        results.add(next);
+      }
+      if (results.isNotEmpty) {
+        await _hazardsBox.flush();
+      }
+      return results;
+    });
+  }
+
+  /// Marks a local hazard as synced to Supabase by storing its remote id.
+  Future<RoadHazard?> markRemoteId({
+    required String localId,
+    required String remoteId,
+  }) {
+    return _serialize(() async {
+      final RoadHazard? existing = RoadHazard.fromMap(_hazardsBox.get(localId));
+      if (existing == null) return null;
+      final RoadHazard next = existing.copyWith(remoteId: remoteId);
+      await _hazardsBox.put(next.id, next.toMap());
+      await _hazardsBox.flush();
+      return next;
+    });
+  }
+
+  /// Returns local auto-detected hazards that have not been synced upward yet.
+  List<RoadHazard> pendingUploadHazards() {
+    return allHazards().where((RoadHazard hazard) {
+      if (hazard.remoteId != null && hazard.remoteId!.isNotEmpty) return false;
+      return hazard.source == RoadHazardSource.learnedSensor &&
+          (hazard.type == RoadHazardType.speedBump ||
+              hazard.type == RoadHazardType.pothole);
+    }).toList();
+  }
+
+  RoadHazard? _findExistingForRemote(RoadHazard incoming) {
+    final RoadHazard? byId = RoadHazard.fromMap(_hazardsBox.get(incoming.id));
+    if (byId != null) return byId;
+    final String? remoteId = incoming.remoteId;
+    RoadHazard? nearest;
+    double nearestMeters = double.infinity;
+    for (final Object? raw in _hazardsBox.values) {
+      final RoadHazard? existing = RoadHazard.fromMap(raw);
+      if (existing == null) continue;
+      if (remoteId != null &&
+          (existing.remoteId == remoteId || existing.id == 'remote_$remoteId')) {
+        return existing;
+      }
+      if (existing.type != incoming.type) continue;
+      final double meters =
+          haversineKm(
+            existing.latitude,
+            existing.longitude,
+            incoming.latitude,
+            incoming.longitude,
+          ) *
+          1000.0;
+      final double radius =
+          incoming.type == RoadHazardType.speedCamera ? 30.0 : dedupRadiusMeters;
+      if (meters <= radius && meters < nearestMeters) {
+        nearestMeters = meters;
+        nearest = existing;
+      }
+    }
+    return nearest;
   }
 
   /// Whether [key] has a cached Overpass tile (including an empty tile, so a

@@ -19,6 +19,13 @@ abstract class DriveService {
 
   /// Overwrites the backup with [jsonContent].
   Future<void> uploadBackup(String jsonContent);
+
+  /// Removes every MapNote backup file stored in the app-data folder,
+  /// including legacy backup file names from earlier app versions.
+  Future<void> deleteAllBackups();
+
+  /// Counts MapNote backup files currently stored in the app-data folder.
+  Future<int> countBackupFiles();
 }
 
 /// [DriveService] implemented with `googleapis` Drive API v3 against the
@@ -79,6 +86,48 @@ class GoogleDriveService implements DriveService {
         $fields: 'id',
       );
     }
+  }
+
+  @override
+  Future<void> deleteAllBackups() async {
+    final List<String> fileIds = <String>[];
+    String? pageToken;
+    do {
+      final drive.FileList result = await _api.files.list(
+        q: 'trashed = false',
+        spaces: 'appDataFolder',
+        pageSize: 1000,
+        pageToken: pageToken,
+        $fields: 'nextPageToken, files(id)',
+      );
+      for (final drive.File file in result.files ?? const <drive.File>[]) {
+        final String? id = file.id;
+        if (id != null && id.isNotEmpty) fileIds.add(id);
+      }
+      pageToken = result.nextPageToken;
+    } while (pageToken != null && pageToken.isNotEmpty);
+
+    for (final String fileId in fileIds) {
+      await _api.files.delete(fileId);
+    }
+  }
+
+  @override
+  Future<int> countBackupFiles() async {
+    int count = 0;
+    String? pageToken;
+    do {
+      final drive.FileList result = await _api.files.list(
+        q: 'trashed = false',
+        spaces: 'appDataFolder',
+        pageSize: 1000,
+        pageToken: pageToken,
+        $fields: 'nextPageToken, files(id)',
+      );
+      count += (result.files ?? const <drive.File>[]).length;
+      pageToken = result.nextPageToken;
+    } while (pageToken != null && pageToken.isNotEmpty);
+    return count;
   }
 
   Future<drive.File?> _findFile() async {

@@ -113,6 +113,12 @@ class _GateDrive implements DriveService {
 
   @override
   Future<void> uploadBackup(String jsonContent) async {}
+
+  @override
+  Future<void> deleteAllBackups() async {}
+
+  @override
+  Future<int> countBackupFiles() async => 0;
 }
 
 String backupJson({

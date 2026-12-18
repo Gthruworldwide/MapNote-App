@@ -105,6 +105,12 @@ class _RecordingDrive implements DriveService {
   Future<void> uploadBackup(String jsonContent) async {
     uploads++;
   }
+
+  @override
+  Future<void> deleteAllBackups() async {}
+
+  @override
+  Future<int> countBackupFiles() async => 0;
 }
 
 void main() {
