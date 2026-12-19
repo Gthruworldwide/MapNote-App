@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -15,10 +16,14 @@ import '../models/road_segment.dart';
 /// [RoadHazard.confirmations] instead of creating a duplicate.
 class RoadHazardRepository {
   RoadHazardRepository({
-    required this._hazardsBox,
-    required this._tilesBox,
+    required Box<dynamic> hazardsBox,
+    required Box<dynamic> tilesBox,
+    Box<dynamic>? pendingReportsBox,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  })  : _hazardsBox = hazardsBox,
+        _tilesBox = tilesBox,
+        _pendingReportsBox = pendingReportsBox,
+        _clock = clock ?? DateTime.now;
 
   /// Same-type hazards closer than this are treated as one physical hazard.
   static const double dedupRadiusMeters = 25.0;
@@ -29,8 +34,12 @@ class RoadHazardRepository {
   /// Search radius around a GPS fix for the closest cached road segment.
   static const double roadMatchRadiusMeters = 35.0;
 
+  /// Offline queue box name for hazard reports pending remote sync.
+  static const String pendingHazardReportsBoxName = 'pending_hazard_reports';
+
   final Box<dynamic> _hazardsBox;
   final Box<dynamic> _tilesBox;
+  final Box<dynamic>? _pendingReportsBox;
   final DateTime Function() _clock;
 
   Future<void> _writeTail = Future<void>.value();
@@ -301,6 +310,119 @@ class RoadHazardRepository {
     return segment?.localizedName(languageCode);
   }
 
+  /// Queues a hazard report for later upload, deduped within 30m by type.
+  Future<void> enqueuePendingReport(RoadHazard hazard) async {
+    final Box<dynamic>? queue = _pendingReportsBox;
+    if (queue == null) return;
+    await _serialize(() async {
+      final List<_PendingHazardReport> existing = _pendingReports();
+      for (int i = 0; i < existing.length; i++) {
+        final _PendingHazardReport item = existing[i];
+        if (item.hazard.type != hazard.type) continue;
+        final double meters = haversineKm(
+              item.hazard.latitude,
+              item.hazard.longitude,
+              hazard.latitude,
+              hazard.longitude,
+            ) *
+            1000.0;
+        if (meters <= 30.0) {
+          final RoadHazard merged = item.hazard.copyWith(
+            confirmations: item.hazard.confirmations + 1,
+            lastSeenAt: hazard.lastSeenAt.isAfter(item.hazard.lastSeenAt)
+                ? hazard.lastSeenAt
+                : item.hazard.lastSeenAt,
+            maxSpeedKmh: hazard.maxSpeedKmh ?? item.hazard.maxSpeedKmh,
+          );
+          await queue.put(item.key, <String, dynamic>{
+            ...merged.toMap(),
+            'queuedAt': item.queuedAt.toUtc().toIso8601String(),
+          });
+          await queue.flush();
+          return;
+        }
+      }
+      final String key =
+          'pending_${hazard.id}_${hazard.lastSeenAt.toUtc().microsecondsSinceEpoch}';
+      await queue.put(key, <String, dynamic>{
+        ...hazard.toMap(),
+        'queuedAt': _clock().toUtc().toIso8601String(),
+      });
+      await queue.flush();
+    });
+  }
+
+  List<_PendingHazardReport> _pendingReports() {
+    final Box<dynamic>? queue = _pendingReportsBox;
+    if (queue == null) return const <_PendingHazardReport>[];
+    final List<_PendingHazardReport> reports = <_PendingHazardReport>[];
+    for (final dynamic key in queue.keys) {
+      final Object? raw = queue.get(key);
+      final RoadHazard? hazard = RoadHazard.fromMap(raw);
+      if (hazard == null) continue;
+      DateTime queuedAt = hazard.lastSeenAt;
+      if (raw is Map) {
+        final Object? q = raw['queuedAt'];
+        if (q is String) {
+          queuedAt = DateTime.tryParse(q)?.toUtc() ?? queuedAt;
+        }
+      }
+      reports.add(
+        _PendingHazardReport(
+          key: key.toString(),
+          hazard: hazard,
+          queuedAt: queuedAt,
+        ),
+      );
+    }
+    reports.sort((a, b) => a.queuedAt.compareTo(b.queuedAt));
+    return reports;
+  }
+
+  List<RoadHazard> pendingQueuedHazards() {
+    return _pendingReports().map((e) => e.hazard).toList(growable: false);
+  }
+
+  Future<void> removePendingReportForHazard(String hazardId) async {
+    final Box<dynamic>? queue = _pendingReportsBox;
+    if (queue == null) return;
+    await _serialize(() async {
+      final List<dynamic> keysToDelete = <dynamic>[];
+      for (final dynamic key in queue.keys) {
+        final RoadHazard? hazard = RoadHazard.fromMap(queue.get(key));
+        if (hazard?.id == hazardId) {
+          keysToDelete.add(key);
+        }
+      }
+      for (final dynamic key in keysToDelete) {
+        await queue.delete(key);
+      }
+      if (keysToDelete.isNotEmpty) await queue.flush();
+    });
+  }
+
+  /// Prunes stale low-confidence cached hazards older than 30 days.
+  Future<int> pruneStaleHazards({Duration maxAge = const Duration(days: 30)}) {
+    return _serialize(() async {
+      final DateTime cutoff = _clock().subtract(maxAge);
+      final List<dynamic> toDelete = <dynamic>[];
+      for (final dynamic key in _hazardsBox.keys) {
+        final RoadHazard? hazard = RoadHazard.fromMap(_hazardsBox.get(key));
+        if (hazard == null) continue;
+        if (hazard.confirmations <= 1 && hazard.lastSeenAt.isBefore(cutoff)) {
+          toDelete.add(key);
+        }
+      }
+      for (final dynamic key in toDelete) {
+        await _hazardsBox.delete(key);
+      }
+      if (toDelete.isNotEmpty) {
+        await _hazardsBox.flush();
+      }
+      return toDelete.length;
+    });
+  }
+
   Future<T> _serialize<T>(Future<T> Function() action) {
     final Completer<T> completer = Completer<T>();
     _writeTail = _writeTail.then((_) async {
@@ -351,4 +473,16 @@ class RoadHazardRepository {
     }
     return math.sqrt(bestSq);
   }
+}
+
+class _PendingHazardReport {
+  const _PendingHazardReport({
+    required this.key,
+    required this.hazard,
+    required this.queuedAt,
+  });
+
+  final String key;
+  final RoadHazard hazard;
+  final DateTime queuedAt;
 }

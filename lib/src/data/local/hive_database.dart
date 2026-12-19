@@ -10,10 +10,12 @@ class HiveDatabase {
     Box<dynamic>? autoMotionBox,
     Box<dynamic>? roadHazardsBox,
     Box<dynamic>? roadTilesBox,
+    Box<dynamic>? pendingHazardReportsBox,
   })  : gpsDailyBox = gpsDailyBox ?? settingsBox,
        autoMotionBox = autoMotionBox ?? settingsBox,
        roadHazardsBox = roadHazardsBox ?? settingsBox,
-       roadTilesBox = roadTilesBox ?? settingsBox;
+       roadTilesBox = roadTilesBox ?? settingsBox,
+       pendingHazardReportsBox = pendingHazardReportsBox ?? settingsBox;
 
   /// Box keyed by place id, values are JSON-compatible maps.
   final Box<dynamic> placesBox;
@@ -37,4 +39,7 @@ class HiveDatabase {
 
   /// Cached Overpass grid tiles, keyed `(lat * 33).floor()_(lon * 33).floor()`.
   final Box<dynamic> roadTilesBox;
+
+  /// Offline queue for hazard reports pending Supabase RPC sync.
+  final Box<dynamic> pendingHazardReportsBox;
 }

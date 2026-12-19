@@ -40,3 +40,42 @@
 # those names have to survive obfuscation.
 -keep class com.github.dart_lang.jni.** { *; }
 -keep class com.github.dart_lang.jni_flutter.** { *; }
+
+# --- Supabase / PostgREST / Realtime serialization --------------------------
+# Supabase Dart models and JSON payloads can be touched reflectively by
+# serialization/deserialization and realtime payload mapping in release builds.
+-keep class io.supabase.** { *; }
+-keep class com.supabase.** { *; }
+-keep class org.postgrest.** { *; }
+-keep class io.realtime.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+
+# --- Google Sign-In / Play Services Auth ------------------------------------
+-keep class com.google.android.gms.auth.** { *; }
+-keep class com.google.android.gms.common.** { *; }
+-keep class com.google.android.gms.signin.** { *; }
+-keep class com.google.android.gms.tasks.** { *; }
+-keep class com.google.api.client.** { *; }
+-dontwarn com.google.android.gms.**
+
+# Play Core (deferred components) is optional at runtime and absent from this
+# build; the Flutter embedding references it defensively.
+-dontwarn com.google.android.play.core.**
+
+# --- Flutter / Kotlin / coroutines ------------------------------------------
+-keep class io.flutter.** { *; }
+-keep class kotlin.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-dontwarn kotlin.**
+-dontwarn kotlinx.coroutines.**
+
+# --- Hive adapters / models --------------------------------------------------
+-keep class * extends hive.HiveObject { *; }
+-keep class * extends io.flutter.plugins.GeneratedPluginRegistrant { *; }
+-keep class hive.** { *; }
+-keep class io.hive.** { *; }
+-dontwarn hive.**
+-dontwarn io.hive.**

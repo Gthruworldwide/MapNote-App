@@ -429,6 +429,7 @@ final Provider<RoadHazardRepository> roadHazardRepositoryProvider =
       return RoadHazardRepository(
         hazardsBox: database.roadHazardsBox,
         tilesBox: database.roadTilesBox,
+        pendingReportsBox: database.pendingHazardReportsBox,
       );
     });
 

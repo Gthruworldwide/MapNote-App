@@ -135,10 +135,12 @@ class AppConfig {
 
   /// Hive box names.
   static const String placesBoxName = 'places';
-  static const String settingsBoxName = 'settings';  static const String gpsDailyBoxName = 'gps_daily';
+  static const String settingsBoxName = 'settings';
+  static const String gpsDailyBoxName = 'gps_daily';
   static const String autoMotionBoxName = 'auto_motion_box';
   static const String roadHazardsBoxName = 'road_hazards_box';
   static const String roadTilesBoxName = 'road_tiles_box';
+  static const String pendingHazardReportsBoxName = 'pending_hazard_reports';
 
 
   /// AES-256 encrypted box holding the biometric-gated "encrypted vault"

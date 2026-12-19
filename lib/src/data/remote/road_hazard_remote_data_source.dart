@@ -48,7 +48,7 @@ class RoadHazardRemoteDataSource {
     return hazards;
   }
 
-  /// Inserts a locally detected hazard into `public.road_hazards`.
+  /// Reports a hazard via the deduplicating PostGIS RPC.
   ///
   /// Returns the remote row id, or `null` when not authenticated / unavailable.
   Future<String?> uploadHazard(RoadHazard hazard) async {
@@ -56,31 +56,34 @@ class RoadHazardRemoteDataSource {
     if (client == null) return null;
     final User? user = client.auth.currentUser;
     if (user == null) return null;
-    final Map<String, dynamic> payload = <String, dynamic>{
-      'hazard_type': hazard.type.name,
-      'latitude': hazard.latitude,
-      'longitude': hazard.longitude,
-      'speed_limit_kmh': hazard.maxSpeedKmh,
-      'source': _remoteSource(hazard.source),
-      'confidence': hazard.confirmations.clamp(1, 32767),
-      'is_active': true,
-      'reported_by': user.id,
-      'updated_at': hazard.lastSeenAt.toUtc().toIso8601String(),
-      'metadata': <String, dynamic>{
-        'local_id': hazard.id,
-        'app': 'mapnote',
+    final dynamic response = await client.rpc(
+      'report_road_hazard',
+      params: <String, dynamic>{
+        'p_hazard_type': _hazardTypeParam(hazard.type),
+        'p_latitude': hazard.latitude,
+        'p_longitude': hazard.longitude,
+        'p_heading': null,
+        'p_max_speed_kmh': hazard.maxSpeedKmh,
       },
-    };
-    final dynamic row = await client
-        .from('road_hazards')
-        .insert(payload)
-        .select('id')
-        .single();
-    if (row is Map) {
-      final Object? id = row['id'];
-      if (id != null && id.toString().isNotEmpty) return id.toString();
+    );
+    if (response == null) return null;
+    final String id = response.toString();
+    return id.isEmpty ? null : id;
+  }
+
+  static String _hazardTypeParam(RoadHazardType type) {
+    switch (type) {
+      case RoadHazardType.speedBump:
+        return 'speed_bump';
+      case RoadHazardType.roundabout:
+        return 'roundabout';
+      case RoadHazardType.sharpCurve:
+        return 'sharp_curve';
+      case RoadHazardType.pothole:
+        return 'pothole';
+      case RoadHazardType.speedCamera:
+        return 'speed_camera';
     }
-    return null;
   }
 
   static RoadHazard? _hazardFromRpcRow(Object? row) {
@@ -100,14 +103,4 @@ class RoadHazardRemoteDataSource {
     return RoadHazard.fromMap(map);
   }
 
-  static String _remoteSource(RoadHazardSource source) {
-    switch (source) {
-      case RoadHazardSource.learnedSensor:
-        return 'learned_sensor';
-      case RoadHazardSource.osm:
-        return 'osm';
-      case RoadHazardSource.manual:
-        return 'manual';
-    }
-  }
 }

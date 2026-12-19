@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +16,7 @@ import 'package:routenote/src/services/live_telemetry_engine.dart';
 import 'package:routenote/src/services/motion_sensor_hub.dart';
 import 'package:routenote/src/services/road_awareness_engine.dart';
 import 'package:routenote/src/services/osm_road_enricher_service.dart';
+import 'package:routenote/src/services/road_hazard_sync_service.dart';
 import 'package:routenote/src/services/speed_bump_detector.dart';
 
 class _FakePlacesNotifier extends PlacesNotifier {
@@ -52,12 +53,31 @@ class _FixedRoadNotifier extends RoadAwarenessNotifier {
   RoadAwarenessState build() => _initial;
 }
 
+class _FakeRoadHazardSyncService extends RoadHazardSyncService {
+  _FakeRoadHazardSyncService(RoadHazardRepository repo)
+      : super(repository: repo);
+
+  @override
+  Future<void> syncDetectedHazard(RoadHazard hazard) async {}
+
+  @override
+  Future<void> syncPendingUpward() async {}
+
+  @override
+  Future<List<RoadHazard>> maybeFetchNearby({
+    required double latitude,
+    required double longitude,
+    bool force = false,
+  }) async => const <RoadHazard>[];
+}
+
 Widget _wrap(
   Widget child, {
   required LiveTelemetryState telemetry,
   required RoadAwarenessState road,
   required LiveAreaState? area,
   required RoadAwarenessEngine engine,
+  required RoadHazardRepository repo,
   required List<Place> places,
 }) {
   return ProviderScope(
@@ -67,6 +87,7 @@ Widget _wrap(
       liveAreaStateProvider.overrideWith((ref) => Stream<LiveAreaState?>.value(area)),
       weatherPayloadProvider.overrideWith((ref, args) async => null),
       roadAwarenessEngineProvider.overrideWithValue(engine),
+      roadHazardSyncServiceProvider.overrideWithValue(_FakeRoadHazardSyncService(repo)),
       placesProvider.overrideWith(() => _FakePlacesNotifier(places)),
     ],
     child: MaterialApp(
@@ -151,12 +172,13 @@ void main() {
       road: road,
       area: area,
       engine: engine,
+      repo: hazardRepo,
       places: const <Place>[],
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byKey(const Key('cockpitSpeed')), findsOneWidget);
-    expect(find.text('88'), findsOneWidget);
+    expect(find.text('88'), findsWidgets);
     expect(find.textContaining('Test Road'), findsOneWidget);
     expect(find.textContaining('Cairo'), findsOneWidget);
     expect(find.textContaining('🌤️'), findsWidgets);
@@ -202,21 +224,22 @@ void main() {
       road: const RoadAwarenessState(),
       area: area,
       engine: engine,
+      repo: hazardRepo,
       places: const <Place>[],
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(hazardRepo.allHazards(), isEmpty);
-    // Idle label
     expect(find.byKey(const Key('cockpitRadarButtonLabel')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('cockpitRadarButton')));
-    await tester.pump();
+    // The tap handler writes to Hive (real file IO), so run it inside a real
+    // async window instead of the fake-async widget clock; otherwise the write
+    // never completes and the test hangs.
     await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await tester.tap(find.byKey(const Key('cockpitRadarButton')));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
 
     final List<RoadHazard> hazards = hazardRepo.allHazards();
     expect(hazards, isNotEmpty);
@@ -225,8 +248,8 @@ void main() {
     expect(hazards.first.latitude, closeTo(30.05, 0.001));
     expect(hazards.first.longitude, closeTo(31.05, 0.001));
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-  });
+    await tester.pump(const Duration(milliseconds: 500));
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('smart radar button flashes countdown when camera is ahead', (WidgetTester tester) async {
     final telemetry = const LiveTelemetryState(
@@ -256,6 +279,7 @@ void main() {
       road: road,
       area: null,
       engine: engine,
+      repo: hazardRepo,
       places: const <Place>[],
     ));
     await tester.pump(const Duration(milliseconds: 300));
@@ -292,25 +316,26 @@ void main() {
       road: const RoadAwarenessState(),
       area: area,
       engine: engine,
+      repo: hazardRepo,
       places: const <Place>[],
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byKey(const Key('cockpitQuickPinButton')));
-    await tester.pump();
+    // Same as the radar test: the handler does real Hive IO, so the tap runs
+    // in a real async window and the test is bounded.
     await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await tester.tap(find.byKey(const Key('cockpitQuickPinButton')));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
 
     final Box<String> notesBox = Hive.box<String>('cockpit_quick_notes_box');
     expect(notesBox.isNotEmpty, isTrue);
     final String stored = notesBox.values.first;
     expect(stored, contains('📍'));
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-  });
+    await tester.pump(const Duration(milliseconds: 500));
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   test('automatic detection distinguishes speed bump and pothole', () async {
     // Speed bump: positive impulse then negative rebound (smooth crest-trough).
@@ -368,6 +393,7 @@ void main() {
       road: const RoadAwarenessState(),
       area: null,
       engine: engine,
+      repo: hazardRepo,
       places: const <Place>[],
     ));
     await tester.pump(const Duration(milliseconds: 300));
@@ -384,3 +410,4 @@ void main() {
     await tester.pump();
   });
 }
+

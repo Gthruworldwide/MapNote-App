@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,12 +136,17 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen>
       _showFeedback('📷');
       return;
     }
-    await ref.read(roadAwarenessEngineProvider).recordManualHazard(
+    // Resolve providers before the first await: after it the widget may be
+    // unmounted, and reading `ref` then is unsafe.
+    final engine = ref.read(roadAwarenessEngineProvider);
+    final sync = ref.read(roadHazardSyncServiceProvider);
+    final hazard = await engine.recordManualHazard(
           lat,
           lon,
           RoadHazardType.speedCamera,
           dedupRadiusMetersOverride: 30.0,
         );
+    unawaited(sync.syncDetectedHazard(hazard));
     if (!mounted) return;
     _showFeedback('📷 ${l10n.cockpitRadarSaved}');
   }

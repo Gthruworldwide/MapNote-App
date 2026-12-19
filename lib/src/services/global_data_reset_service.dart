@@ -204,6 +204,7 @@ class GlobalDataResetService {
       database.autoMotionBox,
       database.roadHazardsBox,
       database.roadTilesBox,
+      database.pendingHazardReportsBox,
     ]) {
       await _runStep(errors, 'hive_clear_${box.name}', () async {
         if (box.isOpen) {
@@ -220,6 +221,7 @@ class GlobalDataResetService {
       'area_name_cache',
       'live_area_state',
       'cockpit_quick_notes_box',
+      'pending_hazard_reports',
     ]) {
       await _runStep(errors, 'hive_delete_$name', () async {
         if (Hive.isBoxOpen(name)) {

@@ -13,7 +13,8 @@ import '../data/remote/road_hazard_remote_data_source.dart';
 ///
 /// - Pulls nearby hazards via `get_nearby_hazards` RPC (throttled by distance/time).
 /// - Upserts remote hazards into Hive so cockpit alerts work offline.
-/// - Pushes newly auto-detected speed bumps/potholes upward when authenticated.
+/// - Pushes auto-detected/manual hazard reports via `report_road_hazard` RPC.
+/// - Queues reports offline and flushes them when connectivity/session returns.
 class RoadHazardSyncService {
   RoadHazardSyncService({
     required RoadHazardRepository repository,
@@ -44,6 +45,7 @@ class RoadHazardSyncService {
   double? _lastQueryLon;
   bool _fetchInFlight = false;
   bool _uploadInFlight = false;
+  DateTime? _lastMaintenanceAt;
 
   /// Fetches nearby hazards when the throttle allows it.
   ///
@@ -54,6 +56,8 @@ class RoadHazardSyncService {
     bool force = false,
   }) async {
     if (!latitude.isFinite || !longitude.isFinite) return const <RoadHazard>[];
+    await _maybeRunMaintenance();
+    unawaited(syncPendingUpward());
     if (_fetchInFlight) return const <RoadHazard>[];
     final DateTime now = _clock();
     if (!force && !_shouldQuery(now: now, latitude: latitude, longitude: longitude)) {
@@ -80,30 +84,70 @@ class RoadHazardSyncService {
     }
   }
 
-  /// Uploads a single newly auto-detected hazard when authenticated.
+  /// Reports a detected/manual hazard. Queues offline on failure.
   Future<void> syncDetectedHazard(RoadHazard hazard) async {
     if (!_isUploadEligible(hazard)) return;
     if (hazard.remoteId != null && hazard.remoteId!.isNotEmpty) return;
     try {
       final String? remoteId = await _remote.uploadHazard(hazard);
-      if (remoteId == null || remoteId.isEmpty) return;
+      if (remoteId == null || remoteId.isEmpty) {
+        await _repository.enqueuePendingReport(hazard);
+        return;
+      }
       await _repository.markRemoteId(localId: hazard.id, remoteId: remoteId);
+      await _repository.removePendingReportForHazard(hazard.id);
     } catch (error) {
-      debugPrint('RoadHazardSyncService: hazard upload failed: $error');
+      debugPrint('RoadHazardSyncService: hazard upload queued: $error');
+      await _repository.enqueuePendingReport(hazard);
     }
   }
 
-  /// Flushes any pending local auto-detected hazards upward.
+  /// Flushes any pending local hazard reports upward.
   Future<void> syncPendingUpward() async {
     if (_uploadInFlight) return;
     _uploadInFlight = true;
     try {
-      final List<RoadHazard> pending = _repository.pendingUploadHazards();
+      final List<RoadHazard> pending = <RoadHazard>[
+        ..._repository.pendingQueuedHazards(),
+        ..._repository.pendingUploadHazards(),
+      ];
+      final Set<String> seen = <String>{};
       for (final RoadHazard hazard in pending) {
-        await syncDetectedHazard(hazard);
+        final String dedupeKey =
+            '${hazard.type.name}:${hazard.latitude.toStringAsFixed(5)}:${hazard.longitude.toStringAsFixed(5)}';
+        if (!seen.add(dedupeKey)) {
+          await _repository.removePendingReportForHazard(hazard.id);
+          continue;
+        }
+        try {
+          final String? remoteId = await _remote.uploadHazard(hazard);
+          if (remoteId == null || remoteId.isEmpty) {
+            // No active session/connectivity yet; keep queued items.
+            continue;
+          }
+          await _repository.markRemoteId(localId: hazard.id, remoteId: remoteId);
+          await _repository.removePendingReportForHazard(hazard.id);
+        } catch (error) {
+          debugPrint('RoadHazardSyncService: pending upload failed: $error');
+          // Keep in queue for next attempt.
+        }
       }
     } finally {
       _uploadInFlight = false;
+    }
+  }
+
+  Future<void> _maybeRunMaintenance() async {
+    final DateTime now = _clock();
+    final DateTime? last = _lastMaintenanceAt;
+    if (last != null && now.difference(last) < const Duration(hours: 12)) {
+      return;
+    }
+    _lastMaintenanceAt = now;
+    try {
+      await _repository.pruneStaleHazards();
+    } catch (error) {
+      debugPrint('RoadHazardSyncService: stale prune failed: $error');
     }
   }
 
@@ -123,8 +167,8 @@ class RoadHazardSyncService {
   }
 
   static bool _isUploadEligible(RoadHazard hazard) {
-    return hazard.source == RoadHazardSource.learnedSensor &&
-        (hazard.type == RoadHazardType.speedBump ||
-            hazard.type == RoadHazardType.pothole);
+    return hazard.type == RoadHazardType.speedBump ||
+        hazard.type == RoadHazardType.pothole ||
+        hazard.type == RoadHazardType.speedCamera;
   }
 }

@@ -94,6 +94,9 @@ Future<void> main() async {
       AppConfig.roadHazardsBoxName,
     ),
     roadTilesBox: await Hive.openBox<dynamic>(AppConfig.roadTilesBoxName),
+    pendingHazardReportsBox: await Hive.openBox<dynamic>(
+      AppConfig.pendingHazardReportsBoxName,
+    ),
   );
 
   runApp(
