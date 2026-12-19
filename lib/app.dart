@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'src/core/navigation/app_navigator.dart';
+import 'src/core/navigation/startup_routing.dart';
 import 'src/core/memory/self_diagnostic_monitor.dart';
 import 'src/core/security/device_lock_detector.dart';
 import 'src/core/security/session_guard.dart';
@@ -16,6 +17,7 @@ import 'src/core/utils/haversine.dart';
 import 'src/core/utils/haptics.dart';
 import 'src/data/models/place.dart';
 import 'src/features/add_place/add_place_screen.dart';
+import 'src/features/automotion/driver_cockpit_screen.dart';
 import 'src/features/automotion/widgets/road_awareness_banner.dart';
 import 'src/features/home/home_screen.dart';
 import 'src/features/place_detail/place_detail_screen.dart';
@@ -217,6 +219,10 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
       // Sync on resume is always silent: the user never sees a dialog, and a
       // signed-out device simply skips (SyncOutcome.skippedNotSignedIn).
       ref.read(syncControllerProvider.notifier).syncSilently();
+      // Connectivity may be back: refresh the persisted Supabase token (a
+      // UI-free operation) and flush queued hazard reports. A failure while
+      // offline is swallowed and never signs the user out.
+      unawaited(_refreshSessionAndFlush());
       // The user may have toggled GPS or granted permission in the system
       // settings while the app was backgrounded.
       ref.read(locationStatusProvider.notifier).refresh();
@@ -269,6 +275,19 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     }
   }
 
+  /// Refreshes the persisted session and flushes offline-queued hazard
+  /// reports. Both steps are best-effort: while offline they fail quietly and
+  /// the cached session keeps the user signed in.
+  Future<void> _refreshSessionAndFlush() async {
+    await ref.read(sessionRefreshServiceProvider).refresh();
+    if (!mounted) return;
+    try {
+      await ref.read(roadHazardSyncServiceProvider).syncPendingUpward();
+    } catch (_) {
+      // Keep the queue for the next attempt.
+    }
+  }
+
   /// Ends the session when the OS reports the device lock screen.
   ///
   /// The guard owns the decision (including the user's [lockOnDeviceLock]
@@ -315,6 +334,7 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   /// interrupting the user for.
   Future<void> _checkClipboard() async {
     if (!mounted) return;
+    if (ref.read(launchStateProvider)) return;
     String? text;
     try {
       final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -351,6 +371,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   }
 
   void _importPlusCode(String code) {
+    // The authentication gate owns the first screen: nothing may be pushed on
+    // top of it before the user signs in.
+    if (ref.read(launchStateProvider)) return;
     final NavigatorState? navigator = appNavigatorKey.currentState;
     if (navigator == null) return;
     navigator.push(
@@ -378,6 +401,9 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   }
 
   Future<void> _handleSharedText(String raw) async {
+    // While the welcome/auth gate is showing, a share intent must not push a
+    // screen on top of it and bypass authentication.
+    if (ref.read(launchStateProvider)) return;
     ParsedLocation? parsed = _parser.parse(raw);
     if (parsed == null && _parser.looksLikeShortMapLink(raw)) {
       parsed = await _parser.resolveShortLink(raw);
@@ -517,6 +543,8 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
   /// Navigates straight to a place (1-tap shortcut), verifying identity first
   /// when the place is locked.
   Future<void> _openShortcut(String id) async {
+    // Same rule as share intents: a launcher shortcut cannot bypass the gate.
+    if (ref.read(launchStateProvider)) return;
     Place? place;
     final List<Place>? places = ref.read(placesProvider).value;
     if (places != null) {
@@ -576,6 +604,13 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
     final SolarThemeMode solarMode = ref.watch(solarThemeModeProvider);
     final FontScalePreset fontScale = ref.watch(fontScaleProvider);
     final bool firstLaunch = ref.watch(launchStateProvider);
+    final bool hasPersistedSession = ref.watch(persistedSessionProvider);
+    final bool automotionAvailable = ref.watch(automotionAvailableProvider);
+    final StartupDestination startup = resolveStartupDestination(
+      hasPersistedSession: hasPersistedSession,
+      firstLaunch: firstLaunch,
+      automotionAvailable: automotionAvailable,
+    );
 
     double fontScaleFactor(FontScalePreset preset) {
       switch (preset) {
@@ -625,7 +660,14 @@ class _MapNoteAppState extends ConsumerState<MapNoteApp>
           ),
         );
       },
-      home: firstLaunch ? const WelcomeScreen() : const HomeScreen(),
+      // "Remember Device": a locally persisted session goes straight to the
+      // AutoMotion cockpit, offline included. Nothing here waits on a network
+      // call, and a failed token refresh never clears the session.
+      home: switch (startup) {
+        StartupDestination.welcome => const WelcomeScreen(),
+        StartupDestination.home => const HomeScreen(),
+        StartupDestination.cockpit => const DriverCockpitScreen(),
+      },
     );
   }
 }

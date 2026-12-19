@@ -27,6 +27,15 @@ Future<void> main() async {
       await Supabase.initialize(
         url: AppConfig.supabaseUrl,
         publishableKey: AppConfig.supabaseAnonKey,
+        // "Remember Device": Supabase persists the session on disk (default
+        // `persistSession: true`) so a cold start can restore it locally,
+        // offline included. PKCE is spelled out even though it is the current
+        // default, so an SDK upgrade cannot silently change the flow.
+        // ignore: avoid_redundant_argument_values
+        authOptions: const FlutterAuthClientOptions(
+          // ignore: avoid_redundant_argument_values
+          authFlowType: AuthFlowType.pkce,
+        ),
       );
     } catch (error, stack) {
       debugPrint('Supabase.initialize() failed: $error');

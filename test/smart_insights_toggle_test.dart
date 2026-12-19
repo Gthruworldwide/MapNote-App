@@ -65,7 +65,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {bool routeToHome = false}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -74,6 +74,9 @@ void main() {
           editionCapabilitiesProvider.overrideWithValue(
             const EditionCapabilities(AppEdition.automotion),
           ),
+          // A persisted session routes to the cockpit by default; this test
+          // needs the home screen, so force the non-AutoMotion landing.
+          if (routeToHome) automotionAvailableProvider.overrideWithValue(false),
           hiveDatabaseProvider.overrideWithValue(database),
           authServiceProvider.overrideWithValue(_FakeAuthService()),
           // The agent health log must stay in-memory inside the FakeAsync zone.
@@ -138,7 +141,7 @@ void main() {
       });
       await settingsBox.put('last_synced', nowIso);
     });
-    await pumpApp(tester);
+    await pumpApp(tester, routeToHome: true);
 
     expect(find.byType(SmartInsightsCard), findsNothing);
     expect(find.byIcon(Icons.auto_awesome), findsNothing);

@@ -430,6 +430,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Track drives, runs and stops with AutoMotion';
 
   @override
+  String get welcomeFeatureBumpDetection =>
+      'Automatic bump & pothole detection';
+
+  @override
+  String get welcomeFeatureVoiceRadar => 'Smart voice radar alerts';
+
+  @override
+  String get welcomeFeatureSecureSync => 'Secure cloud sync';
+
+  @override
+  String get welcomeFeatureSavePlaces => 'Save and organise places in one tap';
+
+  @override
+  String get welcomeFeatureOfflineFirst => 'Works offline-first';
+
+  @override
+  String get welcomeExitApp => 'Exit App';
+
+  @override
+  String get welcomeAuthOffline =>
+      'You\'re offline. Check your connection and try again.';
+
+  @override
+  String get welcomeAuthFailed => 'Sign-in failed. Please try again.';
+
+  @override
   String get welcomeGetStarted => 'Get Started';
 
   @override

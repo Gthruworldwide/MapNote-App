@@ -243,7 +243,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sectionSecurityVault => 'خزنة الأمان';
 
   @override
-  String get signInWithGoogle => 'تسجيل الدخول بجوجل';
+  String get signInWithGoogle => 'تسجيل الدخول بحساب Google';
 
   @override
   String get signOut => 'تسجيل الخروج';
@@ -429,6 +429,31 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get welcomeEditionAutoMotionSubtitle =>
       'تتبع القيادة والجري والتوقف باستخدام AutoMotion';
+
+  @override
+  String get welcomeFeatureBumpDetection => 'كشف تلقائي للمطبات والحفر';
+
+  @override
+  String get welcomeFeatureVoiceRadar => 'تنبيهات رادار صوتية ذكية';
+
+  @override
+  String get welcomeFeatureSecureSync => 'مزامنة سحابية آمنة';
+
+  @override
+  String get welcomeFeatureSavePlaces => 'احفظ الأماكن ونظّمها بلمسة واحدة';
+
+  @override
+  String get welcomeFeatureOfflineFirst => 'يعمل أولًا دون اتصال';
+
+  @override
+  String get welcomeExitApp => 'خروج من التطبيق';
+
+  @override
+  String get welcomeAuthOffline =>
+      'أنت غير متصل بالإنترنت. تحقّق من اتصالك وحاول مرة أخرى.';
+
+  @override
+  String get welcomeAuthFailed => 'تعذّر تسجيل الدخول. حاول مرة أخرى.';
 
   @override
   String get welcomeGetStarted => 'البدء';

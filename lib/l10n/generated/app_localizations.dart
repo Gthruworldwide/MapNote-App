@@ -872,6 +872,54 @@ abstract class AppLocalizations {
   /// **'Track drives, runs and stops with AutoMotion'**
   String get welcomeEditionAutoMotionSubtitle;
 
+  /// No description provided for @welcomeFeatureBumpDetection.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic bump & pothole detection'**
+  String get welcomeFeatureBumpDetection;
+
+  /// No description provided for @welcomeFeatureVoiceRadar.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart voice radar alerts'**
+  String get welcomeFeatureVoiceRadar;
+
+  /// No description provided for @welcomeFeatureSecureSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure cloud sync'**
+  String get welcomeFeatureSecureSync;
+
+  /// No description provided for @welcomeFeatureSavePlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and organise places in one tap'**
+  String get welcomeFeatureSavePlaces;
+
+  /// No description provided for @welcomeFeatureOfflineFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Works offline-first'**
+  String get welcomeFeatureOfflineFirst;
+
+  /// No description provided for @welcomeExitApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit App'**
+  String get welcomeExitApp;
+
+  /// No description provided for @welcomeAuthOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Check your connection and try again.'**
+  String get welcomeAuthOffline;
+
+  /// No description provided for @welcomeAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in failed. Please try again.'**
+  String get welcomeAuthFailed;
+
   /// No description provided for @welcomeGetStarted.
   ///
   /// In en, this message translates to:

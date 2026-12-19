@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:geolocator/geolocator.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../data/local/hive_database.dart';
 import '../data/local/auto_motion_data_source.dart';
@@ -34,6 +35,7 @@ import '../data/repositories/place_repository.dart';
 import '../data/repositories/sync_repository.dart';
 import '../../domain/science/behavioral_models.dart';
 import '../services/weather_service.dart';
+import '../services/session_refresh_service.dart';
 import '../services/live_area_tracker.dart';
 import '../data/models/live_area_state.dart';
 import '../services/area_resolver_service.dart';
@@ -164,6 +166,30 @@ class LaunchStateController extends Notifier<bool> {
 
 final NotifierProvider<LaunchStateController, bool> launchStateProvider =
     NotifierProvider<LaunchStateController, bool>(LaunchStateController.new);
+
+/// Whether this device already holds a signed-in session, read **locally**.
+///
+/// This is the "Remember Device" check used for startup routing: it never
+/// touches the network, so an offline cold start with an expired access token
+/// still counts as signed in. Two independent local sources are trusted:
+///
+///  * the cached profile written to Hive on the last successful sign-in
+///    (`auth_user` / `is_logged_in`), and
+///  * Supabase's own on-disk session (`currentSession` is a local read).
+///
+/// Only an explicit sign-out or a Global Data Reset clears these, so a failed
+/// token refresh while offline can never bounce the user back to the welcome
+/// screen.
+final Provider<bool> persistedSessionProvider = Provider<bool>((Ref ref) {
+  final SettingsRepository settings = ref.watch(settingsRepositoryProvider);
+  if (settings.authUser != null || settings.isLoggedIn) return true;
+  try {
+    return Supabase.instance.client.auth.currentSession != null;
+  } catch (_) {
+    // Supabase not initialised (tests/desktop) or no session.
+    return false;
+  }
+});
 
 final Provider<PlaceLocalDataSource> placeLocalDataSourceProvider =
     Provider<PlaceLocalDataSource>((Ref ref) {
@@ -800,6 +826,12 @@ final Provider<DynamicIconService> dynamicIconServiceProvider =
 final Provider<AuthService> authServiceProvider = Provider<AuthService>(
   (Ref ref) => GoogleAuthService(),
 );
+
+/// UI-free Supabase token refresh used when the app returns to the foreground.
+final Provider<SessionRefreshService> sessionRefreshServiceProvider =
+    Provider<SessionRefreshService>(
+      (Ref ref) => const SessionRefreshService(),
+    );
 
 final Provider<DriveService> driveServiceProvider = Provider<DriveService>((
   Ref ref,
@@ -1583,8 +1615,16 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
 
   Future<void> signOut() async {
     await ref.read(authServiceProvider).signOut();
-    await ref.read(settingsRepositoryProvider).saveAuthSession(null);
+    final SettingsRepository settings = ref.read(settingsRepositoryProvider);
+    // This is the *only* place (besides Global Data Reset) that clears the
+    // remembered device session. Local places and settings are untouched.
+    await settings.saveAuthSession(null);
+    // Strict gate: an explicit sign-out sends the user back to the welcome
+    // screen instead of leaving an unauthenticated app open.
+    await settings.setFirstLaunch(true);
     state = const AsyncValue<AuthUser?>.data(null);
+    ref.read(launchStateProvider.notifier).showWelcome();
+    ref.invalidate(persistedSessionProvider);
   }
 }
 

@@ -15,6 +15,7 @@ import 'package:routenote/src/core/utils/quick_note_formatter.dart';
 import 'package:routenote/src/data/models/live_area_state.dart';
 import 'package:routenote/src/data/models/place.dart';
 import 'package:routenote/src/data/models/road_hazard.dart';
+import 'package:routenote/src/features/home/home_screen.dart';
 import 'package:routenote/src/providers/app_providers.dart';
 import 'package:routenote/src/services/live_telemetry_engine.dart';
 import 'package:routenote/src/services/road_awareness_engine.dart';
@@ -63,6 +64,20 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen>
       DeviceOrientation.portraitDown,
     ]);
     super.dispose();
+  }
+
+  /// Closes the cockpit. When it is the root route (startup routing lands
+  /// here), there is nothing to pop, so it opens the home screen instead of
+  /// leaving an empty navigator behind.
+  void _closeCockpit() {
+    final NavigatorState navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      );
+    }
   }
 
   void _showFeedback(String message) {
@@ -237,7 +252,7 @@ class _DriverCockpitScreenState extends ConsumerState<DriverCockpitScreen>
                 nearestPlaceAlert: nearestPlaceAlert,
                 textPrimary: textPrimary,
                 textSecondary: textSecondary,
-                onClose: () => Navigator.of(context).pop(),
+                onClose: _closeCockpit,
               ),
             ),
           ],

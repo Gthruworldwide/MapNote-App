@@ -98,3 +98,4 @@ orig.dart
 # === Station report artifacts (kept in tools/ only) ===
 /station_report_tools/**
 /tools/station_reporting/**.txt
+dart_defines.json
